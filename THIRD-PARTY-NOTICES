@@ -20,7 +20,7 @@ Component                                   Version          License
 ------------------------------------------  ---------------  ----------
 Kotlin standard library (JetBrains)         2.5.0            Apache-2.0
 kotlinx.coroutines (android)                1.11.0           Apache-2.0
-kotlinx.serialization (json)                1.8.1            Apache-2.0
+kotlinx.serialization (json)                1.13.0           Apache-2.0
 AndroidX Core KTX                           1.16.0           Apache-2.0
 AndroidX Lifecycle (runtime, compose,
   viewmodel-compose)                        2.9.1            Apache-2.0

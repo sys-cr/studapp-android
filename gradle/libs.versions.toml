@@ -18,7 +18,7 @@ workmanager = "2.12.0"
 # Coroutines
 coroutines = "1.11.0"
 # Serialization
-kotlinxSerializationJson = "1.8.1"
+kotlinxSerializationJson = "1.13.0"
 # Testing
 junit4 = "4.13.2"
 junitExt = "1.2.1"
