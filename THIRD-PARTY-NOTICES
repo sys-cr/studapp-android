@@ -102,7 +102,7 @@ Tesseract training data (German, English)
 Gradle wrapper (gradlew, gradle/wrapper/gradle-wrapper.jar), Gradle 9.4.1   Apache-2.0
 Android Gradle Plugin 9.2.1                                               Apache-2.0
 Kotlin Gradle plugins (android, compose, serialization) 2.2.10            Apache-2.0
-KSP 2.2.10-2.0.2                                                          Apache-2.0
+KSP 2.3.16                                                                Apache-2.0
 AndroidX Baseline Profile plugin / Benchmark Macro 1.5.0                  Apache-2.0
 AndroidX Test (runner 1.6.2, ext-junit 1.2.1, Espresso 3.6.1,
   Compose UI test)                                                        Apache-2.0
