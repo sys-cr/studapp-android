@@ -94,7 +94,7 @@ jupiter-api = { group = "org.junit.jupiter", name = "junit-jupiter-api", version
 jupiter-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine", version.ref = "junitJupiter" }
 jupiter-params = { group = "org.junit.jupiter", name = "junit-jupiter-params", version.ref = "junitJupiter" }
 # JUnit Platform Launcher – required for useJUnitPlatform() in Android unit tests
-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version = "1.11.4" }
+platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version = "1.14.5" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 # Reads Kotlin return types for the recording DAO fakes in :data:testing
 kotlin-reflect = { group = "org.jetbrains.kotlin", name = "kotlin-reflect", version.ref = "kotlin" }
