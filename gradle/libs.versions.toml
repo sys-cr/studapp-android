@@ -14,7 +14,7 @@ securityCrypto = "1.1.0"
 # Reads the old EncryptedSharedPreferences files once, for their migration
 # (the version security-crypto shipped, so the format is the same).
 tinkAndroid = "1.8.0"
-workmanager = "2.10.1"
+workmanager = "2.12.0"
 # Coroutines
 coroutines = "1.10.2"
 # Serialization
