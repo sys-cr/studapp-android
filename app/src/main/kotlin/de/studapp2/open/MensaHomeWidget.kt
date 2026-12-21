@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -88,7 +89,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Currency
-import java.util.Locale
 
 /**
  * Mensa home widget. Renders a swipeable location carousel for an `openmensa`
@@ -527,7 +527,7 @@ private fun WeekPager(week: MensaWeekUi, onShowWeek: (Boolean) -> Unit) {
 @Composable
 private fun DayChip(day: LocalDate, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = studAppColors()
-    val weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+    val weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0])
     val weight = if (selected) FontWeight.Bold else FontWeight.Normal
     Column(
         modifier
@@ -611,8 +611,9 @@ private fun MensaStaleHint(fetchedAtMillis: Long, today: LocalDate) {
     } else {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
     }
+    val locale = LocalConfiguration.current.locales[0]
     Spacer(Modifier.height(Spacing.s))
-    StatusLine(stringResource(R.string.home_mensa_stale, fetched.format(format.withLocale(Locale.getDefault()))))
+    StatusLine(stringResource(R.string.home_mensa_stale, fetched.format(format.withLocale(locale))))
 }
 
 // MARK: - helpers
