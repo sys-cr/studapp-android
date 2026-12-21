@@ -16,7 +16,7 @@ securityCrypto = "1.1.0"
 tinkAndroid = "1.8.0"
 workmanager = "2.12.0"
 # Coroutines
-coroutines = "1.10.2"
+coroutines = "1.11.0"
 # Serialization
 kotlinxSerializationJson = "1.8.1"
 # Testing
