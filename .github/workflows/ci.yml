@@ -117,6 +117,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
+          # The open-source cache; the default one is proprietary.
+          cache-provider: basic
           # Only builds on the protected branch write to the cache.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
