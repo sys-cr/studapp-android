@@ -37,7 +37,7 @@ detekt = "1.23.8"
 # Coverage (per-module report + ratchet gate)
 kover = "0.9.9"
 # Network
-ktor = "3.1.3"
+ktor = "3.6.3"
 # Auth
 appauth = "0.11.1"
 androidx-browser = "1.10.0"
