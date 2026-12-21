@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.feature.blubber
+
+import de.studapp2.open.core.domain.AppAttribution
+import de.studapp2.open.core.domain.HiddenAuthor
+import de.studapp2.open.core.domain.blubber.BlubberComment
+import de.studapp2.open.core.domain.blubber.BlubberContextType
+import de.studapp2.open.core.domain.blubber.BlubberSyncTrigger
+import de.studapp2.open.core.domain.blubber.BlubberThread
+import de.studapp2.open.core.domain.blubber.BlubberTimelineRow
+import de.studapp2.open.core.repository.BlubberCommentRepository
+import de.studapp2.open.core.repository.BlubberOutboxRepository
+import de.studapp2.open.core.repository.BlubberThreadRepository
+import de.studapp2.open.core.repository.HiddenAuthorRepository
+import de.studapp2.open.core.repository.OrganizationRepository
+import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.data.sync.blubber.BlubberCommentEditor
+import de.studapp2.open.data.sync.blubber.BlubberConversationService
+import de.studapp2.open.data.sync.blubber.BlubberOutboxWorker
+import de.studapp2.open.data.sync.blubber.BlubberSyncOutcome
+import de.studapp2.open.data.sync.blubber.BlubberSyncService
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BlubberChannelViewModelTest {
+
+    private val syncService = mockk<BlubberSyncService>(relaxed = true)
+    private val outboxWorker = mockk<BlubberOutboxWorker>(relaxed = true)
+    private val commentEditor = mockk<BlubberCommentEditor>(relaxed = true)
+    private val conversationService = mockk<BlubberConversationService>(relaxed = true)
+    private val threads = mockk<BlubberThreadRepository>(relaxed = true)
+    private val comments = mockk<BlubberCommentRepository>(relaxed = true)
+    private val outbox = mockk<BlubberOutboxRepository>(relaxed = true)
+    private val organizations = mockk<OrganizationRepository>(relaxed = true)
+    private val users = mockk<UserRepository>(relaxed = true)
+    private val hiddenAuthors = mockk<HiddenAuthorRepository>(relaxed = true)
+
+    @BeforeEach
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        coEvery { organizations.getOrganizationById(any()) } returns null
+        coEvery { users.fetchProfile(any(), any()) } returns null
+        coEvery { comments.all(any(), any()) } returns emptyList()
+        coEvery { outbox.allInThread(any(), any()) } returns emptyList()
+        coEvery { hiddenAuthors.all(any()) } returns emptyList()
+    }
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `without an institution support address reports go to the app's support`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+
+        val viewModel = opened()
+
+        assertEquals(AppAttribution.SUPPORT_EMAIL, viewModel.state.value.reportAddress)
+    }
+
+    @Test
+    fun `a message without a writable channel is not queued`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = false)
+        val viewModel = opened()
+        viewModel.onDraftChange("Hallo")
+
+        viewModel.send()
+
+        coVerify(exactly = 0) { outboxWorker.enqueue(any(), any(), any(), any()) }
+        assertEquals("Hallo", viewModel.draft.value)
+    }
+
+    @Test
+    fun `a message in a writable channel is queued and the draft cleared`() = runTest {
+        // Control for the tests around it: without it, "not queued" would also
+        // pass for a channel that never loaded.
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val viewModel = opened()
+        viewModel.onDraftChange("Hallo")
+
+        viewModel.send()
+
+        coVerify(exactly = 1) { outboxWorker.enqueue(THREAD, ORG, any(), "Hallo") }
+        assertEquals("", viewModel.draft.value)
+    }
+
+    @Test
+    fun `an edit in progress replaces the message instead of writing a new one`() = runTest {
+        // The channel has to be open and writable: without open(), send()
+        // returns early on "not writable" and the test would pass without the
+        // edit path ever running.
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val comment = comment()
+        coEvery { commentEditor.edit(comment, "Doch nicht") } returns true
+        val viewModel = opened()
+        viewModel.beginEdit(comment)
+        assertEquals("Ursprünglich", viewModel.draft.value)
+
+        viewModel.onDraftChange("Doch nicht")
+        viewModel.send()
+
+        coVerify(exactly = 1) { commentEditor.edit(comment, "Doch nicht") }
+        coVerify(exactly = 0) { outboxWorker.enqueue(any(), any(), any(), any()) }
+        assertEquals(null, viewModel.editingComment.value)
+        assertEquals(false, viewModel.state.value.editFailed)
+    }
+
+    @Test
+    fun `a rejected edit is reported and nothing is queued`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val comment = comment()
+        coEvery { commentEditor.edit(comment, any()) } returns false
+        val viewModel = opened()
+        viewModel.beginEdit(comment)
+        viewModel.onDraftChange("Doch nicht")
+
+        viewModel.send()
+
+        assertEquals(true, viewModel.state.value.editFailed)
+        coVerify(exactly = 0) { outboxWorker.enqueue(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `cancelling an edit leaves the message alone`() = runTest {
+        val viewModel = viewModel()
+        viewModel.beginEdit(comment())
+
+        viewModel.cancelEdit()
+
+        assertEquals("", viewModel.draft.value)
+        assertEquals(null, viewModel.editingComment.value)
+    }
+
+    @Test
+    fun `opening an open channel again does not sync twice`() = runTest {
+        // Rotation can re-run the screen effect: an open() again must not mean
+        // a second sync, a second poll loop or a premature read marker.
+        val viewModel = viewModel()
+
+        viewModel.open()
+        viewModel.open()
+        viewModel.close()
+
+        coVerify(exactly = 1) { syncService.syncChannel(THREAD, ORG, BlubberSyncTrigger.Open) }
+    }
+
+    @Test
+    fun `a channel the server denies is not polled`() = runTest {
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returns BlubberSyncOutcome.Unavailable
+        val viewModel = viewModel()
+
+        viewModel.open()
+        testScheduler.advanceTimeBy(10 * 60 * 1_000L)
+        viewModel.close()
+
+        assertEquals(true, viewModel.state.value.isUnavailable)
+        coVerify(exactly = 0) { syncService.syncChannel(THREAD, ORG, BlubberSyncTrigger.Poll) }
+    }
+
+    @Test
+    fun `hiding a person drops their messages and remembers them for this org`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val theirs = comment().copy(id = "c2", authorId = "u-other", authorName = "Andere Person")
+        coEvery { comments.all(THREAD, ORG) } returns listOf(comment(), theirs)
+        val viewModel = opened()
+        assertEquals(2, viewModel.state.value.rows.count { it is BlubberTimelineRow.Comment })
+
+        viewModel.hideAuthor(theirs)
+
+        coVerify {
+            hiddenAuthors.hide(match { it.authorId == "u-other" && it.orgId == ORG && it.name == "Andere Person" })
+        }
+        val shown = viewModel.state.value.rows.filterIsInstance<BlubberTimelineRow.Comment>().map { it.comment.id }
+        assertEquals(listOf("c1"), shown)
+    }
+
+    @Test
+    fun `people hidden earlier stay hidden when the channel opens`() = runTest {
+        coEvery { hiddenAuthors.all(ORG) } returns listOf(HiddenAuthor(ORG, "u-other", "Andere Person", START))
+        coEvery { comments.all(THREAD, ORG) } returns listOf(comment().copy(id = "c2", authorId = "u-other"))
+
+        val viewModel = opened()
+
+        assertEquals(emptyList<BlubberTimelineRow>(), viewModel.state.value.rows)
+    }
+
+    /**
+     * Opens the channel and stops its poll loop again: the loop never ends on
+     * its own, and a test that waits for it to settle waits forever.
+     */
+    private fun opened(): BlubberChannelViewModel = viewModel().also {
+        it.open()
+        it.close()
+    }
+
+    private fun viewModel() = BlubberChannelViewModel(
+        syncService = syncService,
+        outboxWorker = outboxWorker,
+        commentEditor = commentEditor,
+        conversationService = conversationService,
+        stores = BlubberStores(threads = threads, comments = comments, outbox = outbox),
+        organizationRepository = organizations,
+        userRepository = users,
+        hiddenAuthors = hiddenAuthors,
+        orgId = ORG,
+        threadId = THREAD,
+    )
+
+    private fun thread(isCommentable: Boolean) = BlubberThread(
+        id = THREAD,
+        orgId = ORG,
+        contextType = BlubberContextType.PUBLIC,
+        contextId = null,
+        name = "Kanal",
+        bodyHtml = null,
+        isCommentable = isCommentable,
+        isWritable = false,
+        isFollowed = false,
+        latestActivity = START,
+        mkdate = START,
+        chdate = START,
+    )
+
+    private fun comment() = BlubberComment(
+        id = "c1",
+        orgId = ORG,
+        threadId = THREAD,
+        authorId = "u-me",
+        authorName = "Ich",
+        bodyHtml = "Ursprünglich",
+        bodyPlain = "Ursprünglich",
+        contentRaw = "Ursprünglich",
+        isWritable = true,
+        mkdate = START,
+        chdate = START,
+    )
+
+    private companion object {
+        const val ORG = "demo"
+        const val THREAD = "t1"
+        const val START = 1_750_000_000L
+    }
+}

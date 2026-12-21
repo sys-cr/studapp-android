@@ -1,0 +1,2 @@
+**/src/test/snapshots/**/*.png filter=lfs diff=lfs merge=lfs -text
+*.traineddata -text

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Edge to edge through attributes: transparent system bars (the platform
+         keeps its contrast scrim behind three-button navigation) and content
+         drawn into every display cutout. MainActivity lets the decor stop
+         fitting the system windows and sets the bar icons to the app's mode. -->
+    <style name="Theme.StudApp" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+
+    <!-- Cold-start splash (platform splash screen, API 31+; minSdk 33). Shows the
+         Aurora brand mark on the page background, then hands off to the app. -->
+    <style name="Theme.StudApp.Splash" parent="Theme.StudApp">
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_brand</item>
+        <item name="android:windowBackground">@color/splash_bg</item>
+    </style>
+</resources>

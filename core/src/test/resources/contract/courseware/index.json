@@ -1,0 +1,19 @@
+{
+  "description": "Courseware answers recorded from a local Stud.IP 6.2 as the student test_autor, host neutralised to https://studip.example.org. Course a07535cf2f8a72df33c12ddfa4b53dde, units 1 and 2 (root pages 1 and 12).",
+  "host": "studip.example.org",
+  "cases": [
+    { "file": "units.json", "request": "GET /courses/{cid}/courseware-units?include=structural-element&page[limit]=50", "status": 200 },
+    { "file": "descendants-unit1.json", "request": "GET /courseware-structural-elements/1/descendants?page[limit]=200", "status": 200 },
+    { "file": "descendants-unit2.json", "request": "GET /courseware-structural-elements/12/descendants?page[limit]=200", "status": 200 },
+    { "file": "element-1.json", "request": "GET /courseware-structural-elements/1?include=containers,containers.blocks", "status": 200 },
+    { "file": "element-2.json", "request": "GET /courseware-structural-elements/2?include=containers,containers.blocks", "status": 200 },
+    { "file": "element-3.json", "request": "GET /courseware-structural-elements/3?include=containers,containers.blocks", "status": 200 },
+    { "file": "element-4.json", "request": "GET /courseware-structural-elements/4?include=containers,containers.blocks", "status": 200 },
+    { "file": "element-14-locked.json", "request": "GET /courseware-structural-elements/14?include=containers,containers.blocks", "status": 200 },
+    { "file": "element-6-403.json", "request": "GET /courseware-structural-elements/6", "status": 403 },
+    { "file": "element-404.json", "request": "GET /courseware-structural-elements/999999", "status": 404 },
+    { "file": "element-401.json", "request": "GET /courseware-structural-elements/1 without credentials", "status": 401 },
+    { "file": "file-ref-image.json", "request": "GET /file-refs/c86a2f0fcf5e9418296413f3d37aa5e5", "status": 200 },
+    { "file": "file-ref-pdf.json", "request": "GET /file-refs/99690e62ae1330ff96cf7b220b07939f", "status": 200 }
+  ]
+}

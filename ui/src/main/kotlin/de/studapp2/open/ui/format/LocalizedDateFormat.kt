@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.ui.format
+
+import android.icu.text.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
+
+/**
+ * User-visible date and time text in the order, separators and hour cycle of the
+ * given locale. Machine formats (API timestamps, day keys) do not belong here.
+ *
+ * Not thread-safe: create one per composable (see [rememberDateFormat]) or per call.
+ */
+class LocalizedDateFormat private constructor(private val format: DateFormat) {
+
+    /** Formats an instant given in epoch seconds in the device time zone. */
+    fun formatEpochSeconds(epochSeconds: Long): String = formatEpochMillis(epochSeconds * MILLIS_PER_SECOND)
+
+    /** Formats an instant given in epoch milliseconds in the device time zone. */
+    fun formatEpochMillis(epochMillis: Long): String = format.format(Date(epochMillis))
+
+    /** Formats [date] as the start of that day in the device time zone. */
+    fun format(date: LocalDate): String {
+        val startOfDay = date.atStartOfDay(ZoneId.systemDefault())
+        return formatEpochMillis(startOfDay.toInstant().toEpochMilli())
+    }
+
+    /** The shapes the app shows; each maps to a locale-resolved pattern. */
+    enum class Style(internal val create: (Locale) -> DateFormat) {
+        /** "16.09.2026" / "Sep 16, 2026" */
+        DATE({ DateFormat.getDateInstance(DateFormat.MEDIUM, it) }),
+
+        /** "08:15" / "8:15 AM" */
+        TIME({ DateFormat.getInstanceForSkeleton("jmm", it) }),
+
+        /** "Mittwoch, 16. September" / "Wednesday, September 16" */
+        WEEKDAY_DAY_MONTH({ DateFormat.getInstanceForSkeleton("EEEEdMMMM", it) }),
+
+        /** "Mi., 16. Sept." / "Wed, Sep 16" */
+        SHORT_WEEKDAY_DAY_MONTH({ DateFormat.getInstanceForSkeleton("EEEdMMM", it) }),
+
+        /** "Mi., 16.9." / "Wed, 9/16" */
+        SHORT_WEEKDAY_NUMERIC_DATE({ DateFormat.getInstanceForSkeleton("EEEdM", it) }),
+
+        /** "Mittwoch, 16.09.2026, 08:15" / "Wednesday, 09/16/2026, 8:15 AM" */
+        WEEKDAY_DATE_TIME({ DateFormat.getInstanceForSkeleton("EEEEyMMddjmm", it) }),
+    }
+
+    companion object {
+        private const val MILLIS_PER_SECOND = 1_000L
+
+        /** Creates a formatter for [style] in [locale]. */
+        fun of(
+            style: Style,
+            locale: Locale = Locale.getDefault(),
+        ): LocalizedDateFormat = LocalizedDateFormat(style.create(locale))
+    }
+}
+
+/** A [LocalizedDateFormat] for the composition's locale, rebuilt when it changes. */
+@Composable
+fun rememberDateFormat(style: LocalizedDateFormat.Style): LocalizedDateFormat {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(style, locale) { LocalizedDateFormat.of(style, locale) }
+}

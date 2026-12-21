@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_retry">Try again</string>
+    <string name="ui_settings">Settings</string>
+    <string name="ui_help_close">Got it</string>
+    <!-- Screen-reader action labels for navigable rows/cards. -->
+    <string name="ui_a11y_open">Open</string>
+    <string name="ui_a11y_open_course">Open course</string>
+    <string name="ui_a11y_open_message">Open message</string>
+    <string name="ui_a11y_open_announcement">Open announcement</string>
+    <string name="ui_a11y_open_folder">Open folder</string>
+    <string name="ui_a11y_open_file">Open file</string>
+    <string name="ui_semester_current_marker">(current)</string>
+    <string name="ui_semester_picker_a11y">Semester: %1$s</string>
+<!-- Reporting and hiding user-generated content (chat, messages). -->
+    <string name="ui_ugc_report">Report</string>
+    <string name="ui_ugc_hide_person">Hide this person</string>
+    <string name="ui_ugc_hide_title">Hide %1$s?</string>
+    <string name="ui_ugc_hide_title_unnamed">Hide this person?</string>
+    <string name="ui_ugc_hide_message">Posts and messages by this person will no longer be shown on this device. They will not be notified. You can undo this in the settings.</string>
+    <string name="ui_ugc_hide_confirm">Hide</string>
+    <string name="ui_ugc_cancel">Cancel</string>
+    <string name="ui_ugc_report_subject">Content report from Stud.App</string>
+    <string name="ui_ugc_report_body">I would like to report content in Stud.IP.\n\nReason:\n\n\n\nReference (to find it, without the content):\n%1$s</string>
+    <string name="ui_session_cancelled">Cancelled</string>
+    <string name="ui_session_ongoing">Happening now</string>
+    <!-- Colour of a course; shown from the course list, the course page and the timetable. -->
+    <string name="ui_course_color_title">Course colour</string>
+    <string name="ui_course_color_close">Close</string>
+    <string name="ui_course_color_option">Colour %d</string>
+    <string name="ui_course_color_footnote">The colour applies in the app only. The shades follow your colour scheme.</string>
+    <!-- Places of course dates (app-connect route). -->
+    <string name="ui_place_a11y_open">Show place</string>
+    <string name="ui_place_open_map">Open in maps</string>
+    <string name="ui_place_open_finder">Open in the room finder</string>
+</resources>

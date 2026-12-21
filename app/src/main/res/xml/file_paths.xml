@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Exported calendar (.ics) files live under cacheDir/calendar. -->
+    <cache-path name="calendar" path="calendar/" />
+    <!-- GDPR data export (.json) lives under cacheDir/export. -->
+    <cache-path name="export" path="export/" />
+    <!-- Course files downloaded for viewing live under cacheDir/files_open. -->
+    <cache-path name="files" path="files_open/" />
+    <!-- Pages photographed for a scan and the PDF made from them. -->
+    <cache-path name="scan" path="scan/" />
+</paths>

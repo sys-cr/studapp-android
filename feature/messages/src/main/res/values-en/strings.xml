@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messages_title">Messages</string>
+    <string name="messages_empty_title">No messages</string>
+    <string name="messages_empty_desc">Your Stud.IP messages appear here.</string>
+    <string name="messages_unsupported_title">Messages unavailable</string>
+    <string name="messages_unsupported_desc">Your university does not offer the messaging feature in Stud.IP.</string>
+    <string name="messages_error_title">Couldn\'t load messages</string>
+    <string name="messages_error_message">Check your connection and try again.</string>
+    <string name="messages_retry">Try again</string>
+    <string name="message_unknown_sender">Unknown sender</string>
+    <string name="message_body_loading">Loading message …</string>
+    <string name="message_body_error">Couldn’t load the message. Please try again later.</string>
+    <string name="message_back">Back to Messages</string>
+    <string name="message_unread">Unread</string>
+    <string name="message_reply_placeholder">Write a reply…</string>
+    <string name="message_reply_send">Send reply</string>
+    <string name="message_reply_sent">Reply sent.</string>
+    <string name="message_reply_error">Sending failed.</string>
+    <string name="message_reply_subject_prefix">Re: </string>
+    <string name="message_forward">Forward</string>
+    <string name="message_forward_subject_prefix">Fwd: </string>
+    <string name="messages_mark_all_read">Mark all as read</string>
+    <string name="messages_menu">Options</string>
+    <string name="messages_settings">Settings</string>
+    <string name="messages_help">Help</string>
+    <string name="messages_help_title">Messages</string>
+    <string name="messages_help_body">Here you read your Stud.IP messages; unread ones are highlighted. Tap a message for the full text and to reply or forward. From the menu you can compose a new message or mark all as read.</string>
+    <string name="messages_compose">New message</string>
+    <string name="messages_select">Select</string>
+    <string name="messages_select_done">Done</string>
+    <string name="compose_title">New message</string>
+    <string name="compose_recipient_hint">Search recipient…</string>
+    <string name="compose_recipient_clear">Remove recipient</string>
+    <string name="compose_to">To: %1$s</string>
+    <string name="compose_subject">Subject</string>
+    <string name="compose_body">Message</string>
+    <string name="compose_send">Send</string>
+    <string name="messages_search_hint">Search messages</string>
+    <string name="messages_search_clear">Clear search</string>
+    <string name="messages_filter_inbox">Inbox</string>
+    <string name="messages_filter_sent">Sent</string>
+    <string name="messages_filter_unread">Unread</string>
+    <string name="messages_filter_unread_dot_a11y">Unread messages present</string>
+    <string name="messages_load_older">Load older messages</string>
+    <plurals name="messages_load_more">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
+    </plurals>
+    <plurals name="messages_bulk_progress">
+        <item quantity="one">Marked %1$d of %2$d as read …</item>
+        <item quantity="other">Marked %1$d of %2$d as read …</item>
+    </plurals>
+    <string name="messages_compose_add_recipient_a11y">Add as recipient</string>
+</resources>

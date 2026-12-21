@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.SessionState
+import de.studapp2.open.core.domain.forum.ForumWebLink
+import de.studapp2.open.core.domain.isSwitchedOff
+import de.studapp2.open.feature.forum.ForumCourseCard
+import de.studapp2.open.feature.forum.ForumListViewModel
+import de.studapp2.open.feature.forum.ForumRoot
+import de.studapp2.open.feature.forum.ForumThreadViewModel
+import de.studapp2.open.feature.forum.ForumViewModels
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+/** Feature id a site may announce as `false` to take the forum out of the app. */
+private const val FORUM_FEATURE = "forum"
+
+/** Whether the course page offers the forum: unless the site switched it off. */
+internal fun isForumAvailable(organization: Organization?): Boolean =
+    organization != null && !organization.isSwitchedOff(FORUM_FEATURE)
+
+/**
+ * The forum tile of a course page; nothing where the site switched the forum
+ * off. Before Stud.IP 6.1 there is nothing for the app to read, so the tile
+ * opens the forum on the website right away.
+ */
+@Composable
+internal fun ForumCourseCardHost(
+    organization: Organization?,
+    courseId: String,
+    openWebPath: (String) -> Unit,
+    onOpen: () -> Unit,
+) {
+    if (!isForumAvailable(organization)) return
+    ForumCourseCard { forumWebPathOf(organization, courseId)?.let(openWebPath) ?: onOpen() }
+}
+
+/** The forum's web path where only the website has it; null where the app opens it itself. */
+internal fun forumWebPathOf(organization: Organization?, courseId: String): String? =
+    ForumWebLink.path(courseId, organization?.studipVersion)
+        .takeUnless { ForumWebLink.hasRedesignedForum(organization?.studipVersion) }
+
+/**
+ * The forum of [courseId], opened from its tile.
+ *
+ * @param openWebPath Opens a path below the site's web root in the browser.
+ */
+@Composable
+internal fun ForumRoute(
+    session: SessionState,
+    organization: Organization?,
+    courseId: String,
+    openWebPath: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val webPath = ForumWebLink.path(courseId, organization?.studipVersion)
+    ForumRoot(
+        viewModels = rememberForumViewModels(session, courseId),
+        onOpenWeb = webPath?.let { path -> { openWebPath(path) } },
+        onClose = onClose,
+        modifier = modifier,
+    )
+}
+
+/** Builds the forum's screen models from the app's own dependency graph. */
+@Composable
+private fun rememberForumViewModels(session: SessionState, courseId: String): ForumViewModels =
+    object : ForumViewModels {
+        @Composable
+        override fun list(): ForumListViewModel = koinViewModel(key = "forum-$courseId") {
+            parametersOf(session.orgId, session.jsonApiBaseUrl, courseId)
+        }
+
+        @Composable
+        override fun thread(discussionId: String): ForumThreadViewModel = koinViewModel(
+            key = "forum-thread-$discussionId",
+        ) {
+            parametersOf(session.orgId, session.jsonApiBaseUrl, courseId, discussionId)
+        }
+    }

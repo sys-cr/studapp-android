@@ -1,0 +1,150 @@
+# Pull-request and branch gate for the Android app.
+#
+# Jobs:
+#   1. checks          SPDX header in every Kotlin source (with the pointer
+#                      to the section-7 additional terms, see
+#                      scripts/check.sh), Developer Certificate of
+#                      Origin sign-off on every commit, secret scan (cheap,
+#                      runs first)
+#   2. build           debug build, unit tests, coverage ratchet (Kover),
+#                      snapshot verification (Roborazzi), detekt, ktlint,
+#                      Android lint and an unsigned release build (R8 must
+#                      pass)
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main, "release/**"]
+  push:
+    branches: [main, "release/**"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: SPDX, DCO, secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          # The DCO check and the secret scan read the commit history.
+          fetch-depth: 0
+
+      - name: SPDX license identifiers
+        run: |
+          missing=$(git ls-files '*.kt' '*.kts' \
+            | while read -r f; do
+                grep -q 'SPDX-License-Identifier: GPL-3.0-or-later' "$f" || echo "$f"
+              done)
+          if [ -n "$missing" ]; then
+            echo "Missing 'SPDX-License-Identifier: GPL-3.0-or-later' in:"
+            echo "$missing"
+            exit 1
+          fi
+          echo "All Kotlin sources carry the SPDX identifier."
+
+      # Full header incl. the pointer to the additional terms under GPL-3.0
+      # section 7 (SUPPLEMENTAL-TERMS.txt), with its own self-test.
+      - name: License headers (section 7 pointer)
+        run: bash scripts/check.sh --guards
+
+      - name: Developer Certificate of Origin
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            range="$PUSH_AFTER~1..$PUSH_AFTER"
+          else
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          fi
+          failed=0
+          for c in $(git rev-list --no-merges "$range"); do
+            if ! git log -1 --format='%B' "$c" | grep -qE '^Signed-off-by: .+ <.+>$'; then
+              echo "Commit $c has no Signed-off-by line."
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "Sign off every commit with 'git commit -s' (DCO 1.1)."
+            exit 1
+          fi
+          echo "All commits are signed off."
+
+      # Image pinned by digest (v8.30.1): a moved tag cannot swap the
+      # scanner that sees the whole history. It scans the history of the
+      # commit under test only; other fetched branches (e.g. Dependabot's,
+      # cut from an older main) are checked in their own runs.
+      - name: Secret scan
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo \
+            zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            detect --source /repo --redact --no-banner --log-opts=HEAD
+
+  build:
+    name: Build, test and lint
+    runs-on: ubuntu-24.04
+    needs: checks
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          # Snapshot reference images are stored in Git LFS.
+          lfs: true
+
+      # The Gradle daemon toolchain is pinned to JDK 21
+      # (gradle/gradle-daemon-jvm.properties).
+      - name: Set up JDK
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        with:
+          # Only builds on the protected branch write to the cache.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # koverVerifyDebug: no module may fall below its coverage ratchet
+      # (config/quality/coverage-baseline.properties).
+      - name: Build, unit tests and coverage gate
+        run: ./gradlew :app:assembleDebug testDebugUnitTest koverVerifyDebug --stacktrace
+
+      # Compares the Robolectric renders against src/test/snapshots.
+      - name: Snapshot tests (Roborazzi)
+        run: ./gradlew :app:verifyRoborazziDebug
+
+      - name: Static analysis (detekt, ktlint, Android lint)
+        run: ./gradlew detekt ktlintCheck :app:lintDebug
+
+      # No keystore in CI: the release build stays unsigned, but R8 and
+      # resource shrinking still have to succeed. The release variant is
+      # linted in full as well.
+      - name: Release build
+        run: ./gradlew :app:bundleRelease lintRelease
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+            **/build/outputs/roborazzi/
+          retention-days: 14

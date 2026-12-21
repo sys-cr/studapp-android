@@ -1,0 +1,20 @@
+# Dependabot: weekly update PRs. Actions are pinned to commit SHAs in the
+# workflows; Dependabot bumps the SHA together with its version comment.
+# A Gradle update PR must also refresh gradle/verification-metadata.xml
+# (see docs/dev), or CI fails dependency verification – on purpose.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Version catalog (gradle/libs.versions.toml), build-logic and the wrapper.
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10

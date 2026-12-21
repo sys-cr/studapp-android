@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open
+
+import de.studapp2.open.core.domain.HomeWidgetSetting
+import de.studapp2.open.core.domain.MENSA_FEATURE
+import de.studapp2.open.core.domain.MensaProvider
+import de.studapp2.open.core.domain.MensaProviderKind
+import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.enabledMensaProvider
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * The home editor only offers the mensa tile when the organisation provides a
+ * usable mensa – the same registry gate the tile itself uses.
+ */
+class HomeWidgetCatalogTest {
+
+    private val openMensa = MensaProvider(MensaProviderKind.OpenMensa, canteenIds = listOf(7))
+
+    private fun site(features: Set<String>, provider: MensaProvider?) = Organization(
+        id = "studip.example.org",
+        displayName = "Example",
+        shortTitle = "EX",
+        host = "studip.example.org",
+        oauth2AuthorizeUrl = "https://studip.example.org/authorize",
+        oauth2TokenUrl = "https://studip.example.org/token",
+        oauth2ClientId = "client",
+        oauth2RedirectUri = "de.studapp2.open:/oauth2redirect",
+        iconUrl = null,
+        webHomeUrl = null,
+        features = features,
+        mensaProvider = provider,
+    )
+
+    private fun catalogKeys(org: Organization, config: List<HomeWidgetSetting> = DEFAULT_HOME_WIDGETS) =
+        config.homeWidgetCatalog(mensaAvailable = org.enabledMensaProvider != null).map { it.key }
+
+    @Test
+    fun `the overview starts with the same four widgets as on iOS`() {
+        // Courses and messages have a tab of their own; mensa and blubber
+        // are opt-in. Everything else would make the first screen repeat
+        // what the tab bar already offers.
+        assertEquals(
+            listOf("schedule", "announcements", "files", "pinned"),
+            DEFAULT_HOME_WIDGETS.filter { it.visible }.map { it.key },
+        )
+    }
+
+    @Test
+    fun `every widget stays in the editor, visible or not`() {
+        assertEquals(
+            listOf("schedule", "announcements", "courses", "messages", "files", "pinned", "mensa", "blubber"),
+            DEFAULT_HOME_WIDGETS.map { it.key },
+        )
+    }
+
+    @Test
+    fun `mensa is hidden without the mensa feature`() {
+        assertFalse("mensa" in catalogKeys(site(setOf("courses"), openMensa)))
+    }
+
+    @Test
+    fun `mensa is hidden without a presentable mensa link`() {
+        assertFalse("mensa" in catalogKeys(site(setOf(MENSA_FEATURE), null)))
+        assertFalse("mensa" in catalogKeys(site(setOf(MENSA_FEATURE), MensaProvider(MensaProviderKind.OpenMensa))))
+    }
+
+    @Test
+    fun `mensa is offered with feature and link`() {
+        assertTrue("mensa" in catalogKeys(site(setOf(MENSA_FEATURE), openMensa)))
+    }
+
+    @Test
+    fun `other widgets are unaffected by the gate`() {
+        val keys = catalogKeys(site(emptySet(), null))
+        assertEquals(DEFAULT_HOME_WIDGETS.map { it.key }.filter { it != "mensa" }, keys)
+    }
+
+    @Test
+    fun `a stored on setting for mensa is kept but not offered`() {
+        val stored = DEFAULT_HOME_WIDGETS.map { if (it.key == "mensa") it.copy(visible = true) else it }
+        assertFalse("mensa" in catalogKeys(site(emptySet(), null), stored))
+        assertTrue(stored.single { it.key == "mensa" }.visible)
+    }
+
+    @Test
+    fun `reordering around a hidden mensa entry keeps it in the stored config`() {
+        val config = listOf(
+            HomeWidgetSetting("files", true),
+            HomeWidgetSetting("mensa", true),
+            HomeWidgetSetting("blubber", false),
+        )
+        // In the editor without mensa, "blubber" sits directly below "files".
+        val moved = config.swappedKeys("files", "blubber")
+        assertEquals(listOf("blubber", "mensa", "files"), moved.map { it.key })
+        assertTrue(moved.single { it.key == "mensa" }.visible)
+    }
+}

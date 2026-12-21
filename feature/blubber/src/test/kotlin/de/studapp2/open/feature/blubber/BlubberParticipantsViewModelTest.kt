@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.feature.blubber
+
+import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.data.sync.blubber.BlubberConversationService
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BlubberParticipantsViewModelTest {
+    private val users = mockk<UserRepository>(relaxed = true)
+    private val conversations = mockk<BlubberConversationService>(relaxed = true)
+
+    @BeforeEach
+    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `typing sends one search for the final term`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.search("Mül")
+        viewModel.search("Müll")
+        viewModel.search("Müller")
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { users.searchUsers(any(), ORG) }
+        coVerify(exactly = 1) { users.searchUsers("Müller", ORG) }
+    }
+
+    @Test
+    fun `a slow answer for an older term cannot overwrite the newer one`() = runTest {
+        coEvery { users.searchUsers("Müll", ORG) } coAnswers {
+            delay(5_000)
+            listOf(person("old"))
+        }
+        coEvery { users.searchUsers("Müller", ORG) } returns listOf(person("new"))
+        val viewModel = viewModel()
+
+        viewModel.search("Müll")
+        testScheduler.advanceTimeBy(1_000)
+        viewModel.search("Müller")
+        advanceUntilIdle()
+
+        assertEquals(listOf("new"), viewModel.candidates.value.map { it.id })
+    }
+
+    private fun viewModel() = BlubberParticipantsViewModel(
+        conversationService = conversations,
+        userRepository = users,
+        orgId = ORG,
+        threadId = "t1",
+    )
+
+    private fun person(id: String) = UserProfile(
+        id = id,
+        username = id,
+        fullName = id,
+        firstName = id,
+        lastName = id,
+        email = null,
+        avatarUrl = null,
+        orgId = ORG,
+    )
+
+    private companion object {
+        const val ORG = "demo"
+    }
+}

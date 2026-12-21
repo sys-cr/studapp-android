@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forum_title">Forum</string>
+    <string name="forum_card_detail">Read discussions and reply</string>
+    <string name="forum_back">Back</string>
+    <string name="forum_ok">OK</string>
+    <string name="forum_search">Search title or person</string>
+    <string name="forum_search_clear">Clear search</string>
+    <string name="forum_sort_a11y">Sort: %1$s</string>
+    <string name="forum_sort_selected">selected</string>
+    <string name="forum_sort_activity">Latest activity</string>
+    <string name="forum_sort_created">Newest first</string>
+    <string name="forum_only_unread">Unread only</string>
+    <string name="forum_empty_title">No discussions yet</string>
+    <string name="forum_empty_desc">Nobody has posted in this course\'s forum yet.</string>
+    <string name="forum_no_matches_title">No matches</string>
+    <string name="forum_no_matches_desc">The search covers titles, and people whose discussion you have already opened here.</string>
+    <string name="forum_nothing_unread_title">All read</string>
+    <string name="forum_nothing_unread_desc">There are no unread posts in this forum.</string>
+    <string name="forum_only_hidden_title">Nothing to show</string>
+    <string name="forum_only_hidden_desc">Only people you have hidden have posted here.</string>
+    <string name="forum_thread_empty_title">No posts</string>
+    <string name="forum_thread_empty_desc">Be the first to post in this discussion.</string>
+    <string name="forum_thread_empty_closed_desc">This discussion is closed and has no posts.</string>
+    <string name="forum_error_title">Forum unavailable</string>
+    <string name="forum_error_message">The forum could not be loaded. Check your connection.</string>
+    <string name="forum_retry">Try again</string>
+    <string name="forum_stale">Stud.IP cannot be reached right now. Showing what was loaded last.</string>
+    <string name="forum_fallback_title">Open in the browser</string>
+    <string name="forum_fallback_desc">This forum cannot be loaded here right now. You can open it on the Stud.IP website.</string>
+    <string name="forum_open_web">Open forum on the web</string>
+    <string name="forum_sticky">Pinned</string>
+    <string name="forum_closed">Closed</string>
+    <string name="forum_closed_note">This discussion is closed. Replies are no longer possible.</string>
+    <string name="forum_unread_short">%1$d new</string>
+    <string name="forum_anonymous">Anonymous</string>
+    <string name="forum_unknown_author">Unknown</string>
+    <string name="forum_posting_no_text">This post contains no text. Pictures and attachments are shown in Stud.IP.</string>
+    <string name="forum_posting_menu">More actions</string>
+    <string name="forum_composer_placeholder">Write a reply</string>
+    <string name="forum_composer_send">Send</string>
+    <string name="forum_composer_sending">Sending</string>
+    <string name="forum_quote">Quote</string>
+    <string name="forum_quote_clear">Remove quote</string>
+    <string name="forum_quote_replying">Replying to %1$s</string>
+    <string name="forum_reaction_add">Add a reaction</string>
+    <string name="forum_reply_failed_title">Post not sent</string>
+    <string name="forum_reply_failed_message">Your post could not be sent.</string>
+    <string name="forum_reply_open_title">Sending not confirmed</string>
+    <string name="forum_reply_open_message">Stud.IP did not answer. Your text stays in place. When you try again, the app first checks whether your post is already there.</string>
+    <string name="forum_reply_arrived_title">Your earlier post is there</string>
+    <string name="forum_reply_arrived_message">It did arrive on the last attempt. Your new text has not been sent yet and is still in the field.</string>
+    <string name="forum_reaction_failed_title">Reaction not saved</string>
+    <string name="forum_reaction_failed_message">Your reaction could not be saved.</string>
+    <plurals name="forum_postings_a11y">
+        <item quantity="one">%d post</item>
+        <item quantity="other">%d posts</item>
+    </plurals>
+    <plurals name="forum_unread_a11y">
+        <item quantity="one">%d unread post</item>
+        <item quantity="other">%d unread posts</item>
+    </plurals>
+    <plurals name="forum_reactions_a11y">
+        <item quantity="one">%1$s, %2$d reaction</item>
+        <item quantity="other">%1$s, %2$d reactions</item>
+    </plurals>
+</resources>

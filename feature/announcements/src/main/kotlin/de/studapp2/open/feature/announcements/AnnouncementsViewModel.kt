@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.feature.announcements
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.studapp2.open.core.domain.Announcement
+import de.studapp2.open.core.repository.AnnouncementRepository
+import de.studapp2.open.core.repository.CourseRepository
+import de.studapp2.open.core.repository.ListWindow
+import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface AnnouncementsUiState {
+    data object Loading : AnnouncementsUiState
+    data class Loaded(val items: List<Announcement>) : AnnouncementsUiState
+
+    /** Load failure. Carries no detail: an exception message is not a user-facing text. */
+    data object Error : AnnouncementsUiState
+}
+
+class AnnouncementsViewModel(
+    private val repository: AnnouncementRepository,
+    private val courseRepository: CourseRepository,
+    private val orgId: String,
+) : ViewModel() {
+
+    val uiState: StateFlow<AnnouncementsUiState> = repository.getAnnouncements(orgId, ListWindow.PAGE)
+        .map<List<Announcement>, AnnouncementsUiState> { AnnouncementsUiState.Loaded(it) }
+        .catch { emit(AnnouncementsUiState.Error) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnnouncementsUiState.Loading)
+
+    /** courseId → course title, for the "Hochschulweit"/per-course cluster headers. */
+    val courseTitles: StateFlow<Map<String, String>> = courseRepository.getAllCourses(orgId)
+        .map { courses -> courses.associate { it.id to it.displayTitle } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Single announcement by id (for the detail screen), reactive to read-state changes. */
+    fun announcement(id: String) = repository.getAnnouncement(id, orgId)
+
+    fun refresh() {
+        viewModelScope.launch {
+            suspendCatching { repository.syncAnnouncements(orgId) }
+        }
+    }
+
+    fun markRead(id: String) {
+        viewModelScope.launch { repository.markRead(id) }
+    }
+
+    /**
+     * "Alle als gelesen markieren": marks the unread announcements the list
+     * currently shows – the loaded page narrowed by the search [query] – as
+     * read. Announcements the filter hides keep their state, as on iOS.
+     */
+    fun markAllReadInFilter(query: String) {
+        val items = (uiState.value as? AnnouncementsUiState.Loaded)?.items ?: return
+        val ids = unreadInFilter(items, query.trim(), courseTitles.value).map { it.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch { suspendCatching { repository.markRead(ids, orgId) } }
+    }
+}

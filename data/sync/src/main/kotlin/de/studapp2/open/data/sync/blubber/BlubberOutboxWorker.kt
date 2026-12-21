@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.data.sync.blubber
+
+import de.studapp2.open.core.domain.blubber.BlubberComment
+import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
+import de.studapp2.open.core.domain.blubber.BlubberOutboxPolicy
+import de.studapp2.open.core.domain.blubber.BlubberOutboxState
+import de.studapp2.open.core.repository.BlubberCommentRepository
+import de.studapp2.open.core.repository.BlubberOutboxRepository
+import de.studapp2.open.data.jsonapi.JsonApiClient
+import de.studapp2.open.data.jsonapi.JsonApiException
+import de.studapp2.open.data.jsonapi.holdingProblemNotices
+import de.studapp2.open.data.persistence.toBlubberComment
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.UUID
+
+/**
+ * Delivers queued messages: one at a time per channel, backing off on
+ * transport and server errors, and keeping a final rejection on the message so
+ * the user decides what happens to it.
+ *
+ * Because the API has no idempotency key, every retry first checks whether the
+ * channel already carries the message – otherwise a lost response would post
+ * it twice.
+ */
+class BlubberOutboxWorker(
+    private val client: JsonApiClient,
+    private val outboxRepository: BlubberOutboxRepository,
+    private val commentRepository: BlubberCommentRepository,
+    private val now: () -> Long = { System.currentTimeMillis() / MILLIS_PER_SECOND },
+    private val jitter: () -> Double = { Math.random() },
+) {
+
+    /** Queues a message and returns the local item the timeline shows at once. */
+    suspend fun enqueue(threadId: String, orgId: String, authorId: String, content: String): BlubberOutboxItem {
+        val fresh = BlubberOutboxItem(
+            id = UUID.randomUUID().toString(),
+            orgId = orgId,
+            threadId = threadId,
+            authorId = authorId,
+            content = content,
+            createdAt = now(),
+            state = BlubberOutboxState.Pending(now()),
+        )
+        // An identical message already in the channel is an earlier one, not
+        // the server's copy of this one; remembered now, before a retry could
+        // mistake it for that.
+        val known = BlubberOutboxPolicy.knownAtEnqueue(fresh, commentRepository.all(threadId, orgId))
+        val item = fresh.copy(knownCommentIds = known)
+        outboxRepository.save(item)
+        return item
+    }
+
+    /** Makes a rejected message due again. */
+    suspend fun retry(id: String, orgId: String) {
+        val item = outboxRepository.all(orgId).firstOrNull { it.id == id } ?: return
+        outboxRepository.save(item.copy(state = BlubberOutboxState.Pending(now())))
+    }
+
+    /** Drops a message for good. */
+    suspend fun discard(id: String, orgId: String) {
+        outboxRepository.remove(id, orgId)
+    }
+
+    /** Sends every due message of an institution; a second call while one runs returns at once. */
+    suspend fun drain(orgId: String) {
+        val started = drainingLock.withLock { draining.add(orgId) }
+        if (!started) return
+        try {
+            BlubberOutboxPolicy.recoverInterrupted(outboxRepository.all(orgId), now()).forEach {
+                outboxRepository.save(it)
+            }
+            while (true) {
+                val next = BlubberOutboxPolicy.nextToSend(outboxRepository.all(orgId), now()) ?: return
+                // Only a final rejection is worth a notice; anything else is sent again later.
+                holdingProblemNotices(failed = { rejected -> rejected }) { deliver(next) }
+            }
+        } finally {
+            drainingLock.withLock { draining.remove(orgId) }
+        }
+    }
+
+    /** One attempt; true when the server rejected the message for good. */
+    private suspend fun deliver(item: BlubberOutboxItem): Boolean {
+        outboxRepository.save(item.copy(state = BlubberOutboxState.Sending))
+        if (item.attempt > 0 && adoptDuplicate(item)) return false
+        return try {
+            val comment = post(item)
+            if (comment != null) {
+                commentRepository.upsertAll(listOf(comment))
+                claim(item, comment.id)
+            }
+            outboxRepository.remove(item.id, item.orgId)
+            false
+        } catch (error: JsonApiException) {
+            fail(item, error.httpStatus)
+        } catch (error: CancellationException) {
+            // Stays `Sending`; the next drain recovers it.
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            // No usable answer – offline, timeout, unreadable body. Retried
+            // with backoff; a crash here would also strand the item in `Sending`.
+            fail(item, null)
+        }
+    }
+
+    /**
+     * True when the channel already holds this message: an earlier attempt got
+     * through and only its answer was lost. The queued copy is dropped and the
+     * server's version takes its place.
+     */
+    private suspend fun adoptDuplicate(item: BlubberOutboxItem): Boolean {
+        val stored = commentRepository.all(item.threadId, item.orgId)
+        val duplicate = BlubberOutboxPolicy.duplicateOf(item, stored) ?: return false
+        claim(item, duplicate.id)
+        outboxRepository.remove(item.id, item.orgId)
+        commentRepository.upsertAll(listOf(duplicate))
+        return true
+    }
+
+    /** Keeps later identical messages still queued from adopting [commentId] as theirs. */
+    private suspend fun claim(item: BlubberOutboxItem, commentId: String) {
+        BlubberOutboxPolicy.claim(item, commentId, outboxRepository.allInThread(item.threadId, item.orgId))
+            .forEach { outboxRepository.save(it) }
+    }
+
+    private suspend fun post(item: BlubberOutboxItem): BlubberComment? = client.postForResource(
+        path = "/blubber-threads/${item.threadId}/comments",
+        payload = blubberCommentPayload(item.content),
+    ) { resource -> resource.toBlubberComment(item.orgId, item.threadId) }
+
+    /** Keeps the item for a later attempt or parks it; true when it is parked for good. */
+    private suspend fun fail(item: BlubberOutboxItem, status: Int?): Boolean {
+        val sending = item.copy(state = BlubberOutboxState.Sending)
+        val after = BlubberOutboxPolicy.afterFailure(sending, status, now(), jitter())
+        outboxRepository.save(after)
+        return after.state is BlubberOutboxState.Failed
+    }
+
+    private companion object {
+        const val MILLIS_PER_SECOND = 1_000L
+
+        // Shared by every instance: Koin hands out the worker as a factory, and
+        // two channel screens must not drain the same org's outbox in parallel.
+        val draining = mutableSetOf<String>()
+        val drainingLock = Mutex()
+    }
+}

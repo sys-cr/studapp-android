@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blubber_title">Blubber</string>
+    <string name="blubber_close">Schließen</string>
+    <string name="blubber_menu">Chat-Aktionen</string>
+    <string name="blubber_help_title">Blubber-Chats</string>
+    <string name="blubber_help_body">Hier findest du private Chats, die Kanäle deiner Veranstaltungen und den öffentlichen Stream. Ein Kanal öffnet dort, wo du zuletzt gelesen hast; ältere Nachrichten lädst du bei Bedarf nach. Nachrichten ohne Netz werden gesendet, sobald du wieder online bist.</string>
+
+    <string name="blubber_list_loading">Chats werden geladen …</string>
+    <string name="blubber_list_empty_title">Noch keine Chats</string>
+    <string name="blubber_list_empty_desc">Kanäle erscheinen hier, sobald in einer deiner Veranstaltungen oder privat geblubbert wird.</string>
+    <string name="blubber_list_error_title">Chats konnten nicht geladen werden</string>
+    <string name="blubber_list_error_message">Bitte prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="blubber_retry">Erneut versuchen</string>
+    <string name="blubber_unsupported_title">Blubber ist hier nicht verfügbar</string>
+    <string name="blubber_unsupported_desc">Deine Hochschule bietet den Chat über die Schnittstelle nicht an.</string>
+    <string name="blubber_search_hint">Chats suchen</string>
+    <string name="blubber_search_clear">Suche leeren</string>
+    <string name="blubber_search_empty_title">Nichts gefunden</string>
+    <string name="blubber_search_empty_desc">Kein Kanal enthält diesen Text.</string>
+
+    <string name="blubber_kind_private">Direktchat</string>
+    <string name="blubber_kind_course">Veranstaltung</string>
+    <string name="blubber_kind_institute">Einrichtung</string>
+    <string name="blubber_kind_public">Öffentlich</string>
+    <string name="blubber_section_private">Direktchats</string>
+    <string name="blubber_section_course">Veranstaltungen</string>
+    <string name="blubber_section_institute">Einrichtungen</string>
+    <string name="blubber_section_public">Öffentliche Kanäle</string>
+    <string name="blubber_section_public_note">Für alle an deiner Hochschule sichtbar</string>
+    <string name="blubber_global_stream">Stud.IP-weiter Stream</string>
+    <string name="blubber_a11y_open_channel">Kanal öffnen</string>
+
+    <string name="blubber_channel_empty_title">Noch keine Nachrichten</string>
+    <string name="blubber_channel_empty_desc">Schreib die erste Nachricht in diesen Kanal.</string>
+    <string name="blubber_channel_unavailable_title">Kanal nicht verfügbar</string>
+    <string name="blubber_channel_unavailable_desc">Blubber ist in dieser Veranstaltung nicht aktiv oder du hast keinen Zugriff mehr.</string>
+    <string name="blubber_channel_load_older">Ältere Nachrichten laden</string>
+    <string name="blubber_channel_public_notice">Öffentlich: Alle an deiner Hochschule können mitlesen.</string>
+    <string name="blubber_channel_follow">Benachrichtigungen einschalten</string>
+    <string name="blubber_channel_unfollow">Benachrichtigungen ausschalten</string>
+    <string name="blubber_channel_search">Im Kanal suchen</string>
+    <string name="blubber_channel_search_placeholder">Nachrichten suchen</string>
+    <string name="blubber_channel_search_empty_title">Nichts gefunden</string>
+    <string name="blubber_channel_search_empty_desc">In diesem Kanal gibt es keine Nachricht mit diesem Text.</string>
+    <string name="blubber_channel_search_hint">Mindestens 3 Zeichen eingeben.</string>
+    <string name="blubber_channel_editing">Nachricht bearbeiten</string>
+    <string name="blubber_channel_editing_cancel">Abbrechen</string>
+    <string name="blubber_channel_delete_title">Nachricht löschen?</string>
+    <string name="blubber_channel_delete_confirm">Löschen</string>
+    <string name="blubber_channel_edit_failed_title">Änderung nicht übernommen</string>
+    <string name="blubber_channel_edit_failed_message">Der Server hat die Änderung abgelehnt. Die Nachricht ist unverändert.</string>
+
+    <string name="blubber_composer_placeholder">Nachricht schreiben</string>
+    <string name="blubber_composer_send">Senden</string>
+    <string name="blubber_composer_save">Speichern</string>
+    <string name="blubber_bubble_sending">Wird gesendet</string>
+    <string name="blubber_bubble_failed">Nicht gesendet</string>
+    <string name="blubber_bubble_retry">Erneut senden</string>
+    <string name="blubber_bubble_discard">Verwerfen</string>
+    <string name="blubber_bubble_copy">Text kopieren</string>
+    <string name="blubber_bubble_edit">Bearbeiten</string>
+    <string name="blubber_bubble_delete">Löschen</string>
+    <string name="blubber_media_image">Bild</string>
+    <string name="blubber_media_external">Externes Bild – zum Öffnen tippen</string>
+
+    <string name="blubber_new_chat_title">Neuer Chat</string>
+    <string name="blubber_new_chat_people">Personen</string>
+    <string name="blubber_new_chat_search">Person suchen (mind. 3 Zeichen)</string>
+    <string name="blubber_new_chat_message">Erste Nachricht</string>
+    <string name="blubber_new_chat_send">Chat starten</string>
+    <string name="blubber_new_chat_footer">Der Chat entsteht erst mit der ersten Nachricht.</string>
+    <string name="blubber_new_chat_retry_hint">Ein Schritt ist fehlgeschlagen. Der Versuch wird fortgesetzt, es entsteht kein zweiter Chat.</string>
+
+    <string name="blubber_participants_title">Teilnehmende</string>
+    <string name="blubber_participants_you">Du</string>
+    <string name="blubber_participants_invite">Einladen</string>
+    <string name="blubber_participants_leave">Chat verlassen</string>
+    <string name="blubber_participants_leave_title">Chat verlassen?</string>
+    <string name="blubber_participants_leave_message">Du siehst den Chat danach nicht mehr. Die lokalen Nachrichten werden gelöscht.</string>
+    <string name="blubber_participants_leave_confirm">Verlassen</string>
+    <string name="blubber_participants_leave_footer">Andere Personen kannst du nicht entfernen – das lässt Stud.IP nicht zu.</string>
+    <string name="blubber_participants_failed">Das hat nicht geklappt</string>
+
+    <string name="blubber_widget_title">Blubber-Chats</string>
+    <string name="blubber_widget_body">Private Chats, Veranstaltungskanäle und der Stud.IP-Stream.</string>
+    <string name="blubber_widget_unread">Neue Nachrichten</string>
+    <string name="blubber_course_card_title">Blubber</string>
+    <string name="blubber_course_card_empty">Noch keine Nachrichten</string>
+
+    <plurals name="blubber_unread_a11y">
+        <item quantity="one">%1$d ungelesene Nachricht</item>
+        <item quantity="other">%1$d ungelesene Nachrichten</item>
+    </plurals>
+    <plurals name="blubber_unread_divider">
+        <item quantity="one">%1$d neue Nachricht</item>
+        <item quantity="other">%1$d neue Nachrichten</item>
+    </plurals>
+</resources>

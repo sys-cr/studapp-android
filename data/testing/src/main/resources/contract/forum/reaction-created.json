@@ -1,0 +1,34 @@
+{
+  "data": {
+    "type": "forum-posting-reactions",
+    "id": "1",
+    "attributes": {
+      "emoji": "👍",
+      "mkdate": "2026-12-19T12:26:13+01:00",
+      "chdate": "2026-12-19T12:26:13+01:00"
+    },
+    "relationships": {
+      "posting": {
+        "links": {
+          "related": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001"
+        },
+        "data": {
+          "type": "forum-postings",
+          "id": "b0000000000000000000000000000001"
+        }
+      },
+      "user": {
+        "links": {
+          "related": "/jsonapi.php/v1/users/a0000000000000000000000000000001"
+        },
+        "data": {
+          "type": "users",
+          "id": "a0000000000000000000000000000001"
+        }
+      }
+    },
+    "links": {
+      "self": "/jsonapi.php/v1/forum-posting-reactions/1"
+    }
+  }
+}

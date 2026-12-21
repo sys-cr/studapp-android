@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cold-start splash (dark): dark page background + light "S". -->
+    <color name="splash_bg">#FF3C454E</color>
+    <color name="splash_s">#FFFFFFFF</color>
+</resources>

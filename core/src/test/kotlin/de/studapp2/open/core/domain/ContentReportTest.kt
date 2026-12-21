@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.core.domain
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ContentReportTest {
+
+    @Test
+    fun `the reference names the item, not its content or author`() {
+        val reference = ContentReport.reference(
+            ContentReport.Item(
+                ContentReport.Kind.BLUBBER_COMMENT,
+                itemId = "c0ffee",
+                containerId = "t1",
+                createdAt = 1_700_000_000L,
+            ),
+        )
+
+        assertEquals("type: blubber-comment\nid: c0ffee\nchannel: t1\ncreated: 2023-11-14T22:13:20Z", reference)
+    }
+
+    @Test
+    fun `a forum posting is found by its discussion`() {
+        val item = ContentReport.Item(ContentReport.Kind.FORUM_POSTING, "p1", containerId = "d1", createdAt = 0)
+
+        assertEquals(
+            "type: forum-posting\nid: p1\ndiscussion: d1\ncreated: 1970-01-01T00:00:00Z",
+            ContentReport.reference(item),
+        )
+    }
+
+    @Test
+    fun `a message reference has no channel line`() {
+        val reference = ContentReport.reference(ContentReport.Item(ContentReport.Kind.MESSAGE, "m1", null, 0))
+
+        assertFalse("channel" in reference)
+    }
+
+    @Test
+    fun `subject and body are percent-encoded so they cannot add header fields`() {
+        val uri = ContentReport.mailtoUri("support@uni.example", "Meldung & mehr", "a b\n&bcc=x@evil.example")
+
+        assertEquals(
+            "mailto:support@uni.example?subject=Meldung%20%26%20mehr&body=a%20b%0A%26bcc%3Dx%40evil.example",
+            uri,
+        )
+        assertTrue(uri!!.indexOf('&') == uri.indexOf("&body="))
+    }
+
+    @Test
+    fun `no usable support address means no report action`() {
+        assertNull(ContentReport.mailtoUri(null, "s", "b"))
+        assertNull(ContentReport.mailtoUri("support@uni.example?bcc=x@evil.example", "s", "b"))
+    }
+
+    @Test
+    fun `without a usable institution address reports go to the app's support`() {
+        assertEquals("support@uni.example", ContentReport.recipient("support@uni.example"))
+        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient(null))
+        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient("  "))
+        // An address that tries to add header fields is not used, and not passed on either.
+        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient("support@uni.example?bcc=x@evil.example"))
+        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient("a@uni.example\nBcc: x@evil.example"))
+    }
+
+    @Test
+    fun `the fallback draft carries only the reference, no content and no names`() {
+        val reference = ContentReport.reference(ContentReport.Item(ContentReport.Kind.MESSAGE, "m1", null, 0))
+        val uri = ContentReport.mailtoUri(ContentReport.recipient(null), "Meldung", reference)
+
+        assertEquals(
+            "mailto:support@studapp2.de?subject=Meldung" +
+                "&body=type%3A%20message%0Aid%3A%20m1%0Acreated%3A%201970-01-01T00%3A00%3A00Z",
+            uri,
+        )
+    }
+}

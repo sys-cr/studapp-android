@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cold-start splash mark: the Aurora gradient ring + the Lato Bold "S", drawn
+     on the (theme-coloured) splash background. Mirrors the iOS launch logo – the
+     gradient lives in the frame, the Lato letter takes the foreground colour.
+     Kept within the central ~60dp so the system splash icon mask never clips it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Aurora gradient ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="5"
+        android:pathData="M27,54 a27,27 0 1,0 54,0 a27,27 0 1,0 -54,0 Z">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="30" android:startY="30"
+                android:endX="78" android:endY="78">
+                <item android:offset="0.0" android:color="#FF2ECDBE" />
+                <item android:offset="0.25" android:color="#FF2ECC71" />
+                <item android:offset="0.5" android:color="#FF5D3DC0" />
+                <item android:offset="0.75" android:color="#FFE91E63" />
+                <item android:offset="1.0" android:color="#FFF5B041" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Lato Bold "S" (filled glyph; foreground colour adapts via @color/splash_s) -->
+    <path
+        android:fillColor="@color/splash_s"
+        android:pathData="M62.0,44.7Q61.8,45.1 61.5,45.3Q61.2,45.5 60.8,45.5Q60.4,45.5 59.9,45.2Q59.4,44.8 58.7,44.5Q58.0,44.1 57.1,43.8Q56.2,43.4 54.9,43.4Q53.8,43.4 52.9,43.7Q52.1,44.0 51.5,44.5Q50.9,45.0 50.7,45.6Q50.4,46.3 50.4,47.1Q50.4,48.2 50.9,48.9Q51.5,49.6 52.5,50.0Q53.4,50.5 54.6,50.9Q55.9,51.3 57.1,51.7Q58.4,52.2 59.6,52.8Q60.9,53.3 61.8,54.2Q62.8,55.1 63.3,56.4Q63.9,57.7 63.9,59.5Q63.9,61.5 63.2,63.2Q62.6,64.9 61.3,66.2Q59.9,67.5 58.1,68.3Q56.2,69.0 53.7,69.0Q52.3,69.0 51.0,68.7Q49.6,68.5 48.4,67.9Q47.1,67.4 46.0,66.7Q44.9,66.0 44.1,65.1L45.7,62.5Q45.9,62.2 46.2,62.0Q46.5,61.9 46.9,61.9Q47.4,61.9 48.0,62.3Q48.6,62.7 49.4,63.2Q50.2,63.7 51.3,64.1Q52.4,64.5 53.9,64.5Q56.2,64.5 57.5,63.4Q58.8,62.3 58.8,60.3Q58.8,59.1 58.2,58.4Q57.6,57.6 56.7,57.1Q55.7,56.6 54.5,56.3Q53.3,55.9 52.0,55.5Q50.8,55.1 49.6,54.6Q48.3,54.0 47.4,53.1Q46.4,52.2 45.9,50.8Q45.3,49.4 45.3,47.4Q45.3,45.8 45.9,44.3Q46.6,42.8 47.8,41.6Q49.0,40.4 50.8,39.7Q52.6,39.0 54.9,39.0Q57.5,39.0 59.7,39.8Q61.9,40.6 63.4,42.1Z" />
+</vector>

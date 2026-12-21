@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_retry">Erneut versuchen</string>
+    <string name="ui_settings">Einstellungen</string>
+    <string name="ui_help_close">Verstanden</string>
+    <!-- Screen-reader action labels for navigable rows/cards. -->
+    <string name="ui_a11y_open">Öffnen</string>
+    <string name="ui_a11y_open_course">Veranstaltung öffnen</string>
+    <string name="ui_a11y_open_message">Nachricht öffnen</string>
+    <string name="ui_a11y_open_announcement">Ankündigung öffnen</string>
+    <string name="ui_a11y_open_folder">Ordner öffnen</string>
+    <string name="ui_a11y_open_file">Datei öffnen</string>
+    <string name="ui_semester_current_marker">(aktuell)</string>
+    <string name="ui_semester_picker_a11y">Semester: %1$s</string>
+<!-- Reporting and hiding user-generated content (chat, messages). -->
+    <string name="ui_ugc_report">Melden</string>
+    <string name="ui_ugc_hide_person">Person ausblenden</string>
+    <string name="ui_ugc_hide_title">%1$s ausblenden?</string>
+    <string name="ui_ugc_hide_title_unnamed">Diese Person ausblenden?</string>
+    <string name="ui_ugc_hide_message">Beiträge und Nachrichten dieser Person werden auf diesem Gerät nicht mehr angezeigt. Die Person erfährt davon nichts. Rückgängig machen kannst du das in den Einstellungen.</string>
+    <string name="ui_ugc_hide_confirm">Ausblenden</string>
+    <string name="ui_ugc_cancel">Abbrechen</string>
+    <string name="ui_ugc_report_subject">Meldung eines Inhalts aus Stud.App</string>
+    <string name="ui_ugc_report_body">Ich möchte einen Inhalt in Stud.IP melden.\n\nGrund:\n\n\n\nReferenz (zum Auffinden, ohne Inhalt):\n%1$s</string>
+    <string name="ui_session_cancelled">Fällt aus</string>
+    <string name="ui_session_ongoing">Läuft gerade</string>
+    <!-- Colour of a course; shown from the course list, the course page and the timetable. -->
+    <string name="ui_course_color_title">Farbe der Veranstaltung</string>
+    <string name="ui_course_color_close">Schließen</string>
+    <string name="ui_course_color_option">Farbe %d</string>
+    <string name="ui_course_color_footnote">Die Farbe gilt nur in der App. Die Farbtöne folgen deinem Farbschema.</string>
+    <!-- Places of course dates (app-connect route). -->
+    <string name="ui_place_a11y_open">Ort anzeigen</string>
+    <string name="ui_place_open_map">In Karten öffnen</string>
+    <string name="ui_place_open_finder">Im Raumfinder öffnen</string>
+</resources>

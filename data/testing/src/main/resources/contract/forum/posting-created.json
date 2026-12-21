@@ -1,0 +1,43 @@
+{
+  "data": {
+    "type": "forum-postings",
+    "id": "b0000000000000000000000000000001",
+    "attributes": {
+      "content": "<!--HTML-->Hat jemand Aufgabe 2b verstanden?",
+      "content-html": "<div class=\"formatted-content ck-content\">Hat jemand Aufgabe 2b verstanden?</div>",
+      "anonymous": false,
+      "mkdate": "2026-12-19T10:26:13+01:00",
+      "chdate": "2026-12-19T10:26:13+01:00"
+    },
+    "relationships": {
+      "author": {
+        "links": {
+          "related": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001/author"
+        }
+      },
+      "discussion": {
+        "links": {
+          "related": "/jsonapi.php/v1/forum-discussions/d0000000000000000000000000000001"
+        },
+        "data": {
+          "type": "forum-discussions",
+          "id": "d0000000000000000000000000000001"
+        }
+      },
+      "posting": {
+        "data": null
+      },
+      "reactions": {
+        "links": {
+          "related": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001/reactions"
+        }
+      }
+    },
+    "links": {
+      "self": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001"
+    },
+    "meta": {
+      "opengraph-urls": []
+    }
+  }
+}

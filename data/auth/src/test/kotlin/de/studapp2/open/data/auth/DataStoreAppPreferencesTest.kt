@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.data.auth
+
+import android.content.Context
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.nio.file.Files
+
+/**
+ * The device choices of the settings pages are written to and read back from
+ * the preferences file. The store is one per process, so every value set here
+ * differs from its default.
+ */
+class DataStoreAppPreferencesTest {
+
+    private val prefs = DataStoreAppPreferences(context, mockk(relaxed = true))
+
+    @Test
+    fun `the colour scheme is stored`() = runTest {
+        prefs.setColorSchemeId("forest")
+
+        assertEquals("forest", prefs.colorSchemeId.first())
+    }
+
+    @Test
+    fun `the reminder switch and lead time are stored`() = runTest {
+        prefs.setSessionRemindersEnabled(true)
+        prefs.setSessionReminderLeadMinutes(60)
+
+        assertTrue(prefs.sessionRemindersEnabled.first())
+        assertEquals(60, prefs.sessionReminderLeadMinutes.first())
+    }
+
+    private companion object {
+        // A Context that only hands out a private files directory, which is
+        // all the preferences DataStore asks of it.
+        val context: Context = run {
+            val files = Files.createTempDirectory("app-prefs").toFile().apply { deleteOnExit() }
+            mockk<Context>().also { context ->
+                every { context.filesDir } returns files
+                every { context.applicationContext } returns context
+            }
+        }
+    }
+}

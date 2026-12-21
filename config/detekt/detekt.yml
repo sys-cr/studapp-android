@@ -1,0 +1,87 @@
+# Detekt configuration for the Android app.
+# Invoke with: detekt --config config/detekt/detekt.yml --input . --excludes '**/build/**,**/test/**'
+# Cyclomatic complexity is the hard gate (<= 10, applied to @Composable too):
+# it tracks genuine branching/logic, with no exception for declarative UI.
+# Plain functions also keep a 60-line cap.
+# @Composable builders are declarative UI trees whose length/cognitive score
+# reflects layout nesting, not logic, so length-style rules exempt them rather
+# than forcing artificial splitting; their cyclomatic complexity is still capped at 10.
+
+build:
+  maxIssues: 0
+
+complexity:
+  active: true
+  CyclomaticComplexMethod:
+    active: true
+    # Methods (incl. @Composable) must stay at or below 10. No exception.
+    # detekt flags complexity >= threshold, so 11 enforces a max of 10
+    # (matches the backend's gocyclo -over 10).
+    threshold: 11
+    ignoreSingleWhenExpression: false
+    ignoreSimpleWhenEntries: false
+  LongMethod:
+    active: true
+    # Plain-function body length cap. @Composable builders are exempt (their
+    # length is declarative layout, not logic); their cyclomatic complexity is
+    # still capped at 15 above.
+    threshold: 60
+    ignoreAnnotated:
+      - 'Composable'
+  LongParameterList:
+    active: true
+    # Plain functions keep the conservative cap.
+    functionThreshold: 6
+    # ViewModel constructors are dependency-injected (repositories + handles),
+    # not a real argument-list smell; allow a higher cap for constructors.
+    constructorThreshold: 11
+    # @Composable entry points legitimately carry several state + callback
+    # params; allow a higher cap there. Related params are still bundled into
+    # small UI-state / callback holders where it reads cleanly.
+    ignoreAnnotated:
+      - 'Composable'
+    ignoreDefaultParameters: false
+  CognitiveComplexMethod:
+    active: true
+    threshold: 15
+    # @Composable UIs read top-to-bottom; their when/if dispatch inflates
+    # cognitive score without genuine branching logic. Keep the cyclomatic
+    # cap (15) as the hard gate for composables and exempt them here.
+    ignoreAnnotated:
+      - 'Composable'
+  NestedBlockDepth:
+    active: true
+    threshold: 4
+  TooManyFunctions:
+    active: false
+
+# Keep the remaining rule sets on their sensible defaults; this file only
+# pins the complexity thresholds the project cares about.
+naming:
+  active: true
+  FunctionNaming:
+    # Composable functions are PascalCase by convention.
+    ignoreAnnotated:
+      - 'Composable'
+
+style:
+  active: true
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: true
+    # JSON:API mapper functions and multi-step flows use sequential guard-clause
+    # early returns (one per missing/invalid field or failed step), which read far
+    # clearer than a single deeply-nested expression. Allow up to 7.
+    max: 7
+  UnusedPrivateMember:
+    active: true
+    # @Preview functions are private by convention and used only by tooling.
+    ignoreAnnotated:
+      - 'Preview'
+
+empty-blocks:
+  active: true
+
+comments:
+  active: false

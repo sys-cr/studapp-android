@@ -1,0 +1,532 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.data.auth
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
+import de.studapp2.open.core.auth.AuthGateway
+import de.studapp2.open.core.auth.InvalidGrantException
+import de.studapp2.open.core.auth.IssuerMismatchException
+import de.studapp2.open.core.connect.AccessRefusal
+import de.studapp2.open.core.connect.AccessRefusedException
+import de.studapp2.open.core.connect.DeviceIdentity
+import de.studapp2.open.core.connect.OauthIssuer
+import de.studapp2.open.core.connect.PairingException
+import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.util.suspendCatching
+import de.studapp2.open.data.net.openTransportConnection
+import de.studapp2.open.data.net.platformPermitsCleartext
+import de.studapp2.open.data.net.tlsFloorSocketFactory
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import net.openid.appauth.AppAuthConfiguration
+import net.openid.appauth.AuthorizationException
+import net.openid.appauth.AuthorizationRequest
+import net.openid.appauth.AuthorizationResponse
+import net.openid.appauth.AuthorizationService
+import net.openid.appauth.AuthorizationServiceConfiguration
+import net.openid.appauth.ResponseTypeValues
+import net.openid.appauth.TokenRequest
+import net.openid.appauth.connectivity.ConnectionBuilder
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val TAG = "AuthService"
+
+/** Longest a sign-out waits for the site to confirm the revocation. */
+private const val REVOKE_TIMEOUT_MS = 5_000L
+
+/**
+ * OAuth2 + PKCE (S256) authentication service backed by AppAuth-Android.
+ * Tokens are stored in [TokenStorage] keyed by organisation ID.
+ *
+ * Public client, PKCE S256 enforced.
+ * Tokens stored exclusively in Keystore-sealed preferences ([TokenStorage]).
+ * Logout clears all stored tokens locally; where the site's discovery names a
+ * revocation endpoint, [revokeRefreshToken] tells the site first.
+ * Each organisation has an isolated token store.
+ */
+class AuthService internal constructor(
+    private val context: Context,
+    private val tokenStorage: TokenStorage,
+    endpoint: TokenEndpoint = TokenEndpoint(),
+    private val pairingCall: PairingCall = PairingClient(endpoint)::redeem,
+    private val deviceName: () -> String = DeviceName::current,
+    private val revokeCall: suspend (url: String, clientId: String, token: String) -> Boolean =
+        RevocationClient(endpoint)::revoke,
+    private val codeExchangeCall: suspend (tokenUrl: String, fields: Map<String, String>) -> CodeExchangeResult =
+        CodeExchangeClient(endpoint)::exchange,
+    private val refreshCall: suspend (tokenUrl: String, clientId: String, refreshToken: String) -> RefreshResult,
+) : AuthGateway {
+    /** [appVersion] is announced to the site's OAuth endpoints; blank leaves it off. */
+    constructor(context: Context, tokenStorage: TokenStorage, appVersion: String = "") : this(
+        context,
+        tokenStorage,
+        endpoint = TokenEndpoint(appVersion),
+        refreshCall = RefreshTokenClient(TokenEndpoint(appVersion))::refresh,
+    )
+
+    // Mutex prevents parallel token-refresh races
+    private val refreshMutex = Mutex()
+
+    // Orders token writes against sign-out. Separate from [refreshMutex] on
+    // purpose: that one is held across the refresh request (up to 45 s), and a
+    // sign-out must not wait for the network.
+    private val storeMutex = Mutex()
+
+    private val freshSignIn = FreshSignIn(context)
+
+    // Bumped (under [storeMutex]) by every sign-out and every new login. A
+    // refresh remembers the value before its request and persists its result
+    // only if it is unchanged – otherwise a refresh still in flight at sign-out
+    // would write a valid refresh token back after the wipe, or a stale one
+    // over the next login.
+    @Volatile
+    private var sessionGeneration = 0L
+
+    // Persisted until handled: a refresh failing in a background worker, with
+    // no screen listening, still reaches the next collector (also after
+    // process death), and exactly one of them.
+    private val sessionEnds = SessionEndSignals(context)
+
+    /**
+     * Emits the orgId once the stored refresh token is definitively dead
+     * (invalid_grant) and the tokens were cleared. Without a listener acting on
+     * this, the app would keep serving stale cache in a zombie session – the
+     * root router collects it and tears the session down to a clean re-login.
+     * A signal raised while nobody collects waits for the next collector.
+     */
+    val sessionExpired: Flow<String> = sessionEnds.expired.signals
+
+    /**
+     * Emits the orgId once the site itself refused the refresh token for good
+     * (after a `401`): the device was removed on the site's "Stud.App
+     * connection" page, the sign-in was revoked, or it ran out. The tokens are
+     * cleared already. Unlike [sessionExpired], the user has to be told, and
+     * the site's local data goes too. Waits for a collector like [sessionExpired].
+     */
+    val sessionRevoked: Flow<String> = sessionEnds.revoked.signals
+
+    /**
+     * Emits the orgId once root blocked the person for the app
+     * (`app-connect-access-blocked`, on a request or a token refresh). Like
+     * [sessionRevoked] the user has to be told and the local data goes, but the
+     * message says the web stays usable.
+     */
+    val accessBlocked: Flow<String> = sessionEnds.blocked.signals
+
+    /**
+     * Emits the orgId once the operator keeps admin and root out of the app
+     * (`app-connect-access-privileged`). Handled like [accessBlocked] with
+     * its own message.
+     */
+    val accessPrivileged: Flow<String> = sessionEnds.privileged.signals
+
+    /**
+     * Names the session of the moment: another value after every sign-in and
+     * sign-out, so a late answer can be told to belong to a session that is over.
+     */
+    val sessionStamp: Long get() = sessionGeneration
+
+    /**
+     * Raised by the JSON:API clients (through the app's wiring) when the site
+     * refuses the person's app access. Ignored when the refused request was
+     * sent under another [stamp] than the current [sessionStamp].
+     */
+    suspend fun raiseAccessRefused(orgId: String, refusal: AccessRefusal, stamp: Long) = storeMutex.withLock {
+        if (stamp == sessionGeneration) signalAccessRefused(orgId, refusal)
+    }
+
+    init {
+        // A token store the keystore could not decrypt was recreated empty:
+        // the session is gone, so route to a clean re-login instead of letting
+        // every request fail unauthenticated.
+        tokenStorage.onStoreReset = { orgId -> sessionEnds.expired.raise(orgId) }
+    }
+
+    // Single AuthorizationService for the service lifetime – avoids leaking a
+    // CustomTabsServiceConnection on every auth/refresh. Disposed in [dispose].
+    private val authorizationService: AuthorizationService by lazy {
+        AuthorizationService(
+            context,
+            AppAuthConfiguration.Builder().setConnectionBuilder(TlsConnectionBuilder).build(),
+        )
+    }
+
+    /**
+     * Builds an [Intent] that launches the OAuth2 authorisation flow
+     * in a Chrome Custom Tab.
+     */
+    override fun buildAuthIntent(org: Organization): Intent {
+        val config = AuthorizationServiceConfiguration(
+            Uri.parse(org.oauth2AuthorizeUrl),
+            Uri.parse(org.oauth2TokenUrl),
+        )
+        val request = AuthorizationRequest.Builder(
+            config,
+            org.oauth2ClientId,
+            ResponseTypeValues.CODE,
+            Uri.parse(org.oauth2RedirectUri),
+        )
+            // Stud.IP OAuth2 exposes a single "api" scope (not the OIDC scopes).
+            .setScopes(org.oauth2Scopes.ifEmpty { listOf("api") })
+            .build()
+        // Public client configuration only; never codes, tokens or PKCE values.
+        // Debug level: release builds keep warnings and errors only.
+        Log.d(
+            TAG,
+            "authorize start: org=${org.id} client_id=${org.oauth2ClientId} " +
+                "redirect_uri=${org.oauth2RedirectUri} host=${config.authorizationEndpoint.host}",
+        )
+
+        if (!freshSignIn.isRequired()) return authorizationService.getAuthorizationRequestIntent(request)
+        // First sign-in after a sign-out: a private tab without the browser's
+        // cookies, so the previous person's Stud.IP / Shibboleth session cannot
+        // sign the next one in without asking.
+        val tab = freshSignIn.applyTo(authorizationService.createCustomTabsIntentBuilder(request.toUri())).build()
+        return authorizationService.getAuthorizationRequestIntent(request, tab)
+    }
+
+    /**
+     * Logs the step and the OAuth error code of a failed flow (e.g. `invalid_client`).
+     * The server's free-text description is left out: it is Stud.IP text, not a code.
+     */
+    private fun logFailure(step: String, e: AuthorizationException) {
+        Log.w(TAG, "$step failed: type=${e.type} code=${e.code} error=${e.error}")
+    }
+
+    /** Releases the AppAuth service binding. Call when the app process tears down. */
+    fun dispose() {
+        authorizationService.dispose()
+    }
+
+    /**
+     * Handles the redirect callback from the Custom Tab.
+     * Exchanges the authorisation code for tokens and persists them.
+     *
+     * @return The access token on success.
+     * @throws AuthorizationException on failure.
+     * @throws AccessRefusedException when the site refuses the person's app access.
+     * @throws IOException when the token endpoint did not answer.
+     */
+    suspend fun handleAuthResponse(
+        orgId: String,
+        tokenUrl: String,
+        clientId: String,
+        intent: Intent,
+    ): String {
+        val authResponse = AuthorizationResponse.fromIntent(intent)
+        val authException = AuthorizationException.fromIntent(intent)
+
+        if (authException != null) {
+            logFailure("authorize", authException)
+            throw authException
+        }
+        requireNotNull(authResponse) { "No auth response in intent" }
+        rejectForeignIssuer(authResponse)
+        // AppAuth reports an answer without code (and without error) as a success.
+        check(!authResponse.authorizationCode.isNullOrEmpty()) { "No authorization code in response" }
+
+        val tokens = exchangeCode(authResponse.createTokenExchangeRequest())
+        Log.d(TAG, "authorize done: tokens received for org=$orgId")
+
+        storeNewSession {
+            tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
+            // Persist OAuth config so background refreshes work without the directory.
+            tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId)
+        }
+        return tokens.accessToken
+    }
+
+    /**
+     * Refuses an answer whose `iss` (RFC 9207) names a server other than the
+     * one the authorization request went to, before the code and the PKCE
+     * verifier go to the token endpoint. An answer without `iss` passes: Stud.IP
+     * does not send it, and the app has no issuer metadata to demand it from.
+     */
+    private fun rejectForeignIssuer(response: AuthorizationResponse) {
+        val authorizeUrl = response.request.configuration.authorizationEndpoint.toString()
+        val issuer = response.additionalParameters["iss"]
+        if (!OauthIssuer.isForeign(issuer, authorizeUrl)) return
+        // Diagnostics only: both values are public endpoint addresses.
+        Log.w(TAG, "authorize refused: iss=$issuer does not match authorize endpoint $authorizeUrl")
+        throw IssuerMismatchException()
+    }
+
+    /**
+     * Redeems a pairing code at the site's token endpoint (the plugin's, from
+     * the discovery) and stores the tokens like a browser sign-in does. The
+     * device id and model name go along so the site lists the device.
+     */
+    override suspend fun redeemPairingCode(org: Organization, code: String): String? {
+        val device = deviceIdentity(org)
+        return when (val result = pairingCall(org.oauth2TokenUrl, org.oauth2ClientId, code, device)) {
+            is PairingResult.Success -> {
+                storeNewSession {
+                    tokenStorage.saveTokens(org.id, result.accessToken, result.refreshToken, result.expiresAtMs)
+                    tokenStorage.saveOAuthConfig(org.id, org.oauth2TokenUrl, org.oauth2ClientId)
+                }
+                result.confirmedNotice
+            }
+            is PairingResult.Failure -> {
+                // Diagnostics only – the reason names no part of the code.
+                Log.w(TAG, "pairing rejected: ${result.failure}")
+                throw PairingException(result.failure)
+            }
+            is PairingResult.Refused -> {
+                Log.w(TAG, "pairing refused: ${result.refusal}")
+                throw AccessRefusedException(result.refusal)
+            }
+        }
+    }
+
+    override suspend fun deviceIdentity(org: Organization): DeviceIdentity =
+        DeviceIdentity(deviceId = tokenStorage.deviceId(org.id), name = deviceName())
+
+    override suspend fun discardSession(orgId: String) = clearSession(orgId)
+
+    /** Runs [save], the writes of a fresh login, as the start of a new session generation. */
+    internal suspend fun storeNewSession(save: suspend () -> Unit) = storeMutex.withLock {
+        sessionGeneration++
+        save()
+        freshSignIn.clear()
+        // An end signalled for the previous session must not end this one.
+        sessionEnds.discardAll()
+    }
+
+    /**
+     * Returns a valid access token, refreshing transparently when the stored
+     * token is missing or expired (60 s skew). Thread-safe via [refreshMutex].
+     */
+    suspend fun getValidToken(orgId: String, tokenUrl: String, clientId: String): String? {
+        if (tokenStorage.hasValidAccessToken(orgId)) {
+            return tokenStorage.getAccessToken(orgId)
+        }
+
+        return refreshMutex.withLock {
+            // Re-check inside lock in case another coroutine already refreshed.
+            if (tokenStorage.hasValidAccessToken(orgId)) {
+                tokenStorage.getAccessToken(orgId)
+            } else {
+                val refresh = tokenStorage.getRefreshToken(orgId) ?: return@withLock null
+                refreshToken(orgId, tokenUrl, clientId, refresh)
+            }
+        }
+    }
+
+    /**
+     * Clears all tokens for [orgId] from local storage (no server-side revocation).
+     * Must be called on logout before clearing Room DB. Ends the session
+     * generation, so a refresh still in flight cannot write its tokens back.
+     */
+    suspend fun clearSession(orgId: String) = storeMutex.withLock {
+        sessionGeneration++
+        freshSignIn.require()
+        tokenStorage.clearTokens(orgId)
+        sessionEnds.discardAll()
+    }
+
+    /**
+     * Best effort before a sign-out: revokes the stored refresh token at the
+     * site's RFC 7009 endpoint, when its discovery names one, so the grant ends
+     * on the server too. Bounded by [REVOKE_TIMEOUT_MS]; an error, a refusal or
+     * no answer changes nothing – the local deletion follows either way.
+     * Returns whether the site confirmed it.
+     */
+    suspend fun revokeRefreshToken(org: Organization): Boolean {
+        val url = org.oauth2RevocationUrl ?: return false
+        val token = tokenStorage.getRefreshToken(org.id) ?: return false
+        return withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
+            suspendCatching { revokeCall(url, org.oauth2ClientId, token) }.getOrDefault(false)
+        } == true
+    }
+
+    /** Logout fallback: deletes the token stores of every org on the device. */
+    suspend fun clearAllSessions() = storeMutex.withLock {
+        sessionGeneration++
+        freshSignIn.require()
+        tokenStorage.clearAll()
+        sessionEnds.discardAll()
+    }
+
+    fun isLoggedIn(orgId: String): Boolean = tokenStorage.getAccessToken(orgId) != null
+
+    /**
+     * Convenience over [handleAuthResponse] – completes the flow for an
+     * [Organization] given the Custom Tab result intent. Returns the access token.
+     * A rejected grant surfaces as [InvalidGrantException].
+     */
+    override suspend fun completeAuthorization(org: Organization, resultIntent: Intent): String = try {
+        handleAuthResponse(org.id, org.oauth2TokenUrl, org.oauth2ClientId, resultIntent)
+    } catch (e: AuthorizationException) {
+        throw if (isInvalidGrant(e.type, e.code)) InvalidGrantException(e) else e
+    }
+
+    /** Returns a valid token for an [Organization], refreshing if necessary. */
+    suspend fun getValidToken(org: Organization): String? = getValidToken(
+        org.id,
+        org.oauth2TokenUrl,
+        org.oauth2ClientId,
+    )
+
+    /**
+     * Returns a valid access token for [orgId] using the OAuth config persisted at
+     * login, refreshing transparently when the stored token has expired. This is the
+     * token source for [JsonApiClient]: it guarantees requests never go out with a
+     * stale token after the app has been idle past the access-token lifetime.
+     *
+     * Falls back to the raw stored token if the OAuth config is missing (older
+     * sessions created before the config was persisted) so existing logins keep
+     * working until their next clean re-login.
+     */
+    suspend fun getValidToken(orgId: String): String? {
+        val tokenUrl = tokenStorage.getTokenUrl(orgId)
+        val clientId = tokenStorage.getClientId(orgId)
+        return if (tokenUrl != null && clientId != null) {
+            getValidToken(orgId, tokenUrl, clientId) ?: tokenStorage.getAccessToken(orgId)
+        } else {
+            tokenStorage.getAccessToken(orgId)
+        }
+    }
+
+    /**
+     * Forces a token refresh regardless of the cached expiry, using the OAuth
+     * config persisted at login. Used to recover from a server-side 401 (token
+     * revoked before its advertised expiry). Returns the new access token, or null
+     * if no refresh is possible (caller should then surface a re-login).
+     */
+    suspend fun forceRefresh(orgId: String): String? {
+        // forceRefresh only runs after a server-side 401 – when no refresh is
+        // possible at all (config or refresh token gone), the session is
+        // unrecoverable: signal expiry instead of leaving a zombie session.
+        val tokenUrl = tokenStorage.getTokenUrl(orgId)
+        val clientId = tokenStorage.getClientId(orgId)
+        if (tokenUrl == null || clientId == null) {
+            sessionEnds.expired.raise(orgId)
+            return null
+        }
+        // The token the server just rejected. Several requests failing at once
+        // all land here; the first one refreshes, the others find a different
+        // access token once they get the lock and use it instead of rotating
+        // the refresh token again for each of them.
+        val rejected = tokenStorage.getAccessToken(orgId)
+        return refreshMutex.withLock {
+            val current = tokenStorage.getAccessToken(orgId)
+            if (current != null && current != rejected && tokenStorage.hasValidAccessToken(orgId)) {
+                return@withLock current
+            }
+            val refresh = tokenStorage.getRefreshToken(orgId)
+            if (refresh == null) {
+                sessionEnds.expired.raise(orgId)
+                return@withLock null
+            }
+            refreshToken(orgId, tokenUrl, clientId, refresh)
+        }
+    }
+
+    // ── Private helpers ──────────────────────────────────────────────────────
+
+    private suspend fun exchangeCode(request: TokenRequest): CodeExchangeResult.Success {
+        val fields = request.requestParameters + ("client_id" to request.clientId)
+        return when (val result = codeExchangeCall(request.configuration.tokenEndpoint.toString(), fields)) {
+            is CodeExchangeResult.Success -> result
+            is CodeExchangeResult.Refused -> {
+                Log.w(TAG, "token refused: ${result.refusal}")
+                throw AccessRefusedException(result.refusal)
+            }
+            is CodeExchangeResult.Rejected -> {
+                val template = AuthorizationException.TokenRequestErrors.byString(result.error.orEmpty())
+                val failure = AuthorizationException.fromOAuthTemplate(template, result.error, null, null)
+                logFailure("token", failure)
+                throw failure
+            }
+        }
+    }
+
+    private fun signalAccessRefused(orgId: String, refusal: AccessRefusal) = when (refusal) {
+        AccessRefusal.BLOCKED -> sessionEnds.blocked.raise(orgId)
+        AccessRefusal.PRIVILEGED -> sessionEnds.privileged.raise(orgId)
+    }
+
+    private suspend fun refreshToken(
+        orgId: String,
+        tokenUrl: String,
+        clientId: String,
+        refreshToken: String,
+    ): String? {
+        val generation = storeMutex.withLock { sessionGeneration }
+        val result = refreshCall(tokenUrl, clientId, refreshToken)
+        // The generation check and the write share [storeMutex] with sign-out, so
+        // a result is either stored before the wipe or dropped after it.
+        return storeMutex.withLock {
+            if (generation != sessionGeneration) {
+                // Signed out or signed in anew meanwhile: the answer belongs to
+                // a session that no longer exists – neither store nor expire it.
+                return@withLock null
+            }
+            when (result) {
+                is RefreshResult.Success -> {
+                    tokenStorage.saveTokens(
+                        orgId,
+                        result.accessToken,
+                        result.refreshToken ?: refreshToken,
+                        result.expiresAtMs,
+                    )
+                    result.accessToken
+                }
+                is RefreshResult.Dead -> {
+                    // Diagnostics only – the status carries no PII or token material.
+                    Log.w(TAG, "token refresh rejected: status=${result.status} refusal=${result.refusal}")
+                    // A dead refresh token → clear so the app forces a clean re-login
+                    // instead of looping on it.
+                    tokenStorage.clearTokens(orgId)
+                    // One signal only, so the notice names the actual reason.
+                    result.refusal?.let { signalAccessRefused(orgId, it) } ?: sessionEnds.revoked.raise(orgId)
+                    null
+                }
+                // Network error, outage page, unexpected answer: keep the tokens,
+                // the caller can retry.
+                RefreshResult.Transient -> null
+            }
+        }
+    }
+}
+
+/** The pairing grant request, replaceable in tests. */
+internal typealias PairingCall =
+    suspend (tokenUrl: String, clientId: String, code: String, device: DeviceIdentity) -> PairingResult
+
+/**
+ * Opens AppAuth's token-endpoint connections with the TLS rule of
+ * [tlsFloorSocketFactory] (TLS 1.3 preferred, TLS 1.2 minimum). HTTPS only –
+ * except plain HTTP to the local test server on loopback where the platform
+ * policy permits it, i.e. in debug builds ([openTransportConnection]).
+ * Redirects are not followed so a token request never leaves the configured host.
+ */
+internal object TlsConnectionBuilder : ConnectionBuilder {
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 30_000
+
+    override fun openConnection(uri: Uri): HttpURLConnection = openConnection(URL(uri.toString()))
+
+    /** [openConnection] on a plain [URL], with the platform policy injectable for tests. */
+    internal fun openConnection(
+        url: URL,
+        platformPermits: (host: String) -> Boolean = ::platformPermitsCleartext,
+    ): HttpURLConnection {
+        val connection = openTransportConnection(url, platformPermits)
+            ?: throw IOException("Only https connections are permitted")
+        return connection.apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            instanceFollowRedirects = false
+        }
+    }
+}

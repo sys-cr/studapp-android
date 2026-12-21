@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalogue_title">Verzeichnis</string>
+    <string name="catalogue_back">Zurück</string>
+    <string name="catalogue_search_placeholder">Veranstaltungen suchen</string>
+    <string name="catalogue_search_clear">Suche löschen</string>
+    <string name="catalogue_empty_title">Keine Treffer</string>
+    <string name="catalogue_empty_desc">Für diese Suche wurden keine Veranstaltungen gefunden.</string>
+    <string name="catalogue_open_in_studip">In Stud.IP öffnen</string>
+    <string name="catalogue_detail_back">Zurück</string>
+    <string name="catalogue_detail_description">Beschreibung</string>
+    <string name="catalogue_detail_member">Du nimmst teil</string>
+    <string name="catalogue_tree_empty_title">Nichts gefunden</string>
+    <string name="catalogue_tree_empty_desc">Dieser Bereich enthält keine Unterbereiche oder Veranstaltungen.</string>
+    <string name="catalogue_tree_back">Eine Ebene zurück</string>
+    <string name="catalogue_retry">Erneut versuchen</string>
+    <string name="catalogue_search_error_title">Suche fehlgeschlagen</string>
+    <string name="catalogue_search_error_desc">Die Veranstaltungen konnten nicht geladen werden. Bitte erneut versuchen.</string>
+    <string name="catalogue_tree_error_title">Laden fehlgeschlagen</string>
+    <string name="catalogue_tree_error_desc">Dieser Bereich konnte nicht geladen werden. Bitte erneut versuchen.</string>
+    <string name="catalogue_semester_fallback">Semester wählen</string>
+    <string name="catalogue_semester_a11y">Semester wählen</string>
+</resources>

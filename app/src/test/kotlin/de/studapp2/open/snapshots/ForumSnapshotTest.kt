@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.snapshots
+
+import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import de.studapp2.open.core.domain.forum.ForumDiscussion
+import de.studapp2.open.core.domain.forum.ForumPosting
+import de.studapp2.open.core.domain.forum.ForumQuote
+import de.studapp2.open.core.domain.forum.ForumReactionTally
+import de.studapp2.open.feature.forum.ForumCourseCard
+import de.studapp2.open.feature.forum.ForumListActions
+import de.studapp2.open.feature.forum.ForumListContent
+import de.studapp2.open.feature.forum.ForumListContentView
+import de.studapp2.open.feature.forum.ForumListUiState
+import de.studapp2.open.feature.forum.ForumPostingItem
+import de.studapp2.open.feature.forum.ForumThreadActions
+import de.studapp2.open.feature.forum.ForumThreadContent
+import de.studapp2.open.feature.forum.ForumThreadContentView
+import de.studapp2.open.feature.forum.ForumThreadItem
+import de.studapp2.open.feature.forum.ForumThreadUiState
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The forum in light and dark at both type sizes, with made-up threads and people. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, qualifiers = RobolectricDeviceQualifiers.Pixel5)
+class ForumSnapshotTest {
+
+    @Test
+    fun forumList() = snapshotMatrix("forum_list") {
+        ForumListContentView(
+            state = ForumListUiState(ForumListContent.Threads(threads(), empty = null, isStale = true)),
+            actions = ForumListActions(),
+        )
+    }
+
+    @Test
+    fun forumThread() = snapshotMatrix("forum_thread") {
+        ForumThreadContentView(
+            state = ForumThreadUiState(
+                title = "Frage zu Blatt 3",
+                canReply = true,
+                content = ForumThreadContent.Postings(postings(), empty = null),
+                quote = ForumQuote("p1", "Kim Beispiel", "Hat jemand Aufgabe 2b verstanden?"),
+                reportAddress = "support@uni.example",
+            ),
+            draft = "Danke, das hat geholfen!",
+            actions = ForumThreadActions(),
+        )
+    }
+
+    @Test
+    fun forumClosedThread() = snapshotMatrix("forum_thread_closed") {
+        ForumThreadContentView(
+            state = ForumThreadUiState(
+                title = "Regeln für dieses Forum",
+                isClosed = true,
+                content = ForumThreadContent.Postings(postings().takeLast(1), empty = null),
+            ),
+            draft = "",
+            actions = ForumThreadActions(),
+        )
+    }
+
+    @Test
+    fun forumCourseCard() = snapshotMatrix("forum_card") {
+        // On the course page the tile stands in a scrolling column.
+        Column(Modifier.verticalScroll(rememberScrollState())) { ForumCourseCard(onOpen = {}) }
+    }
+
+    @Test
+    fun forumFallback() = snapshotMatrix("forum_fallback") {
+        ForumListContentView(
+            state = ForumListUiState(ForumListContent.WebFallback),
+            actions = ForumListActions(onOpenWeb = {}),
+        )
+    }
+
+    @Test
+    fun forumError() = snapshotMatrix("forum_error") {
+        ForumThreadContentView(
+            state = ForumThreadUiState(title = "Frage zu Blatt 3", content = ForumThreadContent.Error),
+            draft = "",
+            actions = ForumThreadActions(onOpenWeb = {}),
+        )
+    }
+
+    private fun threads() = listOf(
+        ForumThreadItem(
+            thread("d1", "Regeln für dieses Forum").copy(isSticky = true, isClosed = true, typeName = "Regeln"),
+            postingsCount = 5,
+            unreadCount = 0,
+        ),
+        ForumThreadItem(
+            thread("d2", "Frage zu Blatt 3").copy(typeName = "Fragen", authorName = "Kim Beispiel"),
+            postingsCount = 5,
+            unreadCount = 2,
+        ),
+        ForumThreadItem(
+            thread("d3", "Wer sucht noch eine Lerngruppe für die Klausur im Februar?"),
+            postingsCount = 14,
+            unreadCount = 0,
+        ),
+    )
+
+    private fun thread(id: String, title: String) = ForumDiscussion(
+        id = id,
+        orgId = "demo",
+        courseId = "c1",
+        title = title,
+        isSticky = false,
+        isClosed = false,
+        authorId = null,
+        authorName = null,
+        typeName = null,
+        postingsCount = 5,
+        unreadCount = 0,
+        recentActivity = SnapshotFixtures.START,
+        mkdate = SnapshotFixtures.START,
+        chdate = SnapshotFixtures.START,
+    )
+
+    private fun postings() = listOf(
+        ForumPostingItem(
+            posting("p1", "Kim Beispiel", "<p>Hat jemand Aufgabe <strong>2b</strong> verstanden?</p>"),
+            tallies = listOf(ForumReactionTally("👍", 3, isMine = true), ForumReactionTally("🚀", 1, isMine = false)),
+        ),
+        ForumPostingItem(
+            posting(
+                "p2",
+                null,
+                "<blockquote><p><strong>Kim Beispiel:</strong></p><p>Hat jemand Aufgabe 2b verstanden?</p>" +
+                    "</blockquote><p>Nutze das Majorantenkriterium.</p>",
+            ).copy(isAnonymous = true),
+            tallies = emptyList(),
+        ),
+    )
+
+    private fun posting(id: String, author: String?, html: String) = ForumPosting(
+        id = id,
+        orgId = "demo",
+        discussionId = "d2",
+        parentId = null,
+        bodyHtml = html,
+        bodyPlain = "",
+        isAnonymous = false,
+        authorId = null,
+        authorName = author,
+        reactions = emptyList(),
+        mkdate = SnapshotFixtures.START,
+        chdate = SnapshotFixtures.START,
+    )
+}

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blubber_title">Blubber</string>
+    <string name="blubber_close">Close</string>
+    <string name="blubber_menu">Chat actions</string>
+    <string name="blubber_help_title">Blubber chats</string>
+    <string name="blubber_help_body">Here you find private chats, your course channels and the public stream. A channel opens where you last read; older messages load on demand. Messages written offline are sent as soon as you are back online.</string>
+
+    <string name="blubber_list_loading">Loading chats…</string>
+    <string name="blubber_list_empty_title">No chats yet</string>
+    <string name="blubber_list_empty_desc">Channels show up here as soon as one of your courses or a private chat has activity.</string>
+    <string name="blubber_list_error_title">Chats could not be loaded</string>
+    <string name="blubber_list_error_message">Please check your connection and try again.</string>
+    <string name="blubber_retry">Try again</string>
+    <string name="blubber_unsupported_title">Blubber is not available here</string>
+    <string name="blubber_unsupported_desc">Your institution does not offer the chat through its interface.</string>
+    <string name="blubber_search_hint">Search chats</string>
+    <string name="blubber_search_clear">Clear search</string>
+    <string name="blubber_search_empty_title">Nothing found</string>
+    <string name="blubber_search_empty_desc">No channel contains that text.</string>
+
+    <string name="blubber_kind_private">Direct chat</string>
+    <string name="blubber_kind_course">Course</string>
+    <string name="blubber_kind_institute">Institute</string>
+    <string name="blubber_kind_public">Public</string>
+    <string name="blubber_section_private">Direct chats</string>
+    <string name="blubber_section_course">Courses</string>
+    <string name="blubber_section_institute">Institutes</string>
+    <string name="blubber_section_public">Public channels</string>
+    <string name="blubber_section_public_note">Visible to everyone at your institution</string>
+    <string name="blubber_global_stream">Institution-wide stream</string>
+    <string name="blubber_a11y_open_channel">Open channel</string>
+
+    <string name="blubber_channel_empty_title">No messages yet</string>
+    <string name="blubber_channel_empty_desc">Write the first message in this channel.</string>
+    <string name="blubber_channel_unavailable_title">Channel unavailable</string>
+    <string name="blubber_channel_unavailable_desc">Blubber is not active in this course or you no longer have access.</string>
+    <string name="blubber_channel_load_older">Load older messages</string>
+    <string name="blubber_channel_public_notice">Public: everyone at your institution can read along.</string>
+    <string name="blubber_channel_follow">Turn notifications on</string>
+    <string name="blubber_channel_unfollow">Turn notifications off</string>
+    <string name="blubber_channel_search">Search this channel</string>
+    <string name="blubber_channel_search_placeholder">Search messages</string>
+    <string name="blubber_channel_search_empty_title">Nothing found</string>
+    <string name="blubber_channel_search_empty_desc">No message in this channel contains that text.</string>
+    <string name="blubber_channel_search_hint">Enter at least 3 characters.</string>
+    <string name="blubber_channel_editing">Editing message</string>
+    <string name="blubber_channel_editing_cancel">Cancel</string>
+    <string name="blubber_channel_delete_title">Delete message?</string>
+    <string name="blubber_channel_delete_confirm">Delete</string>
+    <string name="blubber_channel_edit_failed_title">Change not applied</string>
+    <string name="blubber_channel_edit_failed_message">The server rejected the change. The message is unchanged.</string>
+
+    <string name="blubber_composer_placeholder">Write a message</string>
+    <string name="blubber_composer_send">Send</string>
+    <string name="blubber_composer_save">Save</string>
+    <string name="blubber_bubble_sending">Sending</string>
+    <string name="blubber_bubble_failed">Not sent</string>
+    <string name="blubber_bubble_retry">Send again</string>
+    <string name="blubber_bubble_discard">Discard</string>
+    <string name="blubber_bubble_copy">Copy text</string>
+    <string name="blubber_bubble_edit">Edit</string>
+    <string name="blubber_bubble_delete">Delete</string>
+    <string name="blubber_media_image">Image</string>
+    <string name="blubber_media_external">External image – tap to open</string>
+
+    <string name="blubber_new_chat_title">New chat</string>
+    <string name="blubber_new_chat_people">People</string>
+    <string name="blubber_new_chat_search">Search for a person (3 characters minimum)</string>
+    <string name="blubber_new_chat_message">First message</string>
+    <string name="blubber_new_chat_send">Start chat</string>
+    <string name="blubber_new_chat_footer">The chat is created with the first message.</string>
+    <string name="blubber_new_chat_retry_hint">A step failed. The attempt continues where it stopped; no second chat is created.</string>
+
+    <string name="blubber_participants_title">Participants</string>
+    <string name="blubber_participants_you">You</string>
+    <string name="blubber_participants_invite">Invite</string>
+    <string name="blubber_participants_leave">Leave chat</string>
+    <string name="blubber_participants_leave_title">Leave chat?</string>
+    <string name="blubber_participants_leave_message">You will no longer see this chat. Its local messages are deleted.</string>
+    <string name="blubber_participants_leave_confirm">Leave</string>
+    <string name="blubber_participants_leave_footer">You cannot remove other people; Stud.IP does not allow it.</string>
+    <string name="blubber_participants_failed">That did not work</string>
+
+    <string name="blubber_widget_title">Blubber chats</string>
+    <string name="blubber_widget_body">Private chats, course channels and the Stud.IP stream.</string>
+    <string name="blubber_widget_unread">New messages</string>
+    <string name="blubber_course_card_title">Blubber</string>
+    <string name="blubber_course_card_empty">No messages yet</string>
+
+    <plurals name="blubber_unread_a11y">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
+    <plurals name="blubber_unread_divider">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+</resources>

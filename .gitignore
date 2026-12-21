@@ -1,0 +1,44 @@
+*.iml
+.gradle/
+/build/
+**/build/
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/deploymentTargetSelector.xml
+.DS_Store
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+keystore.properties
+*.keystore
+*.jks
+*.p12
+*.pem
+google-services.json
+.env*
+!.env.example
+*.hprof
+# Git LFS tracked via .gitattributes
+
+# JetBrains IDE
+.idea/
+
+# FUSE filesystem artifacts
+.fuse_hidden*
+**/.fuse_hidden*
+
+# Kotlin compiler caches
+.kotlin/
+
+# Build outputs outside build/ (e.g. copied for upload): never tracked
+*.apk
+*.aab
+*.apks
+mapping.txt
+output-metadata.json
+/app/release/

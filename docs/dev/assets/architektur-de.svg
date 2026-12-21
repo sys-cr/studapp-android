@@ -1,0 +1,87 @@
+<svg viewBox="0 0 940 545" xmlns="http://www.w3.org/2000/svg" role="img" font-family="-apple-system,Segoe UI,Roboto,Helvetica,sans-serif">
+<title>Stud.App Android – Architektur-Skizze</title>
+<desc>Modul- und Schichtendiagramm der Android-App. App- und Feature-Module oben, darunter UI-Modul und Daten-Module, darunter der Core, darunter Android-Frameworks. Rechts die externen Systeme Stud.IP JSON:API und das Stud.IP-Plugin app-connect. Pfeile zeigen die Abhängigkeitsrichtung.</desc>
+<defs>
+<marker id="arr2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#7A8499"/></marker>
+</defs>
+<rect width="940" height="545" rx="14" fill="#F7F8FA"/>
+<text x="40" y="36" font-size="22" font-weight="700" fill="#1A1F2B">Stud.App – Android-Architektur</text>
+<text x="40" y="58" font-size="13" fill="#5B6472">Kotlin · Jetpack Compose · Gradle-Module (compile-time isoliert) · OAuth 2.0 + PKCE · Persistenz lokal (Room)</text>
+<g font-size="11.5" fill="#5B6472">
+<rect x="40" y="74" width="12" height="12" rx="3" fill="#EEF1FE" stroke="#4F46E5"/><text x="58" y="84">unsere Module</text>
+<rect x="168" y="74" width="12" height="12" rx="3" fill="#EFF1F4" stroke="#C2C9D4"/><text x="186" y="84">Android-Frameworks</text>
+<rect x="330" y="74" width="12" height="12" rx="3" fill="#E4F4EF" stroke="#14866B"/><text x="348" y="84">externe Systeme</text>
+<line x1="480" y1="80" x2="502" y2="80" stroke="#7A8499" stroke-width="1.5" marker-end="url(#arr2)"/><text x="510" y="84">hängt ab von</text>
+</g>
+<g stroke="#7A8499" stroke-width="1.6" fill="none">
+<line x1="180" y1="190" x2="180" y2="208" marker-end="url(#arr2)"/>
+<line x1="486" y1="190" x2="486" y2="208" marker-end="url(#arr2)"/>
+<line x1="180" y1="314" x2="180" y2="332" marker-end="url(#arr2)"/>
+<line x1="486" y1="314" x2="486" y2="332" marker-end="url(#arr2)"/>
+<line x1="334" y1="424" x2="334" y2="442" marker-end="url(#arr2)"/>
+<line x1="628" y1="256" x2="660" y2="256" marker-end="url(#arr2)"/>
+<line x1="628" y1="368" x2="660" y2="368" marker-end="url(#arr2)"/>
+</g>
+<g font-size="10" fill="#7A8499">
+<text x="632" y="250">OAuth2 + JSON:API</text>
+<text x="632" y="362">Discovery (ohne Login)</text>
+</g>
+<g>
+<rect x="40" y="100" width="588" height="90" rx="9" fill="#FFFFFF" stroke="#CBD2DC"/>
+<rect x="40" y="100" width="5" height="90" rx="2" fill="#4F46E5"/>
+<text x="58" y="122" font-size="14.5" font-weight="700" fill="#3730A3">:app  +  :feature:*  <tspan font-weight="400" fill="#7A8499">(eigene Gradle-Module)</tspan></text>
+<text x="58" y="143" font-size="12" fill="#37404F">:app – Compose-Entry · Navigation · Koin</text>
+<text x="58" y="161" font-size="12" fill="#37404F">:feature:login · :feature:courses · :feature:files · …</text>
+<text x="58" y="179" font-size="12" fill="#37404F">compile-time isoliert – kein Feature&#8594;Feature-Import</text>
+</g>
+<g>
+<rect x="40" y="210" width="286" height="100" rx="9" fill="#FFFFFF" stroke="#CBD2DC"/>
+<rect x="40" y="210" width="5" height="100" rx="2" fill="#4F46E5"/>
+<text x="58" y="232" font-size="14" font-weight="700" fill="#3730A3">:ui  <tspan font-weight="400" fill="#7A8499">(Compose)</tspan></text>
+<text x="58" y="254" font-size="12" fill="#37404F">DesignTokens · Theme (Material 3)</text>
+<text x="58" y="272" font-size="12" fill="#37404F">StudApp*-Composables</text>
+<text x="58" y="290" font-size="12" fill="#37404F">Empty / Error / Loading-States</text>
+<text x="58" y="306" font-size="10.5" fill="#7A8499">importiert nur :core</text>
+</g>
+<g>
+<rect x="342" y="210" width="286" height="100" rx="9" fill="#FFFFFF" stroke="#CBD2DC"/>
+<rect x="342" y="210" width="5" height="100" rx="2" fill="#4F46E5"/>
+<text x="360" y="232" font-size="14" font-weight="700" fill="#3730A3">:data:*  <tspan font-weight="400" fill="#7A8499">(Daten-Schicht)</tspan></text>
+<text x="360" y="254" font-size="12" fill="#37404F">:data:jsonapi · :data:auth (<tspan font-weight="700" fill="#3730A3">Keystore</tspan>)</text>
+<text x="360" y="272" font-size="12" fill="#37404F">:data:persistence (Room) · :data:sync</text>
+<text x="360" y="290" font-size="12" fill="#37404F">:data:net (TLS) · :data:mensa</text>
+<text x="360" y="306" font-size="10.5" fill="#7A8499">implementiert Repository-Protokolle</text>
+</g>
+<g>
+<rect x="40" y="334" width="588" height="88" rx="9" fill="#EEF1FE" stroke="#4F46E5" stroke-width="2"/>
+<text x="58" y="357" font-size="14.5" font-weight="700" fill="#3730A3">:core  <tspan font-weight="400" fill="#4F46E5">– Domain (Pendant zum iOS StudIpCore)</tspan></text>
+<text x="58" y="379" font-size="12" fill="#2A3340">Domain-Typen · FeatureFlags · RoleResolver</text>
+<text x="58" y="397" font-size="12" fill="#2A3340">Repository-Protokolle (Implementierung in :data:*)</text>
+<text x="58" y="415" font-size="12" fill="#2A3340">kennt kein Persistence-Detail (Room lebt in :data)</text>
+</g>
+<g>
+<rect x="40" y="444" width="588" height="58" rx="9" fill="#EFF1F4" stroke="#C2C9D4"/>
+<text x="58" y="467" font-size="13.5" font-weight="700" fill="#475569">Android-Frameworks &amp; Libs  ·  Infrastructure</text>
+<text x="58" y="488" font-size="12" fill="#475569">Ktor / OkHttp · Room · AppAuth · WorkManager · Keystore-versiegelte Preferences</text>
+</g>
+<g>
+<rect x="660" y="210" width="240" height="90" rx="9" fill="#E4F4EF" stroke="#14866B"/>
+<text x="676" y="234" font-size="13.5" font-weight="700" fill="#0F766E">Stud.IP 6.2</text>
+<text x="676" y="254" font-size="11.5" fill="#33564E">pro Hochschule · fremdverantwortet</text>
+<text x="676" y="273" font-size="11.5" fill="#33564E">JSON:API · OAuth 2.0 + PKCE</text>
+<text x="676" y="291" font-size="11.5" fill="#33564E">identische API wie iOS</text>
+</g>
+<g>
+<rect x="660" y="322" width="240" height="88" rx="9" fill="#E4F4EF" stroke="#14866B"/>
+<text x="676" y="346" font-size="13.5" font-weight="700" fill="#0F766E">app-connect</text>
+<text x="676" y="366" font-size="11.5" fill="#33564E">Stud.IP-Plugin je Hochschule</text>
+<text x="676" y="385" font-size="11.5" fill="#33564E">Discovery · Feature-Registry</text>
+<text x="676" y="403" font-size="11.5" fill="#33564E">OAuth2-Client · Branding · Links</text>
+</g>
+<g>
+<rect x="660" y="432" width="240" height="70" rx="9" fill="#FFFFFF" stroke="#C2C9D4" stroke-dasharray="4 3"/>
+<text x="676" y="456" font-size="12" font-weight="700" fill="#5B6472">Kein zentraler Dienst</text>
+<text x="676" y="475" font-size="11" fill="#5B6472">Standortdaten kommen nur vom</text>
+<text x="676" y="491" font-size="11" fill="#5B6472">Plugin der eigenen Hochschule.</text>
+</g>
+</svg>

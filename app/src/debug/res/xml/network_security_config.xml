@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Network security configuration – DEBUG builds only (replaces the main one).
+
+  Identical to src/main/res/xml/network_security_config.xml, plus one
+  exception: cleartext HTTP to the local test server on the device's loopback
+  (localhost / 127.0.0.1, e.g. a Stud.IP reached through
+  `adb reverse tcp:8032 tcp:8032`). No other host gets cleartext – not the
+  emulator's host alias 10.0.2.2, not a LAN address. Release
+  builds use the main configuration, which forbids cleartext everywhere.
+
+  The raw connections (token endpoint, file downloads) additionally accept
+  plain HTTP only for these two hosts and only when this policy permits it,
+  see LoopbackCleartext in :data:net.
+-->
+<network-security-config>
+    <!-- This file only ships in debuggable builds, so the user CAs of the main
+         file's <debug-overrides> go straight into the base config: a second
+         <debug-overrides> here is reported by lint as a duplicate of the main
+         file's, although the debug file replaces it. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+
+</network-security-config>

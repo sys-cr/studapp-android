@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.feature.login
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import de.studapp2.open.ui.theme.Spacing
+import kotlinx.coroutines.delay
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Where the scan flow stands: the camera permission is asked for only when the user taps "Scan". */
+private enum class ScanStage { Idle, Explain, Denied, Scanning }
+
+/**
+ * The "Scan QR code" action of the connect screen: explains the camera use,
+ * asks for the permission (only now, never earlier), then shows the camera.
+ * [onScanned] gets each QR code found and returns whether it was a Stud.IP
+ * connect code; anything else is refused on screen and scanning goes on.
+ * Without the permission the address entry stays fully usable.
+ */
+@Composable
+internal fun rememberQrScan(onScanned: (String) -> Boolean): QrScanState {
+    val context = LocalContext.current
+    var stage by rememberSaveable { mutableStateOf(ScanStage.Idle) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        stage = if (granted) ScanStage.Scanning else ScanStage.Denied
+    }
+    val state = remember {
+        QrScanState(available = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
+    }
+    state.start = {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        stage = if (granted) ScanStage.Scanning else ScanStage.Explain
+    }
+    state.content = {
+        when (stage) {
+            ScanStage.Idle -> Unit
+            ScanStage.Explain -> CameraExplanation(
+                onContinue = { permission.launch(Manifest.permission.CAMERA) },
+                onDismiss = { stage = ScanStage.Idle },
+            )
+            ScanStage.Denied -> CameraDenied(onDismiss = { stage = ScanStage.Idle })
+            ScanStage.Scanning -> QrScannerView(
+                onScanned = { text -> onScanned(text).also { if (it) stage = ScanStage.Idle } },
+                onClose = { stage = ScanStage.Idle },
+            )
+        }
+    }
+    return state
+}
+
+/**
+ * Handle to the scan flow: [start] on tap, [content] drawn over the connect screen.
+ * [available] is false on devices without any camera; the scan action is hidden there.
+ */
+internal class QrScanState(val available: Boolean) {
+    var start: () -> Unit = {}
+    var content: @Composable () -> Unit = {}
+}
+
+@Composable
+private fun CameraExplanation(onContinue: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.connect_camera_title)) },
+        text = { Text(stringResource(R.string.connect_camera_explanation)) },
+        confirmButton = { TextButton(onClick = onContinue) { Text(stringResource(R.string.connect_continue)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.connect_cancel)) } },
+    )
+}
+
+@Composable
+private fun CameraDenied(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.connect_camera_title)) },
+        text = { Text(stringResource(R.string.connect_camera_denied)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.connect_ok)) } },
+    )
+}
+
+/** Full-screen camera preview that decodes every frame until a Stud.IP code is found. */
+@Composable
+private fun QrScannerView(onScanned: (String) -> Boolean, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnScanned by rememberUpdatedState(onScanned)
+    val currentOnClose by rememberUpdatedState(onClose)
+    var refused by remember { mutableStateOf(false) }
+    val previewView = remember { PreviewView(context) }
+    val cameraLabel = stringResource(R.string.connect_camera_preview)
+
+    DisposableEffect(lifecycleOwner) {
+        val executor = Executors.newSingleThreadExecutor()
+        val done = AtomicBoolean(false)
+        val analysis = qrAnalysis(executor) { text ->
+            ContextCompat.getMainExecutor(context).execute {
+                if (!done.get()) {
+                    if (currentOnScanned(text)) done.set(true) else refused = true
+                }
+            }
+        }
+        val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        providerFuture.addListener({
+            val provider = providerFuture.get()
+            provider.unbindAll()
+            // Back camera where there is one; tablets and Chromebooks may only have a front camera.
+            val camera = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
+                .firstOrNull { runCatching { provider.hasCamera(it) }.getOrDefault(false) }
+            if (camera == null) {
+                currentOnClose()
+            } else {
+                provider.bindToLifecycle(lifecycleOwner, camera, preview, analysis)
+            }
+        }, ContextCompat.getMainExecutor(context))
+        onDispose {
+            done.set(true)
+            analysis.clearAnalyzer()
+            if (providerFuture.isDone) providerFuture.get().unbindAll()
+            executor.shutdown()
+        }
+    }
+    LaunchedEffect(refused) {
+        if (refused) {
+            delay(REFUSED_HINT_MS)
+            refused = false
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxSize().semantics { contentDescription = cameraLabel },
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(Spacing.l),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = stringResource(R.string.connect_camera_close),
+                    tint = Color.White,
+                )
+            }
+            val hint = if (refused) R.string.connect_camera_foreign_code else R.string.connect_camera_hint
+            Text(
+                text = stringResource(hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = HINT_BACKDROP_ALPHA))
+                    .padding(Spacing.m)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+/**
+ * Frame analysis on [executor]: each QR code text is reported once in a row,
+ * so a foreign code held in front of the camera is not refused again and again.
+ */
+private fun qrAnalysis(executor: Executor, onCode: (String) -> Unit): ImageAnalysis {
+    val decoder = QrFrameDecoder()
+    var last: String? = null
+    return ImageAnalysis.Builder()
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
+        .also { useCase ->
+            useCase.setAnalyzer(executor) { image ->
+                val text = image.use { decodeFrame(decoder, it) }
+                if (text != null && text != last) {
+                    last = text
+                    onCode(text)
+                }
+            }
+        }
+}
+
+/** The luminance plane of a camera frame, handed to [decoder]. */
+private fun decodeFrame(decoder: QrFrameDecoder, image: ImageProxy): String? {
+    val plane = image.planes.firstOrNull() ?: return null
+    val buffer = plane.buffer
+    val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
+    return decoder.decode(bytes, image.width, image.height, plane.rowStride)
+}
+
+private const val REFUSED_HINT_MS = 2_500L
+private const val HINT_BACKDROP_ALPHA = 0.6f

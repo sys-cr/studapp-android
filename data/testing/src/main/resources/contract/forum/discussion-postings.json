@@ -1,0 +1,165 @@
+{
+  "meta": {
+    "page": {
+      "offset": 0,
+      "limit": 30,
+      "total": 2
+    }
+  },
+  "links": {
+    "first": "/jsonapi.php/v1/forum-discussions/d0000000000000000000000000000001/postings?include=author%2Creactions&page%5Boffset%5D=0&page%5Blimit%5D=30",
+    "last": "/jsonapi.php/v1/forum-discussions/d0000000000000000000000000000001/postings?include=author%2Creactions&page%5Boffset%5D=0&page%5Blimit%5D=30"
+  },
+  "data": [
+    {
+      "type": "forum-postings",
+      "id": "b0000000000000000000000000000001",
+      "attributes": {
+        "content": "<!--HTML-->Hat jemand Aufgabe 2b verstanden?",
+        "content-html": "<div class=\"formatted-content ck-content\">Hat jemand Aufgabe 2b verstanden?</div>",
+        "anonymous": false,
+        "mkdate": "2026-12-19T10:26:13+01:00",
+        "chdate": "2026-12-19T10:26:13+01:00"
+      },
+      "relationships": {
+        "author": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-members/a0000000000000000000000000000001"
+          },
+          "data": {
+            "type": "forum-members",
+            "id": "a0000000000000000000000000000001"
+          }
+        },
+        "discussion": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-discussions/d0000000000000000000000000000001"
+          },
+          "data": {
+            "type": "forum-discussions",
+            "id": "d0000000000000000000000000000001"
+          }
+        },
+        "posting": {
+          "data": null
+        },
+        "reactions": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001/reactions"
+          },
+          "data": [
+            {
+              "type": "forum-posting-reactions",
+              "id": "1"
+            }
+          ]
+        }
+      },
+      "links": {
+        "self": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001"
+      },
+      "meta": {
+        "opengraph-urls": []
+      }
+    },
+    {
+      "type": "forum-postings",
+      "id": "b0000000000000000000000000000002",
+      "attributes": {
+        "content": "<!--HTML-->Nutze das Majorantenkriterium.",
+        "content-html": "<div class=\"formatted-content ck-content\">Nutze das Majorantenkriterium.</div>",
+        "anonymous": false,
+        "mkdate": "2026-12-19T11:26:13+01:00",
+        "chdate": "2026-12-19T11:26:13+01:00"
+      },
+      "relationships": {
+        "author": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-members/a0000000000000000000000000000001"
+          },
+          "data": {
+            "type": "forum-members",
+            "id": "a0000000000000000000000000000001"
+          }
+        },
+        "discussion": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-discussions/d0000000000000000000000000000001"
+          },
+          "data": {
+            "type": "forum-discussions",
+            "id": "d0000000000000000000000000000001"
+          }
+        },
+        "posting": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001"
+          },
+          "data": {
+            "type": "forum-postings",
+            "id": "b0000000000000000000000000000001"
+          }
+        },
+        "reactions": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000002/reactions"
+          },
+          "data": []
+        }
+      },
+      "links": {
+        "self": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000002"
+      },
+      "meta": {
+        "opengraph-urls": []
+      }
+    }
+  ],
+  "included": [
+    {
+      "type": "forum-members",
+      "id": "a0000000000000000000000000000001",
+      "attributes": {
+        "username": "kbeispiel",
+        "name": "Kim Beispiel",
+        "role": "author",
+        "avatar_url": "https://studip.example.org/assets/images/avatars/user/nobody_normal.webp"
+      },
+      "links": {
+        "self": "/jsonapi.php/v1/forum-members/a0000000000000000000000000000001"
+      }
+    },
+    {
+      "type": "forum-posting-reactions",
+      "id": "1",
+      "attributes": {
+        "emoji": "👍",
+        "mkdate": "2026-12-19T12:26:13+01:00",
+        "chdate": "2026-12-19T12:26:13+01:00"
+      },
+      "relationships": {
+        "posting": {
+          "links": {
+            "related": "/jsonapi.php/v1/forum-postings/b0000000000000000000000000000001"
+          },
+          "data": {
+            "type": "forum-postings",
+            "id": "b0000000000000000000000000000001"
+          }
+        },
+        "user": {
+          "links": {
+            "related": "/jsonapi.php/v1/users/a0000000000000000000000000000001"
+          },
+          "data": {
+            "type": "users",
+            "id": "a0000000000000000000000000000001"
+          }
+        }
+      },
+      "links": {
+        "self": "/jsonapi.php/v1/forum-posting-reactions/1"
+      }
+    }
+  ]
+}

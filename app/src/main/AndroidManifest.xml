@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- QR scan on the connect screen only; asked for when the user taps "Scan".
+         Devices without a camera connect by address. The CAMERA permission
+         implies a required back camera unless android.hardware.camera is
+         declared optional as well. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Local news notifications from the background activity-stream poll. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Resolve the user's default browser (Android 11+ package visibility) so a
+         Stud.IP web link is handed to the real browser that holds the web session. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".StudApp2Application"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.StudApp"
+        android:enableOnBackInvokedCallback="true"
+        android:networkSecurityConfig="@xml/network_security_config">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.StudApp.Splash"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Owns the app's only URL scheme (appAuthRedirectScheme = de.studapp2.open)
+             and dispatches by path in code, since a path filter needs a host and the
+             app's links have none: /oauth2/callback (the redirect URI every
+             organization uses) goes on to AppAuth, /connect to the login screen.
+             Debug and release builds share this scheme on purpose: every Stud.IP
+             registers exactly one redirect URI for the app, and a second scheme
+             would need a second OAuth client per institution. With both builds
+             installed Android asks which app opens the callback; picking the
+             wrong one only fails the sign-in (PKCE: the code is useless to the
+             build that did not start it). Do not install debug builds next to
+             the release on a device used for real accounts. -->
+        <activity
+            android:name=".link.AppLinkDispatchActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${appAuthRedirectScheme}" />
+            </intent-filter>
+        </activity>
+
+        <!-- AppAuth's redirect receiver keeps its job, but only the dispatcher above
+             reaches it: the library's own scheme filter is replaced away, so there is
+             exactly one receiver for the scheme. -->
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            android:exported="false"
+            tools:node="replace" />
+
+        <!-- Home-screen "next event" widget (Glance). -->
+        <receiver
+            android:name=".widget.NextEventWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_event_widget_info" />
+        </receiver>
+
+        <!-- Shares exported .ics calendar files with calendar apps. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Exposes Stud.IP course files in the system Files app.
+             Protected by MANAGE_DOCUMENTS so only the system can bind. -->
+        <provider
+            android:name=".files.StudIpDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+    </application>
+
+</manifest>

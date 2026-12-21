@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forum_title">Forum</string>
+    <string name="forum_card_detail">Diskussionen lesen und antworten</string>
+    <string name="forum_back">Zurück</string>
+    <string name="forum_ok">OK</string>
+    <string name="forum_search">Titel oder Person suchen</string>
+    <string name="forum_search_clear">Suche löschen</string>
+    <string name="forum_sort_a11y">Sortierung: %1$s</string>
+    <string name="forum_sort_selected">ausgewählt</string>
+    <string name="forum_sort_activity">Letzte Aktivität</string>
+    <string name="forum_sort_created">Neueste zuerst</string>
+    <string name="forum_only_unread">Nur ungelesene</string>
+    <string name="forum_empty_title">Noch keine Diskussionen</string>
+    <string name="forum_empty_desc">In diesem Kurs wurde noch nichts ins Forum geschrieben.</string>
+    <string name="forum_no_matches_title">Keine Treffer</string>
+    <string name="forum_no_matches_desc">Gesucht wird in den Titeln und nach Personen, deren Diskussion du hier schon geöffnet hast.</string>
+    <string name="forum_nothing_unread_title">Alles gelesen</string>
+    <string name="forum_nothing_unread_desc">In diesem Forum gibt es keine ungelesenen Beiträge.</string>
+    <string name="forum_only_hidden_title">Nichts anzuzeigen</string>
+    <string name="forum_only_hidden_desc">Hier haben nur Personen geschrieben, die du ausgeblendet hast.</string>
+    <string name="forum_thread_empty_title">Keine Beiträge</string>
+    <string name="forum_thread_empty_desc">Schreibe den ersten Beitrag in dieser Diskussion.</string>
+    <string name="forum_thread_empty_closed_desc">Diese Diskussion ist geschlossen und enthält keine Beiträge.</string>
+    <string name="forum_error_title">Forum nicht verfügbar</string>
+    <string name="forum_error_message">Das Forum konnte nicht geladen werden. Prüfe deine Verbindung.</string>
+    <string name="forum_retry">Erneut versuchen</string>
+    <string name="forum_stale">Stud.IP ist gerade nicht erreichbar. Angezeigt wird der zuletzt geladene Stand.</string>
+    <string name="forum_fallback_title">Im Browser öffnen</string>
+    <string name="forum_fallback_desc">Dieses Forum lässt sich hier gerade nicht laden. Du kannst es im Stud.IP-Web öffnen.</string>
+    <string name="forum_open_web">Forum im Web öffnen</string>
+    <string name="forum_sticky">Angeheftet</string>
+    <string name="forum_closed">Geschlossen</string>
+    <string name="forum_closed_note">Diese Diskussion ist geschlossen. Antworten sind nicht mehr möglich.</string>
+    <string name="forum_unread_short">%1$d neu</string>
+    <string name="forum_anonymous">Anonym</string>
+    <string name="forum_unknown_author">Unbekannt</string>
+    <string name="forum_posting_no_text">Dieser Beitrag enthält keinen Text. Bilder und Anhänge siehst du in Stud.IP.</string>
+    <string name="forum_posting_menu">Weitere Aktionen</string>
+    <string name="forum_composer_placeholder">Antwort schreiben</string>
+    <string name="forum_composer_send">Senden</string>
+    <string name="forum_composer_sending">Wird gesendet</string>
+    <string name="forum_quote">Zitieren</string>
+    <string name="forum_quote_clear">Zitat entfernen</string>
+    <string name="forum_quote_replying">Antwort an %1$s</string>
+    <string name="forum_reaction_add">Reaktion hinzufügen</string>
+    <string name="forum_reply_failed_title">Beitrag nicht gesendet</string>
+    <string name="forum_reply_failed_message">Dein Beitrag konnte nicht gesendet werden.</string>
+    <string name="forum_reply_open_title">Senden nicht bestätigt</string>
+    <string name="forum_reply_open_message">Stud.IP hat nicht geantwortet. Dein Text bleibt stehen. Wenn du es noch einmal versuchst, prüft die App zuerst, ob dein Beitrag schon da ist.</string>
+    <string name="forum_reply_arrived_title">Dein früherer Beitrag ist da</string>
+    <string name="forum_reply_arrived_message">Er ist beim letzten Versuch doch angekommen. Dein neuer Text wurde noch nicht gesendet und steht weiter im Feld.</string>
+    <string name="forum_reaction_failed_title">Reaktion nicht gespeichert</string>
+    <string name="forum_reaction_failed_message">Deine Reaktion konnte nicht gespeichert werden.</string>
+    <plurals name="forum_postings_a11y">
+        <item quantity="one">%d Beitrag</item>
+        <item quantity="other">%d Beiträge</item>
+    </plurals>
+    <plurals name="forum_unread_a11y">
+        <item quantity="one">%d ungelesener Beitrag</item>
+        <item quantity="other">%d ungelesene Beiträge</item>
+    </plurals>
+    <plurals name="forum_reactions_a11y">
+        <item quantity="one">%1$s, %2$d Reaktion</item>
+        <item quantity="other">%1$s, %2$d Reaktionen</item>
+    </plurals>
+</resources>

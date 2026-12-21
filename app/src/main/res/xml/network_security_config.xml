@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Network security configuration.
+
+  Cleartext HTTP is forbidden for every domain; debug builds additionally trust
+  user-installed CAs so a local development server can be inspected.
+
+  No certificate pinning: every host is validated against the system trust
+  store.
+
+  The TLS rule (TLS 1.3 preferred, TLS 1.2 minimum) is NOT configured here:
+  this format cannot express a protocol version. It is enforced on the socket
+  factory in :data:net, through which the Ktor clients and the raw HTTPS
+  connections (OAuth token endpoint, file downloads) are built.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Debug builds trust user CAs; their own config (src/debug) also allows
+         cleartext to the loopback test server. -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

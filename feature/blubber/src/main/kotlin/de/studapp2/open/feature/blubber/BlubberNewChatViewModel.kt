@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.feature.blubber
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.domain.blubber.BlubberThread
+import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.data.sync.blubber.BlubberConversationService
+import de.studapp2.open.data.sync.blubber.BlubberPrivateChatDraft
+import de.studapp2.open.data.sync.blubber.BlubberStartResult
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * A private chat being set up.
+ *
+ * @property chosen People who will take part.
+ * @property candidates People matching the current search.
+ * @property message The first message; a chat without one is never created.
+ * @property isSending Whether an attempt is running.
+ * @property resumable Whether a previous attempt stopped halfway and continues on retry.
+ * @property created The finished chat, once it exists.
+ */
+data class BlubberNewChatUiState(
+    val chosen: List<UserProfile> = emptyList(),
+    val candidates: List<UserProfile> = emptyList(),
+    val message: String = "",
+    val isSending: Boolean = false,
+    val resumable: Boolean = false,
+    val created: BlubberThread? = null,
+)
+
+/**
+ * Starts a private chat. Creating one is three calls to Stud.IP and there is
+ * no way to delete a channel again, so a failed attempt is never started over:
+ * the draft remembers what already worked and the retry continues from there.
+ */
+class BlubberNewChatViewModel(
+    private val conversationService: BlubberConversationService,
+    private val userRepository: UserRepository,
+    private val orgId: String,
+) : ViewModel() {
+    private val _state = MutableStateFlow(BlubberNewChatUiState())
+
+    /** What the sheet shows. */
+    val state = _state.asStateFlow()
+
+    private var draft: BlubberPrivateChatDraft? = null
+    private var searchJob: Job? = null
+
+    /** Searches people to chat with; below three characters nothing is sent. */
+    fun search(term: String) {
+        searchJob?.cancel()
+        val query = term.trim()
+        if (query.length < MIN_SEARCH_LENGTH) {
+            _state.value = _state.value.copy(candidates = emptyList())
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MILLIS)
+            _state.value = _state.value.copy(candidates = userRepository.searchUsers(query, orgId))
+        }
+    }
+
+    /** Adds a person to the chat being set up. */
+    fun choose(user: UserProfile) {
+        val current = _state.value
+        if (current.chosen.any { it.id == user.id }) return
+        _state.value = current.copy(chosen = current.chosen + user, candidates = emptyList())
+    }
+
+    /** Takes a person back out. */
+    fun remove(user: UserProfile) {
+        _state.value = _state.value.copy(chosen = _state.value.chosen.filterNot { it.id == user.id })
+    }
+
+    /** Called as the first message is written. */
+    fun onMessageChange(text: String) {
+        _state.value = _state.value.copy(message = text)
+    }
+
+    /** Whether the chat can be started. */
+    fun canStart(): Boolean = with(_state.value) {
+        chosen.isNotEmpty() && message.isNotBlank() && !isSending
+    }
+
+    /** Runs the attempt, continuing an interrupted one rather than restarting. */
+    fun start() {
+        if (!canStart()) return
+        val current = _state.value
+        _state.value = current.copy(isSending = true)
+        val attempt = draft?.copy(message = current.message)
+            ?: BlubberPrivateChatDraft(
+                participantIds = current.chosen.map { it.id },
+                message = current.message,
+            )
+        viewModelScope.launch {
+            when (val result = conversationService.startPrivateChat(attempt, orgId)) {
+                is BlubberStartResult.Created -> {
+                    draft = null
+                    _state.value = _state.value.copy(isSending = false, created = result.thread)
+                }
+                is BlubberStartResult.Incomplete -> {
+                    draft = result.draft
+                    _state.value = _state.value.copy(isSending = false, resumable = true)
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val MIN_SEARCH_LENGTH = 3
+        const val SEARCH_DEBOUNCE_MILLIS = 300L
+    }
+}

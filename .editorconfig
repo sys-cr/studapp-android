@@ -1,0 +1,30 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+# Line length has exactly one owner: detekt's MaxLineLength (120). Leaving it on
+# here would report every long line twice, in two tools with two thresholds.
+ktlint_standard_max-line-length = disabled
+# function-signature decides joining by line length – which ktlint, with its own
+# limit off, treats as unlimited: it joined signatures past 120 that detekt then
+# rejected, so the two tools demanded opposite formatting of the same code.
+# detekt keeps the length rule; the signature layout is left to the author.
+ktlint_standard_function-signature = disabled
+# Composables are named like types (PascalCase), which is the Compose convention.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
+[*.{xml,yml,yaml,toml}]
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false

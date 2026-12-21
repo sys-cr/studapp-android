@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Bodo Steffen
+// Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
+
+package de.studapp2.open.feature.events
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.studapp2.open.core.domain.Event
+import de.studapp2.open.core.domain.EventPlace
+import de.studapp2.open.core.domain.ScheduleSlot
+import de.studapp2.open.core.domain.Semester
+import de.studapp2.open.core.domain.SemesterSelector
+import de.studapp2.open.core.repository.CourseRepository
+import de.studapp2.open.core.repository.EventPlaceRepository
+import de.studapp2.open.core.repository.EventRepository
+import de.studapp2.open.core.repository.ScheduleRepository
+import de.studapp2.open.core.repository.SemesterRepository
+import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Clock
+
+sealed interface EventsUiState {
+    data object Loading : EventsUiState
+    data class Loaded(val events: List<Event>) : EventsUiState
+
+    /** Load failure. Carries no detail: an exception message is not a user-facing text. */
+    data object Error : EventsUiState
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class EventsViewModel(
+    private val repository: EventRepository,
+    private val scheduleRepository: ScheduleRepository,
+    private val courseRepository: CourseRepository,
+    private val semesterRepository: SemesterRepository,
+    private val orgId: String,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val eventPlaces: EventPlaceRepository = EventPlaceRepository { emptyList() },
+) : ViewModel() {
+
+    /** The rooms of [event] from the site's places route; empty keeps the free-text room. */
+    suspend fun places(event: Event): List<EventPlace> = eventPlaces.places(event.id)
+
+    /** Gives the course behind a timetable block one of the scheme's tones. */
+    fun setCourseColor(courseId: String, group: Int) {
+        viewModelScope.launch { suspendCatching { courseRepository.setCourseColor(courseId, orgId, group) } }
+    }
+
+    /**
+     * Course id → the user's Stud.IP group colour, so a timetable block uses the
+     * same hue as that course everywhere else in the app (course list, home cards,
+     * files). Without it the grid falls back to hashing the id, which yields a
+     * different colour for the same course.
+     */
+    val courseAccents: StateFlow<Map<String, Int?>> = courseRepository
+        .getAllCourses(orgId)
+        .map { courses -> courses.associate { it.id to it.colorGroup } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    // Computed per-subscription (not once at construction) so the visible
+    // window tracks wall-clock after the app has been backgrounded.
+    private fun nowSec() = clock.millis() / 1000
+
+    /** Whether past events are included in the list (menu toggle). */
+    private val _showPast = MutableStateFlow(false)
+    val showPast: StateFlow<Boolean> = _showPast.asStateFlow()
+    fun toggleShowPast() {
+        _showPast.value = !_showPast.value
+    }
+
+    /** Bumped to ask the list to scroll to today (menu "jump to today"). */
+    private val _jumpToday = MutableStateFlow(0)
+    val jumpToday: StateFlow<Int> = _jumpToday.asStateFlow()
+    fun jumpToToday() {
+        _jumpToday.value++
+    }
+
+    val uiState: StateFlow<EventsUiState> = _showPast
+        .flatMapLatest { past ->
+            // Overlap window: an event that has started but not ended is listed.
+            val window = eventListWindow(nowSec(), past)
+            repository.getEventsInRange(window.from, window.until, orgId)
+                .map<List<Event>, EventsUiState> { EventsUiState.Loaded(it) }
+                .catch { emit(EventsUiState.Error) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventsUiState.Loading)
+
+    /** Visible semesters for the timetable picker. */
+    val semesters: StateFlow<List<Semester>> = semesterRepository.getVisibleSemesters(orgId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val chosenSemesterId = MutableStateFlow<String?>(null)
+
+    /** Semester whose timetable is shown: the user's choice, else the current semester. */
+    val selectedSemester: StateFlow<Semester?> = combine(semesters, chosenSemesterId) { sems, chosen ->
+        sems.firstOrNull { it.id == chosen } ?: SemesterSelector.currentSemester(sems, nowSec())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Weekly recurring slots (course dates and personal entries) of the selected semester. */
+    val slots: StateFlow<List<ScheduleSlot>> = selectedSemester
+        .flatMapLatest { sem -> sem?.let { scheduleRepository.getSlots(orgId, it.id) } ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch { suspendCatching { repository.syncEvents(orgId) } }
+        viewModelScope.launch {
+            // Semesters normally arrive with the first sync after login; fetch them if that has not happened.
+            if (semesterRepository.getVisibleSemesters(orgId).first().isEmpty()) {
+                suspendCatching { semesterRepository.syncSemesters(orgId) }
+            }
+        }
+        viewModelScope.launch {
+            selectedSemester.filterNotNull().distinctUntilChangedBy { it.id }.collect { syncSchedule(it) }
+        }
+    }
+
+    /** Shows the timetable of [semesterId]; its slots are fetched on the first selection. */
+    fun selectSemester(semesterId: String) {
+        chosenSemesterId.value = semesterId
+    }
+
+    private suspend fun syncSchedule(semester: Semester) {
+        suspendCatching { scheduleRepository.syncSchedule(orgId, semester) }
+    }
+
+    fun refresh() {
+        viewModelScope.launch { suspendCatching { repository.syncEvents(orgId) } }
+        selectedSemester.value?.let { viewModelScope.launch { syncSchedule(it) } }
+    }
+}
