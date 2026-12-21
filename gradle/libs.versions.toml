@@ -35,7 +35,7 @@ robolectric = "4.17"
 ktlint = "14.2.0"
 detekt = "1.23.8"
 # Coverage (per-module report + ratchet gate)
-kover = "0.9.9"
+kover = "0.9.11"
 # Network
 ktor = "3.6.3"
 # Auth
