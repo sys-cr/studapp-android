@@ -112,6 +112,6 @@ MockK 1.13.16                                                             Apache
 Turbine 1.2.0                                                             Apache-2.0
 Robolectric 4.17                                                          MIT
 AndroidX Security Crypto 1.1.0 (migration test only)                      Apache-2.0
-Roborazzi 1.74.0                                                          Apache-2.0
+Roborazzi 1.82.0                                                          Apache-2.0
 ktlint Gradle plugin (org.jlleitschuh.gradle.ktlint) 14.2.0               MIT
 detekt 1.23.8                                                             Apache-2.0
