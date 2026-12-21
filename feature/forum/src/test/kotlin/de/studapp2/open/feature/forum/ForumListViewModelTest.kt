@@ -161,6 +161,29 @@ class ForumListViewModelTest {
         assertEquals(listOf("a"), shown())
     }
 
+    @Test
+    fun `nothing stored shows loading until the server answers`() {
+        val answer = CompletableDeferred<ForumSyncResult>()
+        coEvery { syncService.syncDiscussions(COURSE, ORG) } coAnswers { answer.await() }
+        coEvery { discussions.ofCourse(COURSE, ORG) } returns emptyList()
+
+        viewModel.load()
+
+        assertEquals(ForumListContent.Loading, viewModel.state.value.content)
+        answer.complete(ForumSyncResult.Synced)
+        assertEquals(ForumListEmpty.NoThreads, empty())
+    }
+
+    @Test
+    fun `a thread without a known author is found by its title only`() {
+        given(ForumSyncResult.Synced, discussion().copy(authorId = null, authorName = null))
+        viewModel.load()
+        viewModel.onSearchChange("Kim")
+        assertEquals(ForumListEmpty.NoMatches, empty())
+        viewModel.onSearchChange("Thema")
+        assertEquals(listOf(THREAD), shown())
+    }
+
     private fun given(result: ForumSyncResult, vararg stored: ForumDiscussion) {
         coEvery { syncService.syncDiscussions(COURSE, ORG) } returns result
         coEvery { discussions.ofCourse(COURSE, ORG) } returns stored.toList()
