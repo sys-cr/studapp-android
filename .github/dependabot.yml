@@ -18,3 +18,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # Kept at the version that wrote the old token stores: it only reads
+      # them once, for their migration.
+      - dependency-name: com.google.crypto.tink:tink-android
+      # JUnit 6 needs JVM target 17 for the tests.
+      - dependency-name: "org.junit*"
+        update-types: ["version-update:semver-major"]
