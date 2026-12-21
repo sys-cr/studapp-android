@@ -43,7 +43,7 @@ appauth = "0.11.1"
 androidx-browser = "1.10.0"
 # Persistence
 room = "2.8.5"
-ksp = "2.2.10-2.0.2"
+ksp = "2.3.16"
 # Image loading
 coil = "2.7.0"
 # Home-screen widgets
