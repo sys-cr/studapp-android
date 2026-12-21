@@ -21,6 +21,7 @@ import de.studapp2.open.data.sync.forum.ForumSyncResult
 import de.studapp2.open.data.sync.forum.ForumSyncService
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -248,6 +249,93 @@ class ForumThreadViewModelTest {
         coEvery { syncService.toggleReaction(any(), "👍") } returns true
         viewModel.toggleReaction(posting("p1"), "👍")
         coVerify(exactly = 2) { syncService.syncPostings(THREAD, COURSE, ORG) }
+    }
+
+    @Test
+    fun `stored postings show while the server is asked, and a second load waits`() {
+        val answer = CompletableDeferred<ForumSyncResult>()
+        coEvery { syncService.syncPostings(THREAD, COURSE, ORG) } coAnswers { answer.await() }
+
+        viewModel.load()
+        viewModel.load()
+
+        assertEquals(listOf("p1", "p2"), items().map { it.posting.id })
+        assertTrue(viewModel.state.value.isRefreshing)
+        answer.complete(ForumSyncResult.Synced)
+        assertFalse(viewModel.state.value.isRefreshing)
+        coVerify(exactly = 1) { syncService.syncPostings(THREAD, COURSE, ORG) }
+    }
+
+    @Test
+    fun `nothing stored shows loading until the server answers`() {
+        given()
+        val answer = CompletableDeferred<ForumSyncResult>()
+        coEvery { syncService.syncPostings(THREAD, COURSE, ORG) } coAnswers { answer.await() }
+
+        viewModel.load()
+
+        assertEquals(ForumThreadContent.Loading, viewModel.state.value.content)
+        answer.complete(ForumSyncResult.Synced)
+        assertEquals(ForumThreadEmpty.NoPostings, content().empty)
+    }
+
+    @Test
+    fun `reports go to the site's support address when it names one`() {
+        coEvery { organizations.getOrganizationById(ORG) } returns mockk {
+            every { supportEmail } returns "hilfe@uni.example"
+        }
+        viewModel.load()
+        assertEquals("hilfe@uni.example", viewModel.state.value.reportAddress)
+    }
+
+    @Test
+    fun `an empty draft is not sent`() {
+        viewModel.load()
+        viewModel.onDraftChange("   ")
+        viewModel.send()
+        coVerify(exactly = 0) { syncService.reply(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a second reaction waits for the first`() {
+        viewModel.load()
+        val answer = CompletableDeferred<Boolean>()
+        coEvery { syncService.toggleReaction(any(), any()) } coAnswers { answer.await() }
+
+        viewModel.toggleReaction(posting("p1"), "👍")
+        viewModel.toggleReaction(posting("p1"), "🚀")
+        answer.complete(true)
+
+        coVerify(exactly = 1) { syncService.toggleReaction(any(), any()) }
+    }
+
+    @Test
+    fun `hiding a person without a name keeps the quotation of someone else`() {
+        given(posting("p1", authorName = null), posting("p3", authorId = "u3", authorName = "Alex"))
+        viewModel.load()
+        viewModel.startQuote(items().last().posting, ANONYMOUS, UNKNOWN)
+
+        viewModel.hideAuthor(items().first().posting)
+
+        coVerify { hiddenAuthors.hide(match { it.authorId == "u1" && it.name == "" }) }
+        assertEquals("p3", viewModel.state.value.quote?.postingId)
+    }
+
+    @Test
+    fun `hiding without a quotation leaves none, and a missing thread reads as empty`() {
+        given(posting("p1"))
+        coEvery { discussions.find(THREAD, ORG) } returns null
+        coEvery { syncService.syncDiscussions(COURSE, ORG) } returns ForumSyncResult.Synced
+        viewModel.load()
+        assertEquals("", viewModel.state.value.title)
+        assertFalse(viewModel.state.value.canReply)
+
+        viewModel.hideAuthor(items().single().posting)
+        given()
+        viewModel.load()
+
+        assertNull(viewModel.state.value.quote)
+        assertEquals(ForumThreadEmpty.NoPostings, content().empty)
     }
 
     private fun given(vararg stored: ForumPosting) {

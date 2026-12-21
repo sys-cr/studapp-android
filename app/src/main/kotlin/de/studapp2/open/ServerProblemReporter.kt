@@ -37,7 +37,7 @@ class ServerProblemReporter(private val clock: () -> Long = SystemClock::elapsed
      * same status and code come up once in [QUIET_MS], so a server that keeps
      * failing does not answer every "OK" with the next dialog.
      */
-    fun report(problem: JsonApiServerProblem) = synchronized(shownAt) {
+    fun report(problem: JsonApiServerProblem): Unit = synchronized(shownAt) {
         if (_current.value != null) return
         val kind = problem.status to problem.code
         val now = clock()

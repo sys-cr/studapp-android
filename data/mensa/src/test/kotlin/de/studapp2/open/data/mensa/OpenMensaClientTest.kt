@@ -216,6 +216,8 @@ class OpenMensaClientTest {
         assertEquals(1_000L, OpenMensaClient.retryDelayMillis("soon", 1))
         assertEquals(1_500L, OpenMensaClient.retryDelayMillis(" 1.5 ", 0))
         assertEquals(500L, OpenMensaClient.retryDelayMillis("-4", 0))
+        assertEquals(500L, OpenMensaClient.retryDelayMillis("Infinity", 0))
+        assertEquals(500L, OpenMensaClient.retryDelayMillis("NaN", 0))
         assertEquals(3_000L, OpenMensaClient.retryDelayMillis(null, 5))
     }
 
