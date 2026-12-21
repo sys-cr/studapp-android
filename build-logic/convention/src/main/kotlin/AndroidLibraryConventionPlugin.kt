@@ -12,6 +12,10 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
         pluginManager.apply("com.android.library")
         extensions.configure<LibraryExtension> {
             applyAndroidDefaults()
+            // A library has no target SDK of its own; its unit tests (Robolectric)
+            // run at the app's, not at the newer compile SDK.
+            testOptions.targetSdk = TARGET_SDK
+            lint.targetSdk = TARGET_SDK
             useJUnit5(this)
         }
     }

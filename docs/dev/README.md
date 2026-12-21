@@ -209,7 +209,7 @@ Ein Diagramm liegt unter [`assets/architektur-de.svg`](assets/architektur-de.svg
 - **JDK 21** (für den Gradle-Daemon festgelegt in
   `gradle/gradle-daemon-jvm.properties`) und **Android Studio** (oder die
   Android-SDK-Kommandozeilen-Tools).
-- **Android SDK** mit `compileSdk`/`targetSdk` 36; Mindestversion Android 13
+- **Android SDK** mit `compileSdk` 37.1 und `targetSdk` 36; Mindestversion Android 13
   (API 33).
 - Ein Emulator oder physisches Gerät für instrumentierte Tests.
 - Zum Anmelden: eine Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem
@@ -534,7 +534,7 @@ A diagram lives in [`assets/architektur-en.svg`](assets/architektur-en.svg).
 
 - **JDK 21** (pinned for the Gradle daemon in `gradle/gradle-daemon-jvm.properties`)
   and **Android Studio** (or the Android SDK command-line tools).
-- **Android SDK** with `compileSdk`/`targetSdk` 36; minimum supported version
+- **Android SDK** with `compileSdk` 37.1 and `targetSdk` 36; minimum supported version
   Android 13 (API 33).
 - An emulator or a physical device for instrumented tests.
 - For signing in: a Stud.IP instance (6.0 or later) with `app-connect` enabled.
