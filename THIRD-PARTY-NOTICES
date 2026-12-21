@@ -30,7 +30,7 @@ Google Tink (tink-android; reads the old
   token-store format once)                  1.8.0            Apache-2.0
 AndroidX WorkManager (runtime-ktx)          2.12.0           Apache-2.0
 AndroidX Room (runtime, ktx; compiler
-  at build time)                            2.7.1            Apache-2.0
+  at build time)                            2.8.5            Apache-2.0
 AndroidX Glance (appwidget, material3)      1.1.1            Apache-2.0
 AndroidX ProfileInstaller                   1.4.1            Apache-2.0
 Jetpack Compose (BOM; ui, ui-graphics,
