@@ -35,7 +35,7 @@ AndroidX Glance (appwidget, material3)      1.1.1            Apache-2.0
 AndroidX ProfileInstaller                   1.4.1            Apache-2.0
 Jetpack Compose (BOM; ui, ui-graphics,
   material3, material-icons-core,
-  material-icons-extended)                  BOM 2026.02.01   Apache-2.0
+  material-icons-extended)                  BOM 2026.12.00   Apache-2.0
 Ktor client (android, content-negotiation,
   logging, kotlinx-json serialization)      3.6.3            Apache-2.0
 AppAuth for Android (net.openid:appauth)    0.11.1           Apache-2.0
