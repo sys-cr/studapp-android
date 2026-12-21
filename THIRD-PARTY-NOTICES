@@ -37,7 +37,7 @@ Jetpack Compose (BOM; ui, ui-graphics,
   material3, material-icons-core,
   material-icons-extended)                  BOM 2026.02.01   Apache-2.0
 Ktor client (android, content-negotiation,
-  logging, kotlinx-json serialization)      3.1.3            Apache-2.0
+  logging, kotlinx-json serialization)      3.6.3            Apache-2.0
 AppAuth for Android (net.openid:appauth)    0.11.1           Apache-2.0
 Koin (koin-android, koin-androidx-compose)  4.2.2            Apache-2.0
 Coil (coil-compose)                         2.7.0            Apache-2.0
