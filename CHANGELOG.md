@@ -6,10 +6,19 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), die Versionierung
 [Semantic Versioning](https://semver.org/).
 
-## [Unveröffentlicht]
+## [1.1.0] – 2026-12-22
 
 ### Hinzugefügt
 
+- Courseware erscheint so, wie die Lehrenden sie gestaltet haben. Texte
+  behalten Tabellen, Abbildungen und Bildgrößen, und Bilder stehen an ihrer
+  Stelle, auch neben Text. Im dunklen Modus passen sich die Farben an, damit
+  alles lesbar bleibt. Blickfang, Merksatz, Zeitstrahl und Schreibmaschine
+  zeigen ihre Farben, Symbole und Schriften. Diagramme, Galerien, Lernkarten,
+  Vorher-Nachher-Vergleiche und Bildkarten öffnen sich direkt in der App.
+  Halbbreite Abschnitte stehen auf Tablets und im Querformat nebeneinander. Formeln erscheinen
+  als LaTeX-Text; LTI-Inhalte und Zeichnungen auf einer Zeichenfläche öffnen
+  sich weiter im Browser.
 - Das Forum einer Veranstaltung öffnet sich in der App, ab Stud.IP 6.1 und
   soweit das Stud.IP es für die App freigibt: Diskussionen
   durchsuchen, lesen und beantworten, Beiträge zitieren, mit Emojis reagieren
@@ -58,6 +67,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 
 ### Behoben
 
+- Die Mensa-Karte auf dem Startbildschirm folgt einem Wechsel der
+  App-Sprache sofort.
 - Entfernst du dein Gerät in Stud.IP unter „Stud.App Verbindung“, erkennt die
   App das bei der nächsten Verbindung zu deiner Hochschule, löscht deren Daten
   auf dem Telefon und sagt es dir. Bisher blieben die Daten auf dem Gerät und
@@ -277,10 +288,18 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
-### [Unreleased]
+### [1.1.0] – 2026-12-22
 
 #### Added
 
+- Courseware appears as its authors designed it. Texts keep their tables,
+  figures and picture sizes, and pictures stay in place, also next to text.
+  In dark mode the colours adapt so that everything stays readable. Eye
+  catchers, key points, timelines and typewriter blocks show their colours,
+  icons and fonts. Charts, galleries, flash cards, before/after comparisons
+  and image maps open right in the app. Half-width sections sit side by side
+  on tablets and in landscape. Formulas appear as LaTeX text; LTI content and drawings on a
+  canvas still open in the browser.
 - A course's forum opens in the app, from Stud.IP 6.1 on and as far as the
   Stud.IP offers it to the app: search, read and answer discussions, quote
   posts, react with emojis and report posts. People you have hidden stay out
@@ -328,6 +347,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 #### Fixed
 
+- The canteen card on the home screen follows a change of the app
+  language right away.
 - When you remove your device in Stud.IP under "Stud.App connection", the app
   notices it the next time it contacts your institution, deletes the
   institution's data on the phone and tells you. Until now the data stayed on
