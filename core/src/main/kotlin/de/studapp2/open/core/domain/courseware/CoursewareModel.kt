@@ -57,13 +57,48 @@ enum class CoursewareLayout {
 /** A group of blocks inside a section; [name] is empty for a plain list. */
 data class CoursewareSection(val name: String, val blocks: List<CoursewareBlock>)
 
+/** How much of the page's width a section takes (`payload.colspan`). */
+enum class CoursewareWidth(val key: String) {
+    Full("full"),
+
+    /** Half the width; two in a row sit side by side. */
+    Half("half"),
+
+    /** Half the width, centred. */
+    HalfCenter("half-center"),
+    ;
+
+    companion object {
+        fun of(key: String?): CoursewareWidth = entries.firstOrNull { it.key == key } ?: Full
+    }
+}
+
 /** A section of a page (`courseware-containers`). */
 data class CoursewareContainer(
     val id: String,
     val position: Int,
     val layout: CoursewareLayout,
     val sections: List<CoursewareSection>,
-)
+    val width: CoursewareWidth = CoursewareWidth.Full,
+) {
+    companion object {
+        /**
+         * Containers in rows as a wide screen lays them out: two consecutive
+         * half-width containers share a row, every other container has its own.
+         */
+        fun rows(containers: List<CoursewareContainer>): List<List<CoursewareContainer>> {
+            val rows = mutableListOf<MutableList<CoursewareContainer>>()
+            containers.forEach { container ->
+                val last = rows.lastOrNull()
+                val pairs = container.width == CoursewareWidth.Half &&
+                    last?.size == 1 &&
+                    last.single().width == CoursewareWidth.Half
+                if (pairs) last.add(container) else rows += mutableListOf(container)
+            }
+            return rows
+        }
+    }
+}
 
 /**
  * A page with its content.
@@ -83,8 +118,15 @@ data class CoursewarePage(
 /** A file listed in a folder block. */
 data class CoursewareFolderFile(val id: String, val name: String, val mimeType: String?, val size: Long?)
 
-/** One entry of a timeline block, all plain text. */
-data class CoursewareTimelineItem(val date: String, val time: String, val title: String, val description: String)
+/** One entry of a timeline block, all plain text; [color] is `#rrggbb`, [icon] a Stud.IP icon name or empty. */
+data class CoursewareTimelineItem(
+    val date: String,
+    val time: String,
+    val title: String,
+    val description: String,
+    val color: String = CoursewarePalette.STUDIP_BLUE,
+    val icon: String = "",
+)
 
 /** The file blocks the app opens itself. */
 enum class CoursewareFileKind {
@@ -121,15 +163,32 @@ sealed interface CoursewareBlock {
         override val type: String get() = "text"
     }
 
-    /** `headline` without colours, icon and background. */
+    /** `headline`, the eye catcher: title on a coloured, gradient or picture background; colours are `#rrggbb`. */
     data class Headline(
         override val id: String,
         override val title: String,
         val heading: String,
         val subtitle: String,
         val secondSubtitle: String,
+        val style: HeadlineStyle = HeadlineStyle.BigIconBefore,
+        val height: HeadlineHeight = HeadlineHeight.Half,
+        val background: HeadlineBackground = HeadlineBackground.Solid(CoursewarePalette.STUDIP_BLUE),
+        val textColor: String = "#ffffff",
+        val textBackgroundColor: String = "#000000",
+        val icon: String = "",
     ) : CoursewareBlock {
         override val type: String get() = "headline"
+
+        /** Whether the style shows the icon. */
+        val showsIcon: Boolean
+            get() = icon.isNotEmpty() &&
+                style in setOf(HeadlineStyle.BigIconTop, HeadlineStyle.BigIconBefore, HeadlineStyle.IconTopLines)
+
+        /** Whether the style shows the subtitle. */
+        val showsSubtitle: Boolean get() = style != HeadlineStyle.BigIconBefore && subtitle.isNotEmpty()
+
+        /** Whether the style shows the second subtitle. */
+        val showsSecondSubtitle: Boolean get() = style == HeadlineStyle.SkewText && secondSubtitle.isNotEmpty()
     }
 
     /** A link to another page of the same unit. */
@@ -164,8 +223,14 @@ sealed interface CoursewareBlock {
         val fileId: String,
     ) : CoursewareBlock
 
-    /** `key-point`: a short note. */
-    data class KeyPoint(override val id: String, override val title: String, val text: String) : CoursewareBlock {
+    /** `key-point`: a short note with an icon in a colour (`#rrggbb`). */
+    data class KeyPoint(
+        override val id: String,
+        override val title: String,
+        val text: String,
+        val icon: String = "",
+        val color: String = CoursewarePalette.STUDIP_BLUE,
+    ) : CoursewareBlock {
         override val type: String get() = "key-point"
     }
 
@@ -189,8 +254,15 @@ sealed interface CoursewareBlock {
         override val type: String get() = "date"
     }
 
-    /** `typewriter`: plain text without the typing effect. */
-    data class Typewriter(override val id: String, override val title: String, val text: String) : CoursewareBlock {
+    /** `typewriter`: text that types itself, in the author's typeface and size. */
+    data class Typewriter(
+        override val id: String,
+        override val title: String,
+        val text: String,
+        val font: TypewriterFont = TypewriterFont.Standard,
+        val scale: Float = 1f,
+        val characterDelayMillis: Int = 100,
+    ) : CoursewareBlock {
         override val type: String get() = "typewriter"
     }
 
@@ -208,8 +280,71 @@ sealed interface CoursewareBlock {
         override val id: String,
         override val title: String,
         val items: List<CoursewareTimelineItem>,
+        val dateFormat: TimelineDateFormat = TimelineDateFormat.Date,
     ) : CoursewareBlock {
         override val type: String get() = "timeline"
+    }
+
+    /** `chart`: values with labels and colours, drawn by [kind]. */
+    data class Chart(
+        override val id: String,
+        override val title: String,
+        val heading: String,
+        val kind: ChartKind,
+        val entries: List<ChartEntry>,
+    ) : CoursewareBlock {
+        override val type: String get() = "chart"
+    }
+
+    /** `gallery`: the pictures of a folder, as a grid or a carousel. */
+    data class Gallery(
+        override val id: String,
+        override val title: String,
+        val grid: Boolean,
+        val pictures: List<GalleryPicture>,
+        val showsNames: Boolean = false,
+        val showsDescriptions: Boolean = false,
+    ) : CoursewareBlock {
+        override val type: String get() = "gallery"
+    }
+
+    /** `dialog-cards`: cards to turn over. */
+    data class DialogCards(
+        override val id: String,
+        override val title: String,
+        val cards: List<DialogCard>,
+    ) : CoursewareBlock {
+        override val type: String get() = "dialog-cards"
+    }
+
+    /** `before-after` with both pictures in the file store (file-ref ids). */
+    data class Comparison(
+        override val id: String,
+        override val title: String,
+        val before: String,
+        val after: String,
+    ) : CoursewareBlock {
+        override val type: String get() = "before-after"
+    }
+
+    /** `image-map`: a picture (file-ref id) with areas that lead somewhere. */
+    data class ImageMap(
+        override val id: String,
+        override val title: String,
+        val image: String,
+        val areas: List<ImageMapArea>,
+    ) : CoursewareBlock {
+        override val type: String get() = "image-map"
+    }
+
+    /** `canvas`: drawing happens in the web; the app shows the title and background picture. */
+    data class Canvas(
+        override val id: String,
+        override val title: String,
+        val heading: String,
+        val image: String?,
+    ) : CoursewareBlock {
+        override val type: String get() = "canvas"
     }
 
     /** `folder`: the files the instance listed with the block. */

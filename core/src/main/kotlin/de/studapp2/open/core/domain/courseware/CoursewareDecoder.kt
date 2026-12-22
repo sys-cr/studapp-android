@@ -35,6 +35,9 @@ object CoursewareDecoder {
     private const val TYPE_BLOCK = "courseware-blocks"
     private const val TYPE_UNIT = "courseware-units"
 
+    /** Longest gradient name kept from a payload. */
+    private const val MAX_NAME = 40
+
     // ── Units ───────────────────────────────────────────────────────────────
 
     /**
@@ -151,6 +154,7 @@ object CoursewareDecoder {
             sections = built.map { (name, resources) ->
                 CoursewareSection(name, resources.filter { it.attributes.flag("visible") != false }.map(::block))
             },
+            width = CoursewareWidth.of(attributes.obj("payload").string("colspan")),
         )
     }
 
@@ -187,15 +191,7 @@ object CoursewareDecoder {
 
     private val BLOCKS: Map<String, (BlockInput) -> CoursewareBlock?> = mapOf(
         "text" to { b -> b.payload.string("text")?.let { CoursewareBlock.Text(b.id, b.title, it) } },
-        "headline" to { b ->
-            CoursewareBlock.Headline(
-                b.id,
-                b.title,
-                heading = b.payload.string("title").orEmpty().trim(),
-                subtitle = b.payload.string("subtitle").orEmpty().trim(),
-                secondSubtitle = b.payload.string("second_subtitle").orEmpty().trim(),
-            ).takeIf { it.heading.isNotEmpty() || it.subtitle.isNotEmpty() || it.secondSubtitle.isNotEmpty() }
-        },
+        "headline" to ::headline,
         "link" to ::link,
         "document" to { b ->
             // Viewers on the phone always offer sharing and saving; a document the
@@ -217,7 +213,17 @@ object CoursewareDecoder {
                 else -> null
             }
         },
-        "key-point" to { b -> b.payload.string("text")?.let { CoursewareBlock.KeyPoint(b.id, b.title, it.trim()) } },
+        "key-point" to { b ->
+            b.payload.string("text")?.let {
+                CoursewareBlock.KeyPoint(
+                    b.id,
+                    b.title,
+                    it.trim(),
+                    icon = CoursewareIcon.name(b.payload.string("icon")),
+                    color = paletteColor(b.payload.string("color")) ?: "#000000",
+                )
+            }
+        },
         "code" to { b ->
             b.payload.string("content")?.let {
                 CoursewareBlock.Code(b.id, b.title, it, b.payload.string("lang").orEmpty().trim())
@@ -228,11 +234,17 @@ object CoursewareDecoder {
                 CoursewareBlock.Date(b.id, b.title, it, countdown = b.payload.string("style") == "countdown")
             }
         },
-        "typewriter" to { b -> b.payload.string("text")?.let { CoursewareBlock.Typewriter(b.id, b.title, it.trim()) } },
+        "typewriter" to ::typewriter,
         "table-of-contents" to { b ->
             CoursewareBlock.TableOfContents(b.id, b.title, b.payload.string("title").orEmpty().trim())
         },
         "timeline" to ::timeline,
+        "chart" to { b -> CoursewareInteractiveDecoder.chart(b.id, b.title, b.payload) },
+        "gallery" to { b -> CoursewareInteractiveDecoder.gallery(b.id, b.title, b.payload) },
+        "dialog-cards" to { b -> CoursewareInteractiveDecoder.dialogCards(b.id, b.title, b.payload) },
+        "before-after" to { b -> CoursewareInteractiveDecoder.beforeAfter(b.id, b.title, b.payload) },
+        "image-map" to { b -> CoursewareInteractiveDecoder.imageMap(b.id, b.title, b.payload) },
+        "canvas" to { b -> CoursewareInteractiveDecoder.canvas(b.id, b.title, b.payload) },
         "folder" to ::folder,
         "confirm" to { b -> CoursewareBlock.Confirm(b.id, b.title, b.payload.string("text").orEmpty().trim()) },
         "blubber" to { b ->
@@ -272,6 +284,50 @@ object CoursewareDecoder {
         return CoursewareBlock.WebLink(b.id, b.type, b.title, kind, label, address, name)
     }
 
+    private fun headline(b: BlockInput): CoursewareBlock? {
+        val background = headlineBackground(b.payload)
+        return CoursewareBlock.Headline(
+            b.id,
+            b.title,
+            heading = b.payload.string("title").orEmpty().trim(),
+            subtitle = b.payload.string("subtitle").orEmpty().trim(),
+            secondSubtitle = b.payload.string("second_subtitle").orEmpty().trim(),
+            style = HeadlineStyle.of(b.payload.string("style")),
+            height = HeadlineHeight.of(b.payload.string("height")),
+            background = background,
+            textColor = CoursewarePalette.hex(b.payload.string("text_color")) ?: "#ffffff",
+            textBackgroundColor = CoursewarePalette.hex(b.payload.string("text_background_color")) ?: "#000000",
+            icon = CoursewareIcon.name(b.payload.string("icon")),
+        ).takeIf { it.heading.isNotEmpty() || it.subtitle.isNotEmpty() || it.secondSubtitle.isNotEmpty() }
+    }
+
+    private fun headlineBackground(payload: JsonObject): HeadlineBackground {
+        val color = CoursewarePalette.hex(payload.string("background_color")) ?: CoursewarePalette.STUDIP_BLUE
+        // Stock images are no file refs; they keep the colour.
+        val picture = CoursewareIds.fileIdOrNull(payload.string("background_image_id"))
+            ?.takeIf { payload.string("background_image_type") != "stock-images" }
+        val gradient = payload.string("gradient")?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_NAME)
+        return when (payload.string("background_type")) {
+            "gradient" -> HeadlineBackground.Gradient(gradient ?: "color-blue")
+            "image" -> picture?.let { HeadlineBackground.Picture(it, color) } ?: HeadlineBackground.Solid(color)
+            "structural-element-image" -> HeadlineBackground.Solid(CoursewarePalette.STUDIP_BLUE)
+            else -> HeadlineBackground.Solid(color)
+        }
+    }
+
+    private fun typewriter(b: BlockInput): CoursewareBlock? {
+        val text = b.payload.string("text") ?: return null
+        val speed = b.payload.string("speed")?.trim()?.toIntOrNull() ?: 1
+        return CoursewareBlock.Typewriter(
+            b.id,
+            b.title,
+            text.trim(),
+            font = TypewriterFont.of(b.payload.string("font")),
+            scale = TypewriterFont.SCALES[b.payload.string("size")] ?: 1f,
+            characterDelayMillis = TypewriterFont.DELAYS[speed.coerceIn(0, TypewriterFont.DELAYS.lastIndex)],
+        )
+    }
+
     private fun timeline(b: BlockInput): CoursewareBlock {
         val items = b.payload.array("items").mapNotNull { it as? JsonObject }.map { item ->
             CoursewareTimelineItem(
@@ -279,12 +335,22 @@ object CoursewareDecoder {
                 time = item.string("time").orEmpty().trim(),
                 title = item.string("title").orEmpty().trim(),
                 description = item.string("description").orEmpty().trim(),
+                color = paletteColor(item.string("color")) ?: CoursewarePalette.STUDIP_BLUE,
+                icon = CoursewareIcon.name(item.string("icon")),
             )
         }
         val ascending = items.sortedWith(compareBy({ it.date }, { it.time }))
-        val sorted = if (b.payload.string("sort") == "desc") ascending.asReversed() else ascending
-        return CoursewareBlock.Timeline(b.id, b.title, sorted)
+        // `none` keeps the order the author entered, as in the web.
+        val sorted = when (b.payload.string("sort")) {
+            "asc" -> ascending
+            "desc" -> ascending.asReversed()
+            else -> items
+        }
+        return CoursewareBlock.Timeline(b.id, b.title, sorted, TimelineDateFormat.of(b.payload.string("dateformat")))
     }
+
+    /** A palette class name or a hex value as `#rrggbb`, or null. */
+    private fun paletteColor(value: String?): String? = CoursewarePalette.named(value) ?: CoursewarePalette.hex(value)
 
     private fun folder(b: BlockInput): CoursewareBlock? {
         // Homework folders collect submissions; handing one in happens in the web.

@@ -127,7 +127,7 @@ private val bucketVectors: Map<FileTypeBucket, ImageVector> = mapOf(
 )
 
 /** Material-vector fallback for non-PDF buckets (null = use the Stud.IP bib-pdf symbol). */
-private fun FileTypeBucket.vector(): ImageVector? = bucketVectors[this]
+internal fun FileTypeBucket.vector(): ImageVector? = bucketVectors[this]
 
 /**
  * Visual style of [StudAppFileTypeIcon]: list-row tile, widget tile, large

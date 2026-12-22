@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -68,11 +67,11 @@ fun CoursewareBlockView(block: CoursewareBlock, handlers: BlockHandlers, modifie
     Column(modifier.fillMaxWidth().testTag("courseware.block.${block.type}")) {
         when (block) {
             is CoursewareBlock.Text -> CoursewareTextBlock(block, handlers)
-            is CoursewareBlock.Headline -> HeadlineBlock(block)
+            is CoursewareBlock.Headline -> HeadlineBlock(block, handlers)
             is CoursewareBlock.InternalLink -> InternalLinkBlock(block, handlers)
             is CoursewareBlock.WebLink -> WebLinkBlock(block, handlers.openExternal)
             is CoursewareBlock.File -> FileBlock(block, handlers.openFile)
-            is CoursewareBlock.KeyPoint -> KeyPointBlock(block.text)
+            is CoursewareBlock.KeyPoint -> KeyPointBlock(block)
             is CoursewareBlock.Code -> CodeBlock(block)
             is CoursewareBlock.Date -> DateBlock(block)
             else -> StructureBlock(block, handlers)
@@ -84,34 +83,27 @@ fun CoursewareBlockView(block: CoursewareBlock, handlers: BlockHandlers, modifie
 @Composable
 private fun StructureBlock(block: CoursewareBlock, handlers: BlockHandlers) {
     when (block) {
-        is CoursewareBlock.Typewriter -> BodyText(block.text)
+        is CoursewareBlock.Typewriter -> TypewriterBlock(block)
         is CoursewareBlock.TableOfContents -> TableOfContentsBlock(block, handlers)
         is CoursewareBlock.Timeline -> TimelineBlock(block)
         is CoursewareBlock.Folder -> FolderBlock(block, handlers.openFile)
         is CoursewareBlock.Confirm -> ConfirmBlock(block, handlers.openWeb)
         is CoursewareBlock.Blubber -> BlubberBlock(block, handlers)
-        else -> FallbackRow(block.title.ifEmpty { block.type }, onOpen = handlers.openWeb)
+        else -> PictureBlock(block, handlers)
     }
 }
 
+/** The blocks that show pictures or data in their own way. */
 @Composable
-private fun HeadlineBlock(block: CoursewareBlock.Headline) {
-    val colors = studAppColors()
-    Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
-        if (block.heading.isNotEmpty()) {
-            Text(
-                block.heading,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground,
-            )
-        }
-        if (block.subtitle.isNotEmpty()) {
-            Text(block.subtitle, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
-        }
-        if (block.secondSubtitle.isNotEmpty()) {
-            Text(block.secondSubtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-        }
+private fun PictureBlock(block: CoursewareBlock, handlers: BlockHandlers) {
+    when (block) {
+        is CoursewareBlock.Chart -> ChartBlock(block)
+        is CoursewareBlock.Gallery -> GalleryBlock(block, handlers)
+        is CoursewareBlock.DialogCards -> DialogCardsBlock(block, handlers)
+        is CoursewareBlock.Comparison -> ComparisonBlock(block, handlers)
+        is CoursewareBlock.ImageMap -> ImageMapBlock(block, handlers)
+        is CoursewareBlock.Canvas -> CanvasBlock(block, handlers)
+        else -> FallbackRow(block.title.ifEmpty { block.type }, onOpen = handlers.openWeb)
     }
 }
 
@@ -168,29 +160,6 @@ private fun FileBlock(block: CoursewareBlock.File, openFile: (String, Courseware
     }
     val detail = listOf(block.info, stringResource(action)).filter { it.isNotEmpty() }.joinToString(" · ")
     ActionRow(icon, block.label.ifEmpty { block.title }, detail) { openFile(block.fileId, block.kind) }
-}
-
-@Composable
-private fun KeyPointBlock(text: String) {
-    val colors = studAppColors()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.card))
-            .background(colors.accentSoft)
-            .padding(Spacing.m)
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            Icons.Outlined.Info,
-            contentDescription = stringResource(R.string.courseware_key_point),
-            tint = colors.accentOnSoft,
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(Spacing.s))
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
-    }
 }
 
 @Composable
@@ -254,31 +223,6 @@ private fun TableOfContentsBlock(block: CoursewareBlock.TableOfContents, handler
         val heading = block.heading.ifEmpty { block.title }
         if (heading.isNotEmpty()) BlockHeading(heading)
         children.forEach { child -> PageRow(child) { handlers.openPage(child.id) } }
-    }
-}
-
-@Composable
-private fun TimelineBlock(block: CoursewareBlock.Timeline) {
-    val colors = studAppColors()
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        block.items.forEach { item ->
-            Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text(
-                    listOf(item.date, item.time).filter { it.isNotEmpty() }.joinToString(" "),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                )
-                if (item.title.isNotEmpty()) {
-                    Text(
-                        item.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onBackground,
-                    )
-                }
-                if (item.description.isNotEmpty()) BodyText(item.description)
-            }
-        }
     }
 }
 

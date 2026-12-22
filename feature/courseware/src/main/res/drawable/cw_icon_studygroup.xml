@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "studygroup" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8 5.2a2.8 2.8 0 0 1 .024 5.598v1.401A4.2 4.2 0 0 0 8 3.801a4.2 4.2 0 0 0-4.201 4.201v.009h1.4l-.001-.009A2.803 2.803 0 0 1 8 5.2M8 .998A7 7 0 0 0 .999 8.002v.009H2.4v-.009a5.601 5.601 0 1 1 5.625 5.599v1.401A7.003 7.003 0 0 0 8 .998" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M2.494,11.22a2.105,2.105 0 1,0 4.21,0a2.105,2.105 0 1,0 -4.21,0z" />
+</vector>

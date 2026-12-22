@@ -4,18 +4,17 @@
 
 package de.studapp2.open.core.domain.courseware
 
-import de.studapp2.open.core.domain.courseware.CoursewareText.Segment
-import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.util.concurrent.TimeUnit
 
 /**
- * Time budget for splitting a text block. The HTML comes from the course's
- * authors and is split while the page composes; a pattern that rescans the
- * rest of the input from every never-closed tag (`<a<a<a…`) is quadratic in
- * its length. Every input below is [SIZE] characters; linear parsing takes
+ * Time budget for rewriting a text block. The HTML comes from the course's
+ * authors and is rewritten while the page composes; a scanner that rescans
+ * the rest of the input from every never-closed tag (`<a<a<a…`) is quadratic
+ * in its length. Every input below is [SIZE] characters; linear parsing takes
  * milliseconds.
  */
 class CoursewareTextBudgetTest {
@@ -23,29 +22,30 @@ class CoursewareTextBudgetTest {
 
     @Test
     @Timeout(value = BUDGET_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-    fun `splitting hostile markup stays within the budget`() {
+    fun `parsing hostile markup stays within the budget`() {
         HOSTILE.forEach { (name, html) ->
             val started = System.nanoTime()
-            CoursewareText.split(html, hosts)
+            CoursewareText.parse(html, hosts).hasVisibleContent
             val millis = (System.nanoTime() - started) / 1_000_000
             assertTrue(millis < PER_INPUT_MILLIS, "$name took $millis ms")
         }
     }
 
     @Test
-    fun `an image after a never-closed tag still splits the text`() {
-        val split = CoursewareText.split("""<p>a <b</p><img src="https://cdn.example.com/x.png"><p>b</p>""", hosts)
+    fun `an image after a never-closed tag is still rewritten`() {
+        val rich = CoursewareText.parse("""<p>a <b</p><img src="https://cdn.example.com/x.png"><p>b</p>""", hosts)
 
-        assertEquals(3, split.segments.size)
-        assertEquals("https://cdn.example.com/x.png", (split.segments[1] as Segment.ExternalImage).url)
+        assertTrue(CoursewareText.EXTERNAL_IMAGE_CLASS in rich.html, rich.html)
+        assertFalse("<img" in rich.html, rich.html)
     }
 
     @Test
-    fun `an image inside a never-closed script is skipped`() {
+    fun `an image inside a never-closed script is dropped`() {
         val html = """<p>a</p><script>var x = 1;<img src="https://cdn.example.com/x.png">"""
-        val split = CoursewareText.split(html, hosts)
+        val rich = CoursewareText.parse(html, hosts)
 
-        assertTrue(split.segments.none { it is Segment.ExternalImage })
+        assertFalse(CoursewareText.EXTERNAL_IMAGE_CLASS in rich.html, rich.html)
+        assertFalse("<img" in rich.html, rich.html)
     }
 
     private companion object {
@@ -63,6 +63,7 @@ class CoursewareTextBudgetTest {
             "unclosed script blocks" to repeatTo("<script>"),
             "unclosed comments" to repeatTo("<!--"),
             "unclosed tags between images" to repeatTo("<a<img src=\"/x\">"),
+            "images" to repeatTo("<img src=\"/sendfile.php?file_id=0123456789abcdef0123456789abcdef\">"),
         )
     }
 }

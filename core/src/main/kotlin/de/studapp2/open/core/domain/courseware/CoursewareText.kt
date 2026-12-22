@@ -4,141 +4,188 @@
 
 package de.studapp2.open.core.domain.courseware
 
+import de.studapp2.open.core.domain.ExternalLinkSanitizer
+import de.studapp2.open.core.domain.HtmlBodySanitizer
+
 /**
- * Splits the HTML of a `text` block at its images, so the app can show the
- * text with its own renderer (which drops images) and the pictures natively
- * in between.
+ * The HTML of a `text` block, ready for the web view.
+ *
+ * Authors lay out Courseware text with tables, figures and pictures next to
+ * text, so pictures stay where they are in the markup. The web view only
+ * allows `data:` images; an internal picture therefore keeps its tag with
+ * `src` set to a placeholder (`studapp-file:<id>`), which the app replaces
+ * with the picture's data once it has loaded it natively.
  *
  * - The input is cut to [MAX_HTML_LENGTH] characters **before** anything
- *   parses it; [Split.truncated] then asks for the hint and the web jump.
- * - A layout table ([CoursewareLayoutTables]) is unwrapped first: its cells
- *   stand one below the other, so its pictures split the text where their
- *   cells were.
- * - An image on the top level of the text splits it there. Images inside a
- *   data table or a list cannot be placed in between; they follow after the
- *   block.
+ *   parses it; [Rich.truncated] then asks for the hint and the web jump.
+ * - It is sanitized ([HtmlBodySanitizer]) first; the rewriter works on the
+ *   canonical output, where the first `>` after a `<` ends the tag.
  * - An image counts as internal only when [CoursewareFileLinks.sendfile]
  *   recognises it (relative to the instance or on its host, `sendfile.php`,
  *   one `file_id` of 32 hex digits); it is then loaded through the file
- *   route. Every other image is external and never loaded.
- * - An `alt` that merely repeats the address is dropped, so it never shows
- *   as the picture's description.
- * - Comments, `script` and `style` content are skipped, so an image tag
- *   written there neither splits the text nor becomes an image.
+ *   route. Every other image is external: its tag becomes a link the person
+ *   may open, so it is never loaded.
+ * - An `alt` that merely repeats the address is no description: an internal
+ *   picture then carries its file name as `alt` (or none), an external one
+ *   its host.
+ * - A link to a file of the instance ([CoursewareFileLinks.link]) points to
+ *   `studapp-file-open:<id>[?type=<MIME type>]` instead, so the app opens
+ *   the file itself, and starts with a decorative icon whose `src` is
+ *   `studapp-file-icon:<MIME type>` (empty when the file name gives none);
+ *   the app replaces it with the icon's data.
  *
- * The text segments stay HTML: sanitising them is the renderer's job.
+ * Same rules as the iOS `CoursewareRichText`.
  */
 object CoursewareText {
     /** Longest HTML a text block may have before it is cut (256 KiB, as on iOS). */
-    const val MAX_HTML_LENGTH = 256 * 1_024
+    const val MAX_HTML_LENGTH = HtmlBodySanitizer.MAX_INPUT_LENGTH
 
-    /** One piece of a text block. */
-    sealed interface Segment {
-        /** HTML between two images. */
-        data class Html(val html: String) : Segment
+    /** Scheme of the placeholder `src` an internal picture carries until it has loaded. */
+    const val PLACEHOLDER_SCHEME = "studapp-file"
 
-        /** An image of the instance, loaded through the file route. */
-        data class InternalImage(val fileId: String, val alt: String?, val fileName: String?) : Segment
+    /** Class of the link written in place of an external picture. */
+    const val EXTERNAL_IMAGE_CLASS = "studapp-external-image"
 
-        /** An image elsewhere; offered as a link only. */
-        data class ExternalImage(val url: String, val alt: String?) : Segment
+    /** Scheme of a link to a file of the instance, which the app opens itself. */
+    const val FILE_LINK_SCHEME = "studapp-file-open"
+
+    /** Class of a link to a file of the instance. */
+    const val FILE_LINK_CLASS = "studapp-file-link"
+
+    /** Scheme of the placeholder `src` of a file link's icon; the MIME type follows. */
+    const val FILE_ICON_SCHEME = "studapp-file-icon"
+
+    /** Class of a file link's icon. */
+    const val FILE_ICON_CLASS = "studapp-file-icon"
+
+    /** What a [FILE_LINK_SCHEME] address names: the file and the MIME type its name stands for. */
+    data class FileLinkTarget(val fileId: String, val mimeType: String?)
+
+    /** The target of a [FILE_LINK_SCHEME] address (`studapp-file-open:<id>[?type=<MIME type>]`), else null. */
+    fun fileLinkTarget(address: String): FileLinkTarget? {
+        if (!address.startsWith("$FILE_LINK_SCHEME:")) return null
+        val rest = address.removePrefix("$FILE_LINK_SCHEME:")
+        val fileId = rest.substringBefore('?').takeIf(CoursewareIds::isFileId) ?: return null
+        val mimeType = rest.substringAfter("?type=", missingDelimiterValue = "").takeIf { it.isNotEmpty() }
+        return FileLinkTarget(fileId, mimeType)
     }
 
-    /** The pieces of a text block, and whether its HTML had to be cut. */
-    data class Split(val segments: List<Segment>, val truncated: Boolean)
+    /** An internal picture of a text block. */
+    data class Image(val fileId: String, val alt: String?, val fileName: String?) {
+        /** The `src` attribute the picture carries in [Rich.html]. */
+        val placeholderSource: String get() = "$PLACEHOLDER_SCHEME:$fileId"
+    }
 
-    // Linear in the input: a tag also ends before the next `<`, so a
-    // never-closed `<a<a<a…` is not rescanned to the end from every `<`, and an
-    // unclosed comment or script runs to the end once instead of failing there.
-    internal val SKIPPED = Regex(
-        "<!--.*?(-->|$)|<(script|style)\\b[^<>]*>.*?(</\\2\\s*>|$)",
-        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
-    )
-    internal val TAG = Regex("<\\s*(/?)\\s*([A-Za-z][A-Za-z0-9]*)([^<>]*)>")
-    private val ATTRIBUTE = Regex(
-        """(?:^|\s)(src|alt)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""",
-        RegexOption.IGNORE_CASE,
-    )
-    private val NESTING = setOf("table", "ul", "ol")
+    /** Sanitized HTML with its internal pictures (each file once), and whether it had to be cut. */
+    data class Rich(val html: String, val images: List<Image>, val truncated: Boolean) {
+        /** Whether the HTML shows anything besides whitespace. */
+        val hasVisibleContent: Boolean
+            get() = "<img" in html || "<table" in html || "<hr" in html || html.replace(VISIBLE_TEXT, "").isNotEmpty()
+    }
+
+    private val CANONICAL_ATTRIBUTE = Regex("""\s([A-Za-z_][A-Za-z0-9_:.-]*)="([^"]*)"""")
+
+    // A tag also ends before the next `<`, so a stray `<` is not rescanned to the end.
     private val VISIBLE_TEXT = Regex("<[^<>]*>|&nbsp;|&#160;|\\s")
 
     /**
-     * Splits [html]; [instanceHosts] are the host names of the instance
+     * Rewrites [html]; [instanceHosts] are the host names of the instance
      * (lower case), against which internal images are recognised.
      */
-    fun split(html: String, instanceHosts: Set<String>): Split {
+    fun parse(html: String, instanceHosts: Set<String>): Rich {
         val truncated = html.length > MAX_HTML_LENGTH
-        val input = CoursewareLayoutTables.unwrap(if (truncated) html.substring(0, MAX_HTML_LENGTH) else html)
-        val walk = Walk(input, SkippedRanges(input))
-        TAG.findAll(input).filterNot(walk.skipped::contains).forEach { tag ->
-            val closing = tag.groupValues[1].isNotEmpty()
-            val name = tag.groupValues[2].lowercase()
-            if (name in NESTING) {
-                walk.depth = (if (closing) walk.depth - 1 else walk.depth + 1).coerceAtLeast(0)
-            } else if (name == "img" && !closing) {
-                image(tag.groupValues[3], instanceHosts)?.let { walk.image(it, tag.range) }
-            }
+        val sanitized = HtmlBodySanitizer.sanitize(if (truncated) html.substring(0, MAX_HTML_LENGTH) else html)
+        val images = LinkedHashMap<String, Image>()
+        val output = StringBuilder(sanitized.length)
+        var cursor = 0
+        var open = sanitized.indexOf('<')
+        // Canonical output never leaves a tag open; a stray one is dropped.
+        var close = if (open < 0) -1 else sanitized.indexOf('>', open)
+        while (close >= 0) {
+            output.append(sanitized, cursor, open)
+            val tag = sanitized.substring(open, close + 1)
+            output.append(
+                when {
+                    isImage(tag) -> image(tag, instanceHosts, images)
+                    isLink(tag) -> link(tag, instanceHosts)
+                    else -> tag
+                },
+            )
+            cursor = close + 1
+            open = sanitized.indexOf('<', cursor)
+            close = if (open < 0) -1 else sanitized.indexOf('>', open)
         }
-        return Split(walk.finish(), truncated)
+        output.append(sanitized, cursor, if (open < 0) sanitized.length else open)
+        return Rich(output.toString(), images.values.toList(), truncated)
     }
 
-    /** State of one pass over a text block. */
-    private class Walk(private val input: String, val skipped: SkippedRanges) {
-        var depth = 0
-        private var cursor = 0
-        private val segments = ArrayList<Segment>()
-        private val trailing = ArrayList<Segment>()
-
-        fun image(image: Segment, range: IntRange) {
-            if (depth > 0) {
-                trailing += image
-            } else {
-                addHtml(segments, input.substring(cursor, range.first))
-                segments += image
-                cursor = range.last + 1
-            }
-        }
-
-        fun finish(): List<Segment> {
-            addHtml(segments, input.substring(cursor))
-            return segments + trailing
-        }
+    private fun isImage(tag: String): Boolean {
+        if (!tag.regionMatches(1, "img", 0, 3, ignoreCase = true)) return false
+        val next = tag.getOrNull(4)
+        return next == null || next == ' ' || next == '>' || next == '/'
     }
+
+    private fun isLink(tag: String): Boolean = tag.regionMatches(1, "a ", 0, 2, ignoreCase = true)
 
     /**
-     * The comments, `script` and `style` content of [input]. Tags must be
-     * asked in text order, so one pass over the ranges suffices.
+     * The opening `<a>` of a link to a file of the instance, pointing to the
+     * app and followed by the file's icon; every other tag unchanged.
      */
-    internal class SkippedRanges(input: String) {
-        private val ranges = SKIPPED.findAll(input).map { it.range }.toList()
-        private var next = 0
-
-        fun contains(tag: MatchResult): Boolean {
-            while (next < ranges.size && ranges[next].last < tag.range.first) next++
-            return next < ranges.size && tag.range.first in ranges[next]
-        }
+    private fun link(tag: String, instanceHosts: Set<String>): String {
+        val href = attributes(tag)["href"] ?: return tag
+        val file = CoursewareFileLinks.link(href, instanceHosts) ?: return tag
+        // The MIME types of the table are plain `type/subtype` values; nothing in them needs escaping.
+        val mimeType = CoursewareFileLinks.mimeTypeOf(file.fileName).orEmpty()
+        val type = if (mimeType.isEmpty()) "" else "?type=$mimeType"
+        return "<a class=\"$FILE_LINK_CLASS\" href=\"$FILE_LINK_SCHEME:${file.fileId}$type\">" +
+            "<img class=\"$FILE_ICON_CLASS\" src=\"$FILE_ICON_SCHEME:$mimeType\" alt=\"\" aria-hidden=\"true\">"
     }
 
-    private fun addHtml(into: MutableList<Segment>, html: String) {
-        if (html.replace(VISIBLE_TEXT, "").isNotEmpty()) into += Segment.Html(html)
-    }
-
-    /** The image an `<img>` tag's [attributes] describe, or null without a usable `src`. */
-    internal fun image(attributes: String, instanceHosts: Set<String>): Segment? {
-        val values = ATTRIBUTE.findAll(attributes).associate { match ->
-            val raw = match.groupValues.drop(2).firstOrNull { it.isNotEmpty() }.orEmpty()
-            match.groupValues[1].lowercase() to decodeEntities(raw)
-        }
-        val src = values["src"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        // An alt that only repeats the address is no description.
+    /** The rewritten tag of one `<img>`; collects internal pictures into [images]. */
+    private fun image(tag: String, instanceHosts: Set<String>, images: MutableMap<String, Image>): String {
+        val values = attributes(tag)
+        val src = values["src"]?.trim()?.takeIf { it.isNotEmpty() } ?: return ""
         val alt = CoursewareFileLinks.caption(values["alt"], src)
         val internal = internalFile(src, instanceHosts)
-        return if (internal != null) {
-            Segment.InternalImage(internal.first, alt, internal.second)
+        if (internal != null) {
+            val image = images.getOrPut(internal.first) { Image(internal.first, alt, internal.second) }
+            val placed = replaceAttribute(tag, "src", image.placeholderSource)
+            // An address as alt would show while the picture loads or when it cannot.
+            val repeatsAddress = alt == null && values["alt"]?.isNotBlank() == true
+            return if (repeatsAddress) replaceAttribute(placed, "alt", image.fileName.orEmpty()) else placed
+        }
+        val safe = ExternalLinkSanitizer.isSafe(src)
+        val label = escape(alt ?: ExternalLinkSanitizer.hostOf(src).takeIf { safe }.orEmpty())
+        return if (safe) {
+            "<a class=\"$EXTERNAL_IMAGE_CLASS\" href=\"${escape(src)}\">$label</a>"
         } else {
-            Segment.ExternalImage(src, alt)
+            "<span class=\"$EXTERNAL_IMAGE_CLASS\">$label</span>"
         }
     }
+
+    /** Attribute values of a canonical tag, references resolved; the first occurrence counts. */
+    internal fun attributes(tag: String): Map<String, String> = CANONICAL_ATTRIBUTE.findAll(tag)
+        .map { it.groupValues[1].lowercase() to decodeEntities(it.groupValues[2]) }
+        .toList()
+        .reversed()
+        .toMap()
+
+    /** [tag] with the value of attribute [name] set to [value]; unchanged without the attribute. */
+    private fun replaceAttribute(tag: String, name: String, value: String): String {
+        val opening = " $name=\""
+        val start = tag.indexOf(opening, ignoreCase = true)
+        if (start < 0) return tag
+        val valueStart = start + opening.length
+        val end = tag.indexOf('"', valueStart)
+        if (end < 0) return tag
+        return tag.substring(0, valueStart) + escape(value) + tag.substring(end)
+    }
+
+    internal fun escape(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
 
     /**
      * The file id and name of an instance image ([CoursewareFileLinks.sendfile]):

@@ -6,6 +6,7 @@ package de.studapp2.open.feature.courseware
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -177,13 +178,14 @@ internal fun CoursewareTopBar(title: String, onBack: () -> Unit, actions: @Compo
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.s, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StudAppBackButton(
-            title = title,
-            contentDescription = stringResource(R.string.courseware_back),
-            onClick = onBack,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Spacer(Modifier.weight(1f))
+        // The back title takes all room the actions leave; it shortens only when that is not enough.
+        Box(Modifier.weight(1f)) {
+            StudAppBackButton(
+                title = title,
+                contentDescription = stringResource(R.string.courseware_back),
+                onClick = onBack,
+            )
+        }
         actions()
     }
 }

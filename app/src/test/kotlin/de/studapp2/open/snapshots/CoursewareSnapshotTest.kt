@@ -15,6 +15,7 @@ import de.studapp2.open.core.domain.courseware.CoursewarePage
 import de.studapp2.open.core.domain.courseware.CoursewarePurpose
 import de.studapp2.open.core.domain.courseware.CoursewareTree
 import de.studapp2.open.core.domain.courseware.CoursewareUnit
+import de.studapp2.open.core.domain.courseware.CoursewareWidth
 import de.studapp2.open.feature.courseware.BlockHandlers
 import de.studapp2.open.feature.courseware.CoursewareContents
 import de.studapp2.open.feature.courseware.CoursewareDestination
@@ -104,6 +105,18 @@ class CoursewareSnapshotTest {
 
     @Test
     fun pageHighContrast() = snapshotHighContrast("courseware_page_text") { Page(page("element-2.json"), "2") }
+
+    /** On a tablet, two half-width sections share a row and a centred half stays in the middle. */
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.MediumTablet)
+    fun pageHalfWidthOnTablet() = snapshotMatrix("courseware_page_half_width_tablet") {
+        val loaded = page("element-4.json") as CoursewarePageState.Loaded
+        val widths = listOf(CoursewareWidth.Half, CoursewareWidth.Half, CoursewareWidth.HalfCenter)
+        val containers = loaded.page.containers.mapIndexed { index, container ->
+            container.copy(width = widths.getOrElse(index) { CoursewareWidth.Full })
+        }
+        Page(CoursewarePageState.Loaded(loaded.page.copy(containers = containers), stale = false), "4")
+    }
 
     @androidx.compose.runtime.Composable
     private fun Page(pageState: CoursewarePageState, elementId: String, stale: Boolean = false) {
