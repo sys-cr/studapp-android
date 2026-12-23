@@ -153,6 +153,22 @@ internal fun JsonApiResourceObject.isStudyGroupCourse(): Boolean {
     return avatar?.contentOrNull?.contains(STUDY_GROUP_AVATAR_MARKER) == true
 }
 
+/** Path fragment of the default avatar Stud.IP serves for a course without a picture. */
+internal const val NO_COURSE_AVATAR_MARKER = "/avatars/course/nobody_"
+
+/**
+ * The picture a course set in Stud.IP, from `meta.avatar` (medium first, as for
+ * people). The defaults Stud.IP serves for courses and study groups without a
+ * picture count as none, so the app shows the course's monogram instead.
+ */
+internal fun JsonApiResourceObject.courseAvatarUrl(): String? {
+    val avatar = meta?.get("avatar") as? JsonObject ?: return null
+    val url = listOf("medium", "normal", "small")
+        .firstNotNullOfOrNull { (avatar[it] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
+        ?: return null
+    return url.takeUnless { NO_COURSE_AVATAR_MARKER in it || STUDY_GROUP_AVATAR_MARKER in it }
+}
+
 /** Maps a JSON:API resource object to a [CourseEntity], or returns null if the type or required fields do not match. */
 fun JsonApiResourceObject.toCourseEntity(orgId: String, semesterId: String?): CourseEntity? {
     if (type != "courses") return null
@@ -169,6 +185,7 @@ fun JsonApiResourceObject.toCourseEntity(orgId: String, semesterId: String?): Co
         orgId = orgId,
         colorGroup = null,
         isStudyGroup = isStudyGroupCourse(),
+        avatarUrl = courseAvatarUrl(),
     )
 }
 

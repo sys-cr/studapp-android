@@ -227,6 +227,7 @@ class TabRootSnapshotTest {
                 lecturerNames = listOf("Prof. Dr. Ada Lovelace"),
                 lecturerCount = 2,
                 announcementCount = 1,
+                announcementTopics = listOf("Exam registration is open"),
                 participantCount = 48,
                 isLecturer = true,
             ),

@@ -13,17 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,11 +42,12 @@ import de.studapp2.open.core.domain.EventPlace
 import de.studapp2.open.core.domain.Lecturer
 import de.studapp2.open.core.domain.Semester
 import de.studapp2.open.core.domain.splitNextSession
-import de.studapp2.open.ui.components.LoadingView
+import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppCourseColorSheet
 import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppErrorState
 import de.studapp2.open.ui.components.StudAppHeaderActionMenu
+import de.studapp2.open.ui.components.StudAppLoadingIndicator
 import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.theme.Spacing
@@ -174,14 +170,11 @@ fun CourseDetailScreen(
     StudAppPageBackground(modifier = modifier) {
         Column(Modifier.fillMaxSize()) {
             CourseDetailNavStrip(
-                isTeaching = isTeaching,
                 isPinned = isPinned,
                 onBack = onBack,
                 onTogglePin = { viewModel.togglePin(courseId) },
                 onChangeColor = { showColorSheet = true },
                 onArrangeCards = { showCardsSheet = true },
-                onMassMail = { composerMode = CoursesViewModel.ComposerMode.MassMail },
-                onAnnounce = { composerMode = CoursesViewModel.ComposerMode.Announcement },
             )
             CourseDetailBody(
                 listState = state,
@@ -199,6 +192,8 @@ fun CourseDetailScreen(
                         lecturerNames = lecturers.filter { it.permission == "dozent" }.map { it.name },
                         lecturerCount = lecturers.size,
                         announcementCount = announcements.size,
+                        announcementTopics = announcements.sortedByDescending { it.mkdate }.map { it.title },
+                        tutorNames = lecturers.filter { it.permission == "tutor" }.map { it.name },
                         participantCount = (members as? CoursesViewModel.MembersState.Loaded)?.members?.size,
                         isLecturer = isTeaching,
                         nextSessionPlaces = nextPlaces,
@@ -244,7 +239,12 @@ private fun CourseColorSheetHost(course: Course?, viewModel: CoursesViewModel, o
     StudAppCourseColorSheet(
         courseTitle = course.displayTitle,
         selected = course.colorGroup,
-        onSelect = { viewModel.setCourseColor(course.id, it) },
+        // Like iOS, picking a tone closes the sheet; the tone it already has
+        // closes it without writing.
+        onSelect = {
+            if (it != course.colorGroup) viewModel.setCourseColor(course.id, it)
+            onDismiss()
+        },
         onDismiss = onDismiss,
     )
 }
@@ -443,18 +443,18 @@ private fun CourseDetailBody(
         when {
             listState is CoursesUiState.Error -> StudAppErrorState(
                 title = stringResource(R.string.course_detail_error_title),
-                message = stringResource(R.string.courses_error_message),
+                message = stringResource(R.string.course_detail_error_message),
                 retryLabel = stringResource(R.string.courses_retry),
                 onRetry = onRetry,
             )
             // Not-found only once BOTH sources came back empty; while the
             // id lookup is still pending this is a loading state, not a miss.
             listState is CoursesUiState.Loaded && !lookupPending -> StudAppEmptyState(
-                icon = Icons.AutoMirrored.Filled.MenuBook,
+                icon = Icons.Outlined.FolderOff,
                 title = stringResource(R.string.course_detail_notfound_title),
                 description = stringResource(R.string.course_detail_notfound_desc),
             )
-            else -> LoadingView()
+            else -> StudAppLoadingIndicator(title = stringResource(R.string.course_detail_loading))
         }
         return
     }
@@ -463,19 +463,19 @@ private fun CourseDetailBody(
     }
 }
 
-/** Detail nav strip – back button and the course menu (pin, colour, lecturer writing). */
+/**
+ * Detail nav strip: the back button names the course list and the menu holds
+ * pin, colour and the card arrangement, as on iOS. Lecturers write the
+ * round-mail from the participants and announcements from their page.
+ */
 @Composable
 private fun CourseDetailNavStrip(
-    isTeaching: Boolean,
     isPinned: Boolean,
     onBack: () -> Unit,
     onTogglePin: () -> Unit,
     onChangeColor: () -> Unit,
     onArrangeCards: () -> Unit,
-    onMassMail: () -> Unit,
-    onAnnounce: () -> Unit,
 ) {
-    val colors = studAppColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -483,13 +483,11 @@ private fun CourseDetailNavStrip(
             .padding(start = Spacing.s, end = Spacing.l, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.course_back),
-                tint = colors.onBackground,
-            )
-        }
+        StudAppBackButton(
+            title = stringResource(R.string.course_back_to_courses_title),
+            contentDescription = stringResource(R.string.course_back_to_courses),
+            onClick = onBack,
+        )
         Spacer(Modifier.weight(1f))
         StudAppHeaderActionMenu(
             contentDescription = stringResource(R.string.course_menu),
@@ -514,19 +512,6 @@ private fun CourseDetailNavStrip(
                 text = stringResource(R.string.course_cards_menu),
                 onClick = item(onArrangeCards),
             )
-            // Lecturer writing, shown by role; the server stays the authority.
-            if (isTeaching) {
-                StudAppMenuItem(
-                    icon = Icons.AutoMirrored.Filled.Send,
-                    text = stringResource(R.string.course_write_massmail),
-                    onClick = item(onMassMail),
-                )
-                StudAppMenuItem(
-                    icon = Icons.Default.Campaign,
-                    text = stringResource(R.string.course_write_announcement),
-                    onClick = item(onAnnounce),
-                )
-            }
         }
     }
 }

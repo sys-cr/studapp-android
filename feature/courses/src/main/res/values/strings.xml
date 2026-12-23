@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="courses_error_title">Kurse nicht geladen</string>
-    <string name="courses_error_message">Bitte prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="courses_error_title">Veranstaltungen konnten nicht geladen werden</string>
+    <string name="courses_error_message">Bitte prüfe deine Internetverbindung.</string>
     <string name="courses_retry">Erneut versuchen</string>
-    <string name="courses_empty_title">Keine Veranstaltungen</string>
-    <string name="courses_empty_desc">Im gewählten Semester bist du in keine Veranstaltung eingetragen.</string>
-    <string name="courses_search_placeholder">Veranstaltungen durchsuchen</string>
-    <string name="courses_search_clear">Suche löschen</string>
-    <string name="courses_search_empty_title">Keine Treffer</string>
-    <string name="courses_search_empty_desc">Keine Veranstaltung passt zu deiner Suche.</string>
-    <string name="courses_load_more">Mehr anzeigen</string>
+    <string name="courses_empty_title">Noch keine Veranstaltungen</string>
+    <string name="courses_empty_desc">Sobald du in Stud.IP einer Veranstaltung beigetreten bist, erscheint sie hier.</string>
+    <string name="courses_search_placeholder">Veranstaltung oder Dozentin suchen</string>
+    <string name="courses_search_clear">Suche zurücksetzen</string>
+    <string name="courses_search_empty_title">Keine passenden Veranstaltungen</string>
+    <string name="courses_search_empty_desc">Versuche es mit einem anderen Suchbegriff oder Dozentennamen.</string>
+    <string name="courses_load_more">Mehr laden</string>
     <string name="courses_section_courses">Veranstaltungen</string>
     <string name="courses_section_study_groups">Studiengruppen</string>
     <string name="course_back">Zurück</string>
@@ -21,13 +21,13 @@
     <string name="course_schedule_plan">Ablaufplan</string>
     <string name="course_schedule_empty">Keine bevorstehende Sitzung</string>
     <string name="course_lecturers">Lehrende</string>
-    <string name="course_lecturers_empty">Keine Lehrenden hinterlegt.</string>
+    <string name="course_lecturers_empty">Keine Lehrenden eingetragen.</string>
     <string name="course_lecturers_dozenten">Dozent:innen</string>
     <string name="course_lecturers_tutoren">Tutor:innen</string>
     <string name="course_files">Dateien</string>
     <string name="course_tools">Weitere Werkzeuge</string>
     <string name="course_tools_hint">Wiki und weitere Tools dieser Veranstaltung öffnest du in Stud.IP.</string>
-    <string name="course_open_in_studip">In Stud.IP öffnen</string>
+    <string name="course_open_in_studip">Stud.IP öffnen</string>
     <string name="course_schedule_plan_title">Ablaufplan</string>
     <string name="courses_menu">Optionen</string>
     <string name="courses_settings">Einstellungen</string>
@@ -57,16 +57,15 @@
         <item quantity="one">An %1$d Teilnehmende:n gesendet.</item>
         <item quantity="other">An %1$d Teilnehmende gesendet.</item>
     </plurals>
-    <string name="course_detail_error_title">Veranstaltung nicht geladen</string>
-    <string name="course_detail_notfound_title">Veranstaltung nicht gefunden</string>
-    <string name="course_detail_notfound_desc">Diese Veranstaltung ist im gewählten Semester nicht verfügbar.</string>
+    <string name="course_detail_error_title">Veranstaltung konnte nicht geladen werden</string>
+    <string name="course_detail_notfound_title">Veranstaltung nicht verfügbar</string>
+    <string name="course_detail_notfound_desc">Diese Veranstaltung ist auf dem Gerät nicht (mehr) gespeichert. Öffne die Veranstaltungsliste und ziehe nach unten, um neu zu laden.</string>
     <string name="course_participants">Teilnehmende</string>
     <string name="course_participants_export_csv">Als CSV teilen</string>
     <string name="course_participants_message">Nachricht schreiben</string>
-    <string name="course_participants_message_all">Nachricht an alle</string>
-    <string name="course_participants_empty">Keine Teilnehmenden eingetragen.</string>
-    <string name="course_participants_error_title">Teilnehmende nicht geladen</string>
-    <string name="course_participants_error_message">Die Teilnehmendenliste konnte nicht abgerufen werden.</string>
+    <string name="course_participants_message_all">Rundmail an alle</string>
+    <string name="course_participants_empty">Für diese Veranstaltung sind keine Teilnehmenden eingetragen.</string>
+    <string name="course_participants_error_message">Die Teilnehmendenliste konnte nicht geladen werden.</string>
     <string name="course_participants_role_dozent">Lehrende:r</string>
     <string name="course_participants_role_tutor">Tutor:in</string>
     <string name="course_participants_role_autor">Autor:in</string>
@@ -110,7 +109,6 @@
     <string name="announcement_edit_error_network">Keine Verbindung zu Stud.IP. Bitte versuche es erneut.</string>
     <string name="announcement_retry">Erneut versuchen</string>
     <string name="announcement_dismiss">Schließen</string>
-    <string name="course_announcements_body">Ankündigungen dieser Veranstaltung.</string>
     <string name="course_participants_body">Wer an dieser Veranstaltung teilnimmt.</string>
     <string name="course_files_body">Ordner und Dateien dieser Veranstaltung.</string>
     <string name="course_cards_menu">Karten verwalten …</string>
@@ -134,4 +132,16 @@
     <string name="course_cards_down">Nach unten</string>
     <string name="course_cards_hide">Ausblenden</string>
     <string name="course_cards_show">Einblenden</string>
+    <string name="courses_empty_reload">Erneut laden</string>
+    <string name="courses_loading">Lade Veranstaltungen …</string>
+    <string name="course_announcements_empty">Keine aktuellen Ankündigungen.</string>
+    <string name="course_participants_lecturer_only">Nur für Lehrende sichtbar</string>
+    <string name="course_participants_loading">Teilnehmende werden geladen…</string>
+    <string name="course_participants_expand_hint">Teilnehmendenliste ausklappen</string>
+    <string name="course_participants_collapse_hint">Teilnehmendenliste einklappen</string>
+    <string name="course_back_to_courses_title">Veranstaltungen</string>
+    <string name="course_back_to_courses">Zurück zu den Veranstaltungen</string>
+    <string name="course_create_announcement">Ankündigung erstellen</string>
+    <string name="course_detail_error_message">Netzwerk- oder Cache-Fehler. Versuche es gleich noch einmal.</string>
+    <string name="course_detail_loading">Veranstaltung wird geladen …</string>
 </resources>

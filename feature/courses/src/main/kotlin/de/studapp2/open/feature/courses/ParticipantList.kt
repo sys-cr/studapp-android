@@ -6,42 +6,59 @@ package de.studapp2.open.feature.courses
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.CourseMember
-import de.studapp2.open.ui.components.LoadingView
-import de.studapp2.open.ui.components.StudAppBackButton
-import de.studapp2.open.ui.components.StudAppErrorState
-import de.studapp2.open.ui.components.StudAppPageBackground
-import de.studapp2.open.ui.components.bottomBarPadding
+import de.studapp2.open.ui.components.WidgetCard
+import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import java.io.File
 
+/**
+ * The course's participants, for its lecturers. As on iOS the page holds one
+ * card that opens expanded: who takes part, a round-mail to everyone and a
+ * message to each. Sharing the roster as CSV stays in the bar.
+ */
 @Composable
 internal fun ParticipantListScreen(
     viewModel: CoursesViewModel,
@@ -56,84 +73,171 @@ internal fun ParticipantListScreen(
     val context = LocalContext.current
     val membersState by viewModel.members.collectAsStateWithLifecycle()
     LaunchedEffect(courseId) { viewModel.loadMembers(courseId) }
-    val loaded = membersState as? CoursesViewModel.MembersState.Loaded
+    val list = (membersState as? CoursesViewModel.MembersState.Loaded)?.members
 
-    StudAppPageBackground(modifier = modifier) {
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.s, vertical = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StudAppBackButton(
-                    title = stringResource(R.string.course_participants),
-                    contentDescription = stringResource(R.string.course_back),
-                    onClick = onBack,
-                )
-                Spacer(Modifier.weight(1f))
-                val list = loaded?.members
-                if (!list.isNullOrEmpty()) {
-                    if (onMessageAll != null) {
-                        IconButton(onClick = onMessageAll) {
-                            Icon(
-                                Icons.Default.Campaign,
-                                contentDescription = stringResource(R.string.course_participants_message_all),
-                                tint = colors.onBackground,
-                            )
-                        }
-                    }
-                    IconButton(onClick = { shareParticipantsCsv(context, list, includeEmails) }) {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = stringResource(R.string.course_participants_export_csv),
-                            tint = colors.onBackground,
-                        )
-                    }
+    CoursePage(
+        title = stringResource(R.string.course_participants),
+        onBack = onBack,
+        modifier = modifier,
+        actions = {
+            if (!list.isNullOrEmpty()) {
+                IconButton(onClick = { shareParticipantsCsv(context, list, includeEmails) }) {
+                    Icon(
+                        Icons.Default.Share,
+                        contentDescription = stringResource(R.string.course_participants_export_csv),
+                        tint = colors.onBackground,
+                    )
                 }
             }
-            ParticipantListBody(
-                state = membersState,
+        },
+    ) {
+        CourseParticipantsSection(
+            state = membersState,
+            actions = ParticipantsSectionActions(
                 onMessageMember = onMessageMember,
+                onMessageAll = onMessageAll,
                 onRetry = { viewModel.loadMembers(courseId) },
-            )
+            ),
+            initiallyExpanded = true,
+        )
+    }
+}
+
+/** What the participants card can do; a `null` hides its control. */
+class ParticipantsSectionActions(
+    val onMessageMember: ((CourseMember) -> Unit)? = null,
+    val onMessageAll: (() -> Unit)? = null,
+    val onRetry: () -> Unit = {},
+)
+
+/**
+ * Collapsible participants card after the iOS `CourseParticipantsSection`:
+ * header with count and the lecturer-only hint, then the roster.
+ */
+@Composable
+fun CourseParticipantsSection(
+    state: CoursesViewModel.MembersState,
+    actions: ParticipantsSectionActions,
+    modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = false,
+) {
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    WidgetCard(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.m),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            ParticipantsHeader(state, expanded) { expanded = !expanded }
+            if (expanded) {
+                HorizontalDivider(color = studAppColors().separator.copy(alpha = 0.4f))
+                ParticipantsBody(state, actions)
+            }
         }
     }
 }
 
-/** Renders the roster body: loading / error+retry / empty / list. */
 @Composable
-private fun ParticipantListBody(
-    state: CoursesViewModel.MembersState,
-    onMessageMember: ((CourseMember) -> Unit)?,
-    onRetry: () -> Unit,
-) {
+private fun ParticipantsHeader(state: CoursesViewModel.MembersState, expanded: Boolean, onToggle: () -> Unit) {
     val colors = studAppColors()
-    when (state) {
-        is CoursesViewModel.MembersState.Loading -> LoadingView()
-        is CoursesViewModel.MembersState.Error -> StudAppErrorState(
-            title = stringResource(R.string.course_participants_error_title),
-            message = stringResource(R.string.course_participants_error_message),
-            retryLabel = stringResource(R.string.courses_retry),
-            onRetry = onRetry,
-        )
-        is CoursesViewModel.MembersState.Loaded -> {
-            if (state.members.isEmpty()) {
+    val hint = stringResource(
+        if (expanded) R.string.course_participants_collapse_hint else R.string.course_participants_expand_hint,
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = hint, role = Role.Button, onClick = onToggle),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Groups, contentDescription = null, tint = colors.accent)
+        Spacer(Modifier.width(Spacing.s))
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.course_participants_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(Spacing.l),
+                    stringResource(R.string.course_participants),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.onBackground,
                 )
-            } else {
-                LazyColumn(
-                    Modifier.fillMaxSize().padding(horizontal = Spacing.l),
-                    contentPadding = bottomBarPadding(),
-                ) {
-                    items(state.members, key = { it.id }) { m ->
-                        ParticipantRow(member = m, onMessageMember = onMessageMember)
-                    }
+                if (state is CoursesViewModel.MembersState.Loaded) {
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text(
+                        "(${state.members.size})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
                 }
             }
+            Text(
+                stringResource(R.string.course_participants_lecturer_only),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
         }
+        Spacer(Modifier.width(Spacing.s))
+        Icon(
+            Icons.Default.ExpandMore,
+            contentDescription = null,
+            tint = colors.onSurfaceVariant,
+            modifier = Modifier.size(20.dp).rotate(if (expanded) 0f else -90f),
+        )
+    }
+}
+
+/** The opened card: loading / empty / error / roster. */
+@Composable
+private fun ParticipantsBody(state: CoursesViewModel.MembersState, actions: ParticipantsSectionActions) {
+    when (state) {
+        is CoursesViewModel.MembersState.Loading -> Column(
+            Modifier.fillMaxWidth().padding(vertical = Spacing.m).semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            CircularProgressIndicator(Modifier.size(24.dp))
+            SecondaryLine(stringResource(R.string.course_participants_loading))
+        }
+        is CoursesViewModel.MembersState.Error -> Column {
+            SecondaryLine(stringResource(R.string.course_participants_error_message))
+            // No pull-to-refresh on this page, so the card keeps a way to try again.
+            TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.courses_retry)) }
+        }
+        is CoursesViewModel.MembersState.Loaded -> if (state.members.isEmpty()) {
+            SecondaryLine(stringResource(R.string.course_participants_empty))
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                actions.onMessageAll?.let { MessageAllButton(it) }
+                state.members.forEach { ParticipantRow(it, actions.onMessageMember) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecondaryLine(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = studAppColors().onSurfaceVariant,
+        modifier = Modifier.padding(vertical = Spacing.xs),
+    )
+}
+
+@Composable
+private fun MessageAllButton(onClick: () -> Unit) {
+    val colors = studAppColors()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = HitTarget.minimum)
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Campaign, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Spacing.xs))
+        Text(
+            stringResource(R.string.course_participants_message_all),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = colors.accent,
+        )
     }
 }
 
@@ -144,20 +248,21 @@ private fun ParticipantRow(
 ) {
     val colors = studAppColors()
     Row(
-        Modifier.fillMaxWidth().padding(vertical = Spacing.s),
+        Modifier.fillMaxWidth().padding(vertical = Spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            member.name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        Text(roleLabel(member.permission), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Text(member.name, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
+            Text(
+                roleLabel(member.permission),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
         if (onMessageMember != null) {
             IconButton(onClick = { onMessageMember(member) }) {
                 Icon(
-                    Icons.AutoMirrored.Filled.Send,
+                    Icons.Outlined.Email,
                     contentDescription = stringResource(R.string.course_participants_message),
                     tint = colors.accent,
                 )

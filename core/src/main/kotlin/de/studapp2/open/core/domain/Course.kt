@@ -36,6 +36,8 @@ data class Course(
     val colorGroup: Int? = null,
     val isStudyGroup: Boolean = false,
     val colorChosen: Boolean = false,
+    /** Picture the course set in Stud.IP; `null` when it shows the default. */
+    val avatarUrl: String? = null,
 ) {
     /**
      * Display title with course-number prefix stripped.
