@@ -257,8 +257,10 @@ entscheidest selbst, ob du ihn im Browser öffnest.
 
 Der **Termine-Tab** hat zwei Ansichten:
 
-- **Liste** – anstehende Termine deiner Veranstaltungen mit Datum, Uhrzeit, Thema
-  und Ort.
+- **Liste** – anstehende Termine deiner Veranstaltungen mit Uhrzeit, Thema, Ort und
+  Art, der nächste oben, **Heute** hervorgehoben. Die Termine der letzten 30 Tage
+  blendest du mit der Zeile am Ende der Liste oder über das Menü ein; **Heute
+  anspringen** im Menü springt zum heutigen Tag.
 - **Stundenplan** – der Wochenplan eines Semesters (Montag bis Freitag) mit den
   regelmäßigen Terminen deiner Veranstaltungen und deinen eigenen, in Stud.IP
   angelegten Einträgen. Er zeigt keine Daten, sondern gilt für jede Woche des
@@ -613,8 +615,10 @@ open it in the browser.
 
 The **Schedule tab** has two views:
 
-- **List**: upcoming sessions of your courses with date, time, topic and
-  location.
+- **List**: upcoming sessions of your courses with time, topic, location and
+  type, the next one on top and **Today** highlighted. The row at the end of the
+  list, or the menu, adds the sessions of the last 30 days; **Jump to today** in
+  the menu scrolls to today.
 - **Schedule**: a semester's weekly timetable (Monday to Friday) with your
   courses' recurring dates and the personal entries you created in Stud.IP. It
   shows no dates; it applies to every week of the semester. Switch the semester

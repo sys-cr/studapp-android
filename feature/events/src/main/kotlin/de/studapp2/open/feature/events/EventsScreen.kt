@@ -10,15 +10,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +49,7 @@ import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppSegmented
 import de.studapp2.open.ui.components.StudAppSemesterPicker
 import de.studapp2.open.ui.theme.Spacing
+import de.studapp2.open.ui.theme.studAppColors
 import java.time.LocalDate
 
 /** Top-level switch: personal appointment list vs. recurring timetable. */
@@ -124,6 +126,7 @@ fun EventsScreen(
     val showPast by viewModel.showPast.collectAsStateWithLifecycle()
     val jumpTrigger by viewModel.jumpToday.collectAsStateWithLifecycle()
     val courseAccents by viewModel.courseAccents.collectAsStateWithLifecycle()
+    val scheduleStatus by viewModel.scheduleStatus.collectAsStateWithLifecycle()
     // The block whose course colour is being picked.
     var colorSlot by remember { mutableStateOf<ScheduleSlot?>(null) }
 
@@ -134,6 +137,7 @@ fun EventsScreen(
             semesters = semesters,
             selectedSemester = selectedSemester,
             courseAccents = courseAccents,
+            status = scheduleStatus,
         ),
         showPast = showPast,
         jumpTrigger = jumpTrigger,
@@ -146,6 +150,7 @@ fun EventsScreen(
             onJumpToday = viewModel::jumpToToday,
             onTogglePast = viewModel::toggleShowPast,
             onSubscribe = { showSubscribe = true },
+            // The entries stay in the menu as on iOS; with nothing to hand over they do nothing.
             onExport = { exportEventsToCalendar(context, events) },
             onSavePdf = { exportSchedulePdf(context, scheduleTitle, slots, scheduleLabels) },
             onPrint = { printSchedule(context, scheduleTitle, slots, scheduleLabels) },
@@ -190,6 +195,8 @@ data class EventsSchedule(
     val courseAccents: Map<String, Int?> = emptyMap(),
     /** ISO weekday (1 = Monday) whose column header is highlighted as today. */
     val todayWeekday: Int = LocalDate.now().dayOfWeek.value,
+    /** Whether the slots are still loading or failed to load; matters only while there are none. */
+    val status: ScheduleStatus = ScheduleStatus.READY,
 )
 
 /** Callbacks for [EventsContent], grouped to keep its parameter list small. */
@@ -222,7 +229,6 @@ fun EventsContent(
     modifier: Modifier = Modifier,
     startOnTimetable: Boolean = false,
 ) {
-    val events = (state as? EventsUiState.Loaded)?.events ?: emptyList()
     var tab by rememberSaveable { mutableStateOf(if (startOnTimetable) EventsTab.TIMETABLE else EventsTab.LIST) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
     EventsHelpOverlay(show = showHelp, onDismiss = { showHelp = false })
@@ -245,8 +251,6 @@ fun EventsContent(
                                 onSettings = actions.onSettings,
                             ),
                             showPast = showPast,
-                            hasEvents = events.isNotEmpty(),
-                            hasSlots = schedule.slots.isNotEmpty(),
                         )
                     },
                 )
@@ -256,7 +260,7 @@ fun EventsContent(
                     state = state,
                     schedule = schedule,
                     actions = actions,
-                    jumpTrigger = jumpTrigger,
+                    list = ListModeState(showPast = showPast, jumpTrigger = jumpTrigger),
                 )
             }
         }
@@ -271,7 +275,7 @@ private fun EventsModeContent(
     state: EventsUiState,
     schedule: EventsSchedule,
     actions: EventsActions,
-    jumpTrigger: Int,
+    list: ListModeState,
 ) {
     val listLabel = stringResource(R.string.events_tab_list)
     val timetableLabel = stringResource(R.string.events_tab_timetable)
@@ -282,8 +286,17 @@ private fun EventsModeContent(
         label = { if (it == EventsTab.LIST) listLabel else timetableLabel },
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
     )
+    HorizontalDivider(color = studAppColors().separator)
     when (tab) {
-        EventsTab.LIST -> ListMode(state, actions.onRefresh, jumpTrigger, actions.onEventClick)
+        EventsTab.LIST -> ListMode(
+            state = state,
+            mode = list,
+            actions = ListModeActions(
+                onRefresh = actions.onRefresh,
+                onTogglePast = actions.onTogglePast,
+                onEventClick = actions.onEventClick,
+            ),
+        )
         EventsTab.TIMETABLE -> {
             if (schedule.semesters.isNotEmpty()) {
                 StudAppSemesterPicker(
@@ -291,10 +304,12 @@ private fun EventsModeContent(
                     selected = schedule.selectedSemester,
                     onSelect = actions.onSemesterSelect,
                 )
+                HorizontalDivider(color = studAppColors().separator)
             }
             WeekTimetable(
                 slots = schedule.slots,
                 todayWeekday = schedule.todayWeekday,
+                status = schedule.status,
                 onSlotClick = actions.onSlotTap,
                 onSlotColor = actions.onSlotColor,
             )
@@ -349,59 +364,38 @@ private data class EventsMenuActions(
     val onSettings: (() -> Unit)?,
 )
 
-/** Header overflow menu for the events screen. */
+/**
+ * Header menu of the events tab, in the order of the iOS menu: help; jump to
+ * today and the past fold; subscribing, exporting, the PDF and printing. The
+ * settings close it, as in the other tabs of the Android app.
+ */
 @Composable
-private fun EventsActionMenu(
-    actions: EventsMenuActions,
-    showPast: Boolean,
-    hasEvents: Boolean,
-    hasSlots: Boolean,
-) {
+private fun EventsActionMenu(actions: EventsMenuActions, showPast: Boolean) {
     StudAppHeaderActionMenu(
         contentDescription = stringResource(R.string.events_menu),
     ) { dismiss ->
-        EventsMenuItem(R.string.events_help, Icons.Default.HelpOutline) {
-            dismiss()
-            actions.onHelp()
+        val item: (() -> Unit) -> () -> Unit = { action ->
+            {
+                dismiss()
+                action()
+            }
         }
-        EventsMenuItem(R.string.events_jump_today, Icons.Default.Today) {
-            dismiss()
-            actions.onJumpToday()
-        }
+        EventsMenuItem(R.string.events_help, Icons.AutoMirrored.Filled.HelpOutline, item(actions.onHelp))
+        HorizontalDivider()
+        EventsMenuItem(R.string.events_jump_today, Icons.Default.Today, item(actions.onJumpToday))
         EventsMenuItem(
-            if (showPast) R.string.events_hide_past else R.string.events_show_past,
-            Icons.Default.History,
-        ) {
-            dismiss()
-            actions.onTogglePast()
-        }
-        EventsMenuItem(R.string.events_subscribe_menu, Icons.Default.EventAvailable) {
-            dismiss()
-            actions.onSubscribe()
-        }
-        if (hasEvents) {
-            EventsMenuItem(R.string.events_export_calendar, Icons.Default.FileDownload) {
-                dismiss()
-                actions.onExport()
-            }
-        }
-        // PDF + print render the weekly timetable grid, so they depend on slots.
-        if (hasSlots) {
-            EventsMenuItem(R.string.events_save_pdf, Icons.Default.PictureAsPdf) {
-                dismiss()
-                actions.onSavePdf()
-            }
-            EventsMenuItem(R.string.events_print, Icons.Default.Print) {
-                dismiss()
-                actions.onPrint()
-            }
-        }
+            R.string.events_show_past,
+            if (showPast) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+            item(actions.onTogglePast),
+        )
+        HorizontalDivider()
+        EventsMenuItem(R.string.events_subscribe_menu, Icons.Default.EditCalendar, item(actions.onSubscribe))
+        EventsMenuItem(R.string.events_export_calendar, Icons.Default.IosShare, item(actions.onExport))
+        EventsMenuItem(R.string.events_save_pdf, Icons.Default.Description, item(actions.onSavePdf))
+        EventsMenuItem(R.string.events_print, Icons.Default.Print, item(actions.onPrint))
         actions.onSettings?.let { settings ->
             HorizontalDivider()
-            EventsMenuItem(R.string.events_settings, Icons.Default.Settings) {
-                dismiss()
-                settings()
-            }
+            EventsMenuItem(R.string.events_settings, Icons.Default.Settings, item(settings))
         }
     }
 }

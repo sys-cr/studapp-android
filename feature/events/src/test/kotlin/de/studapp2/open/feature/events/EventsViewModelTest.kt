@@ -11,12 +11,15 @@ import de.studapp2.open.core.repository.CourseRepository
 import de.studapp2.open.core.repository.EventRepository
 import de.studapp2.open.core.repository.ScheduleRepository
 import de.studapp2.open.core.repository.SemesterRepository
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -93,33 +96,70 @@ class EventsViewModelTest {
     }
 
     @Test
-    fun `a lecture that has started is still listed`() = runTest {
-        // 10:15–11:45, the list opened at 10:30 (it must not vanish).
+    fun `the list holds the last thirty days and everything ahead`() = runTest {
+        // 10:15–11:45, the list opened at 10:30; past sessions stay for the fold.
         val lecture = event("running", start = at(10, 15), end = at(11, 45))
-        val tomorrow = event("tomorrow", start = at(10, 15) + DAY, end = at(11, 45) + DAY)
+        val inAMonth = event("later", start = at(10, 15) + 40 * DAY, end = at(11, 45) + 40 * DAY)
         val over = event("over", start = at(8, 15), end = at(9, 45))
-        storedEvents = listOf(over, lecture, tomorrow)
+        val monthAgo = event("month-ago", start = at(8, 15) - 31 * DAY, end = at(9, 45) - 31 * DAY)
+        storedEvents = listOf(monthAgo, over, lecture, inAMonth)
         val vm = viewModel(now = at(10, 30))
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        assertEquals(listOf("running", "tomorrow"), (vm.uiState.value as EventsUiState.Loaded).events.map { it.id })
-        verify { eventRepository.getEventsInRange(at(10, 30), at(10, 30) + 14 * DAY, "org") }
+        assertEquals(
+            listOf("over", "running", "later"),
+            (vm.uiState.value as EventsUiState.Loaded).events.map { it.id },
+        )
+        verify { eventRepository.getEventsInRange(at(10, 30) - 30 * DAY, Long.MAX_VALUE, "org") }
     }
 
     @Test
-    fun `showing past events reaches back thirty days`() = runTest {
-        val over = event("over", start = at(8, 15), end = at(9, 45))
-        val monthAgo = event("month-ago", start = at(8, 15) - 31 * DAY, end = at(9, 45) - 31 * DAY)
-        storedEvents = listOf(monthAgo, over)
-        val vm = viewModel(now = at(10, 30))
-        backgroundScope.launch { vm.uiState.collect {} }
+    fun `the past fold is one switch for the menu and the list`() = runTest {
+        val vm = viewModel()
 
         vm.toggleShowPast()
+        assertEquals(true, vm.showPast.value)
+        vm.toggleShowPast()
+        assertEquals(false, vm.showPast.value)
+    }
+
+    @Test
+    fun `an empty store loads until the first sync is through`() = runTest {
+        val sync = CompletableDeferred<Unit>()
+        coEvery { eventRepository.syncEvents("org") } coAnswers { sync.await() }
+        val vm = viewModel()
+        backgroundScope.launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(EventsUiState.Loading, vm.uiState.value)
+
+        sync.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(EventsUiState.Loaded(emptyList()), vm.uiState.value)
+    }
+
+    @Test
+    fun `stored sessions show at once while the sync runs`() = runTest {
+        coEvery { eventRepository.syncEvents("org") } coAnswers { awaitCancellation() }
+        storedEvents = listOf(event("cached", start = at(10, 15), end = at(11, 45)))
+        val vm = viewModel(now = at(10, 30))
+        backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        assertEquals(true, vm.showPast.value)
-        assertEquals(listOf("over"), (vm.uiState.value as EventsUiState.Loaded).events.map { it.id })
+        assertEquals(listOf("cached"), (vm.uiState.value as EventsUiState.Loaded).events.map { it.id })
+    }
+
+    @Test
+    fun `a failed timetable sync is reported, a later one clears it`() = runTest {
+        coEvery { scheduleRepository.syncSchedule("org", any()) } throws IOException("offline")
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(ScheduleStatus.FAILED, vm.scheduleStatus.value)
+
+        coEvery { scheduleRepository.syncSchedule("org", any()) } returns Unit
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(ScheduleStatus.READY, vm.scheduleStatus.value)
     }
 
     @Test

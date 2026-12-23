@@ -12,10 +12,7 @@ import java.time.ZoneId
 // Time logic of the events screen, kept out of the composables so it can be
 // tested with an injected "now" instead of the wall clock.
 
-/** Days the list reaches ahead. */
-internal const val LIST_DAYS_AHEAD = 14L
-
-/** Days the list reaches back when past events are shown. */
+/** Days the list reaches back; past sessions are folded away until the user asks for them. */
 internal const val LIST_DAYS_BACK = 30L
 
 private const val SECONDS_PER_DAY = 24L * 3_600
@@ -26,10 +23,14 @@ private const val SECONDS_PER_DAY = 24L * 3_600
  */
 internal data class EventListWindow(val from: Long, val until: Long)
 
-/** The list window at [nowSeconds]: from now (or 30 days back) to two weeks ahead. */
-internal fun eventListWindow(nowSeconds: Long, showPast: Boolean): EventListWindow = EventListWindow(
-    from = if (showPast) nowSeconds - LIST_DAYS_BACK * SECONDS_PER_DAY else nowSeconds,
-    until = nowSeconds + LIST_DAYS_AHEAD * SECONDS_PER_DAY,
+/**
+ * The list window at [nowSeconds]: the last 30 days and everything ahead that
+ * the sync stored. Like the iOS list, the upcoming part is not cut short; the
+ * past part only shows when the user unfolds it.
+ */
+internal fun eventListWindow(nowSeconds: Long): EventListWindow = EventListWindow(
+    from = nowSeconds - LIST_DAYS_BACK * SECONDS_PER_DAY,
+    until = Long.MAX_VALUE,
 )
 
 /** A day bucket label for the event list section header (mirrors iOS DayBucket). */
@@ -56,14 +57,36 @@ internal fun groupEventsByDay(events: List<Event>, today: LocalDate, zone: ZoneI
         }
 
 /**
- * Flat list index of the "jump to today" target: the header of the first
- * section that still has a running or upcoming event (the first section when
- * everything is over). Each section is one header plus its events.
+ * Drops repeats of the same occurrence, keyed by id and start: some sites send
+ * one id for every date of a weekly cycle, so the id alone is not unique.
  */
-internal fun jumpTargetIndex(sections: List<EventDaySection>, nowSeconds: Long): Int {
-    val target = sections.indexOfFirst { section -> section.events.any { it.end >= nowSeconds } }.coerceAtLeast(0)
-    return sections.take(target).sumOf { 1 + it.events.size }
+internal fun distinctOccurrences(events: List<Event>): List<Event> = events.distinctBy { it.id to it.start }
+
+/**
+ * The day sections split at [nowSeconds] (iOS `EventsDaySection.splitByTime`):
+ * [future] holds what has not ended yet, ascending, so the next session is on
+ * top; [past] holds what is over, newest day first.
+ */
+internal data class EventSplit(val future: List<EventDaySection>, val past: List<EventDaySection>)
+
+internal fun splitByTime(sections: List<EventDaySection>, nowSeconds: Long): EventSplit {
+    val future = mutableListOf<EventDaySection>()
+    val past = mutableListOf<EventDaySection>()
+    sections.forEach { section ->
+        val (upcoming, over) = section.events.partition { it.end >= nowSeconds }
+        if (upcoming.isNotEmpty()) future += section.copy(events = upcoming)
+        if (over.isNotEmpty()) past += section.copy(events = over)
+    }
+    return EventSplit(future, past.sortedByDescending { it.dayKey })
 }
+
+/**
+ * Section the "jump to today" entry scrolls to: today, else the first section
+ * shown. Null when nothing is shown, so the entry does nothing.
+ */
+internal fun jumpTargetSection(displayed: List<EventDaySection>): Int? =
+    displayed.indexOfFirst { it.bucket == DayBucket.TODAY }.takeIf { it >= 0 }
+        ?: 0.takeIf { displayed.isNotEmpty() }
 
 /**
  * The event a timetable-slot tap opens: the running or next occurrence of the

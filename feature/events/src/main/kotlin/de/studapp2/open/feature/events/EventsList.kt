@@ -4,31 +4,38 @@
 
 package de.studapp2.open.feature.events
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,85 +48,205 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.core.domain.Event
-import de.studapp2.open.ui.components.LoadingView
+import de.studapp2.open.ui.components.LocalNowMillis
 import de.studapp2.open.ui.components.StudAppCancelledMark
 import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppErrorState
+import de.studapp2.open.ui.components.StudAppLoadingIndicator
 import de.studapp2.open.ui.components.bottomBarPadding
 import de.studapp2.open.ui.format.LocalizedDateFormat
 import de.studapp2.open.ui.format.rememberDateFormat
+import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
+import de.studapp2.open.ui.theme.StudAppColors
 import de.studapp2.open.ui.theme.studAppColors
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import de.studapp2.open.ui.R as UiR
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+/** Height below which an event card does not shrink (iOS `EventListRow`). */
+private val ROW_MIN_HEIGHT = 88.dp
+
+/** Width of the start/end time column (iOS 56 pt). */
+private val TIME_COLUMN_WIDTH = 56.dp
+
+/** What the list shows besides the events: the past fold and the jump request. */
+internal data class ListModeState(val showPast: Boolean, val jumpTrigger: Int)
+
+/** Callbacks of the list mode. */
+internal data class ListModeActions(
+    val onRefresh: () -> Unit,
+    val onTogglePast: () -> Unit,
+    val onEventClick: (Event) -> Unit,
+)
+
+/** The appointment list: loading, error, empty or the day sections (iOS `EventsView`). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ListMode(state: EventsUiState, onRefresh: () -> Unit, jumpTrigger: Int, onEventClick: (Event) -> Unit) {
-    val listState = rememberLazyListState()
-    val events = (state as? EventsUiState.Loaded)?.events ?: emptyList()
-    val sections = remember(events) {
-        val zone = ZoneId.systemDefault()
-        groupEventsByDay(events, LocalDate.now(zone), zone)
-    }
-    // "Jump to today": scroll to the today/next-upcoming section header. The flat
-    // index is 1 header + N events per preceding section.
-    LaunchedEffect(jumpTrigger) {
-        if (jumpTrigger > 0 && sections.isNotEmpty()) {
-            listState.animateScrollToItem(jumpTargetIndex(sections, System.currentTimeMillis() / 1000))
-        }
-    }
-    PullToRefreshBox(
-        isRefreshing = state is EventsUiState.Loading,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize(),
-    ) {
+internal fun ListMode(state: EventsUiState, mode: ListModeState, actions: ListModeActions) {
+    // Pull to refresh re-syncs; the list itself stays up while it runs, as on iOS.
+    PullToRefreshBox(isRefreshing = false, onRefresh = actions.onRefresh, modifier = Modifier.fillMaxSize()) {
         when (state) {
-            is EventsUiState.Loading -> LoadingView()
+            is EventsUiState.Loading -> StudAppLoadingIndicator(
+                title = stringResource(R.string.events_loading),
+                contentDescription = stringResource(R.string.events_loading_a11y),
+            )
             is EventsUiState.Error -> StudAppErrorState(
                 title = stringResource(R.string.events_error_title),
                 message = stringResource(R.string.events_error_message),
                 retryLabel = stringResource(R.string.events_retry),
-                onRetry = onRefresh,
+                onRetry = actions.onRefresh,
             )
             is EventsUiState.Loaded -> {
-                if (state.events.isEmpty()) {
+                val events = remember(state.events) { distinctOccurrences(state.events) }
+                if (events.isEmpty()) {
                     StudAppEmptyState(
-                        icon = Icons.Default.EventAvailable,
+                        icon = Icons.Default.CalendarMonth,
                         title = stringResource(R.string.events_empty_title),
                         description = stringResource(R.string.events_empty_desc),
+                        actionLabel = stringResource(R.string.events_empty_reload),
+                        onAction = actions.onRefresh,
                     )
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = bottomBarPadding()) {
-                        sections.forEach { section ->
-                            stickyHeader(key = "h-${section.dayKey}") { EventDayHeader(section) }
-                            items(section.events, key = { "${it.id}-${it.start}" }) { event ->
-                                EventListRow(event, onClick = { onEventClick(event) })
-                            }
-                        }
-                    }
+                    EventTimelineList(events, mode, actions)
                 }
             }
         }
     }
 }
 
-/** Sticky day-section header. Today = brand accent + bold + dot (3-channel signal);
- *  other days = subdued. Right side shows the full weekday + date. */
+/**
+ * Upcoming days ascending (the next session on top), then, when unfolded, the
+ * past days newest first; the fold row closes the list.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EventTimelineList(events: List<Event>, mode: ListModeState, actions: ListModeActions) {
+    // Whole minutes, so the split is not recomputed on every recomposition.
+    val nowSeconds = LocalNowMillis.current() / 60_000 * 60
+    val zone = ZoneId.systemDefault()
+    val split = remember(events, nowSeconds) {
+        val today = Instant.ofEpochSecond(nowSeconds).atZone(zone).toLocalDate()
+        splitByTime(groupEventsByDay(events, today, zone), nowSeconds)
+    }
+    val hasPast = split.past.isNotEmpty()
+    val displayed = if (mode.showPast) split.future + split.past else split.future
+    val showHint = displayed.isEmpty() && hasPast
+    val listState = rememberLazyListState()
+    LaunchedEffect(mode.jumpTrigger) {
+        val target = jumpTargetSection(displayed) ?: return@LaunchedEffect
+        if (mode.jumpTrigger > 0) {
+            val offset = if (showHint) 1 else 0
+            listState.animateScrollToItem(offset + displayed.take(target).sumOf { 1 + it.events.size })
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = bottomBarPadding()) {
+        if (showHint) item(key = "hint") { NoUpcomingHint() }
+        daySections(split.future, keyPrefix = "f", onEventClick = actions.onEventClick)
+        if (mode.showPast) daySections(split.past, keyPrefix = "p", onEventClick = actions.onEventClick)
+        if (hasPast) {
+            item(key = "past-toggle") {
+                PastToggleRow(showPast = mode.showPast, onClick = actions.onTogglePast)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun LazyListScope.daySections(
+    sections: List<EventDaySection>,
+    keyPrefix: String,
+    onEventClick: (Event) -> Unit,
+) {
+    sections.forEach { section ->
+        stickyHeader(key = "$keyPrefix-h-${section.dayKey}") { EventDayHeader(section) }
+        // Position keys: a site may send one id twice, so neither id nor start is unique.
+        itemsIndexed(section.events, key = { index, _ -> "$keyPrefix-${section.dayKey}-$index" }) { _, event ->
+            EventListRow(
+                event = event,
+                onClick = { onEventClick(event) },
+                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xxs),
+            )
+        }
+    }
+}
+
+/** Shown above the fold row when only past sessions are left, so the list does not look empty. */
+@Composable
+private fun NoUpcomingHint() {
+    val colors = studAppColors()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Default.EventAvailable,
+            contentDescription = null,
+            tint = colors.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(Spacing.s))
+        Text(
+            stringResource(R.string.events_empty_title),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+/** The brand row at the end of the list that folds the past sessions in and out. */
+@Composable
+private fun PastToggleRow(showPast: Boolean, onClick: () -> Unit) {
+    val colors = studAppColors()
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.l, vertical = Spacing.m)
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(colors.accent, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.l, vertical = Spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (showPast) Icons.Default.KeyboardArrowUp else Icons.Default.History,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(Spacing.s))
+        Text(
+            stringResource(if (showPast) R.string.events_list_hide_past else R.string.events_list_show_past),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+        )
+    }
+}
+
+/**
+ * Sticky day header: today in the brand colour, bold and with a dot (three
+ * channels, never colour alone), other days plain; the full date on the right.
+ */
 @Composable
 private fun EventDayHeader(section: EventDaySection) {
     val colors = studAppColors()
@@ -130,153 +257,149 @@ private fun EventDayHeader(section: EventDaySection) {
         DayBucket.TODAY -> stringResource(R.string.events_day_today)
         DayBucket.TOMORROW -> stringResource(R.string.events_section_tomorrow)
         DayBucket.YESTERDAY -> stringResource(R.string.events_section_yesterday)
-        DayBucket.OTHER -> date.dayOfWeek.getDisplayName(
-            TextStyle.FULL,
-            LocalConfiguration.current.locales[0],
-        )
+        DayBucket.OTHER -> date.dayOfWeek.getDisplayName(TextStyle.FULL, LocalConfiguration.current.locales[0])
     }
     val fullDate = rememberDateFormat(LocalizedDateFormat.Style.WEEKDAY_DAY_MONTH).format(date)
     Row(
         Modifier
             .fillMaxWidth()
+            // Opaque, so the cards scrolling underneath do not show through.
             .background(colors.background)
-            .padding(horizontal = Spacing.l, vertical = Spacing.m),
+            .padding(horizontal = Spacing.l, vertical = 14.dp)
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         if (isToday) {
-            Box(
-                Modifier
-                    .width(8.dp)
-                    .height(8.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent),
-            )
-            Spacer(Modifier.width(Spacing.s))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(colors.accent))
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (isToday) colors.accentOnSoft else colors.onBackground,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = if (isToday) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (isToday) colors.accent else colors.onBackground,
         )
         Spacer(Modifier.weight(1f))
         Text(
             text = fullDate,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceVariant,
         )
     }
 }
 
 /**
- * Single event card – mirrors the iOS EventListRow: an 8dp course-colour left
- * stripe (brand for ongoing/global), a fixed time column (start bold / end muted),
- * the title, a location line with a pin glyph, a "Now" pill for ongoing events,
- * and a trailing chevron. Ongoing events get a brand-tinted card + border.
+ * One event card (iOS `EventListRow`): an 8 dp stripe in the course colour,
+ * start and end time, title, cancelled mark, room, categories, a pill for a
+ * running session and a chevron. A running session also gets a brand wash and
+ * a brand outline.
  */
 @Composable
-private fun EventListRow(event: Event, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+private fun EventListRow(event: Event, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = studAppColors()
     val timeFmt = rememberDateFormat(LocalizedDateFormat.Style.TIME)
     val startStr = timeFmt.formatEpochSeconds(event.start)
     val endStr = timeFmt.formatEpochSeconds(event.end)
-    val defaultTitle = stringResource(R.string.events_default_title)
+    val title = event.displayTitle ?: stringResource(R.string.events_default_title)
     // A cancelled session never shows as running.
-    val ongoing = event.isOngoing(System.currentTimeMillis() / 1000) && !event.isCancelled
+    val live = event.isOngoing(LocalNowMillis.current() / 1000) && !event.isCancelled
     val stripeColor = when {
-        ongoing -> colors.accent
+        live -> colors.accent
         // The course's colour group, like everywhere else in the app.
         !event.courseId.isNullOrEmpty() -> event.courseId!!.let {
             colors.colorForCourse(LocalCourseAccents.current[it], it)
         }
         else -> colors.accent
     }
+    val shape = RoundedCornerShape(Radius.card)
+    val cancelledPrefix = stringResource(UiR.string.ui_session_cancelled)
+    val openLabel = stringResource(R.string.events_row_open_a11y)
+    val spoken = buildString {
+        if (event.isCancelled) append(cancelledPrefix).append(", ")
+        append("$startStr–$endStr: $title")
+        event.location?.takeIf { it.isNotBlank() }?.let { append(", ").append(it) }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.l, vertical = Spacing.xs)
-            .clip(RoundedCornerShape(Spacing.m))
-            .background(if (ongoing) colors.accentSoft.copy(alpha = 0.35f) else colors.backgroundSecondary)
-            .then(
-                if (ongoing) {
-                    Modifier.border(1.dp, colors.accent.copy(alpha = 0.30f), RoundedCornerShape(Spacing.m))
-                } else {
-                    Modifier
-                },
-            )
-            .clickable(
-                onClickLabel = stringResource(UiR.string.ui_a11y_open),
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = "$startStr–$endStr, ${event.displayTitle ?: defaultTitle}" },
-        verticalAlignment = Alignment.Top,
+            .height(IntrinsicSize.Min)
+            .heightIn(min = ROW_MIN_HEIGHT)
+            .eventCardChrome(shape, live = live)
+            .clickable(role = Role.Button, onClick = onClick)
+            // One spoken line for the card; the hint names what a double tap does.
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                role = Role.Button
+                onClick(label = openLabel) {
+                    onClick()
+                    true
+                }
+            },
     ) {
-        Box(Modifier.width(8.dp).height(72.dp).background(stripeColor))
+        Box(Modifier.width(8.dp).fillMaxHeight().background(stripeColor))
         Row(
             Modifier.weight(1f).padding(Spacing.m),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
             verticalAlignment = Alignment.Top,
         ) {
-            // Grows with the font scale instead of wrapping the time digit by digit.
-            Column(Modifier.widthIn(min = 52.dp)) {
-                Text(
-                    startStr,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onBackground,
-                    softWrap = false,
-                )
-                Text(
-                    endStr,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    softWrap = false,
-                )
+            TimeColumn(startStr, endStr)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                EventRowDetails(event = event, title = title, live = live)
             }
-            Spacer(Modifier.width(Spacing.s))
-            Column(Modifier.weight(1f)) {
-                EventRowDetails(event = event, ongoing = ongoing, defaultTitle = defaultTitle)
-            }
-            Spacer(Modifier.width(Spacing.s))
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
+                tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
 }
 
-/** Title + optional tappable location + "Now" pill for an event card. */
+/** Start time (semibold) over end time (muted); grows with the font instead of wrapping. */
 @Composable
-private fun EventRowDetails(event: Event, ongoing: Boolean, defaultTitle: String) {
+private fun TimeColumn(start: String, end: String) {
+    val colors = studAppColors()
+    Column(Modifier.widthIn(min = TIME_COLUMN_WIDTH), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text(
+            start,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onBackground,
+            softWrap = false,
+        )
+        Text(
+            end,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            softWrap = false,
+        )
+    }
+}
+
+/** Title, cancelled mark, room, categories and the running pill of an event card. */
+@Composable
+private fun EventRowDetails(event: Event, title: String, live: Boolean) {
     val colors = studAppColors()
     Text(
-        text = event.displayTitle ?: defaultTitle,
-        style = MaterialTheme.typography.bodyMedium,
+        text = title,
+        style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.SemiBold,
         color = colors.onBackground,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
-    // Icon, colour and word – the status never rests on colour alone.
-    if (event.isCancelled) StudAppCancelledMark(Modifier.padding(top = 2.dp))
+    // Icon, colour and word: the status never rests on colour alone.
+    if (event.isCancelled) StudAppCancelledMark()
     event.location?.takeIf { it.isNotBlank() }?.let { loc ->
-        val context = LocalContext.current
-        Row(
-            Modifier.padding(top = 2.dp).clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.events_open_in_maps_a11y),
-            ) { openInMaps(context, loc) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Default.Place,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.width(14.dp).height(14.dp),
+                tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(16.dp),
             )
-            Spacer(Modifier.width(2.dp))
+            Spacer(Modifier.width(Spacing.xxs))
             Text(
                 loc,
                 style = MaterialTheme.typography.bodySmall,
@@ -286,29 +409,62 @@ private fun EventRowDetails(event: Event, ongoing: Boolean, defaultTitle: String
             )
         }
     }
-    if (ongoing) {
-        Box(
-            Modifier
-                .padding(top = Spacing.xs)
-                .clip(CircleShape)
-                .background(colors.accent)
-                .padding(horizontal = Spacing.s, vertical = 2.dp),
-        ) {
-            Text(
-                stringResource(R.string.events_now),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-            )
-        }
+    if (event.categories.isNotEmpty()) {
+        Text(
+            event.categories.joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (live) LivePill(Modifier.padding(top = Spacing.xs))
+}
+
+/** "Happening now" pill of a running session: brand capsule, white dot and word. */
+@Composable
+private fun LivePill(modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(studAppColors().accent)
+            .padding(horizontal = Spacing.s, vertical = Spacing.xxs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
+    ) {
+        Icon(Icons.Default.Circle, contentDescription = null, tint = Color.White, modifier = Modifier.size(6.dp))
+        Text(
+            stringResource(R.string.event_detail_ongoing),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+        )
     }
 }
 
-/** Opens a free-text location query in the system maps app (geo: URI). */
-private fun openInMaps(context: Context, location: String) {
-    runCatching {
-        val uri = Uri.parse("geo:0,0?q=" + Uri.encode(location))
-        val intent = Intent(Intent.ACTION_VIEW, uri)
-        context.startActivity(intent)
-    }
+/**
+ * Card chrome of the events screens, the twin of the iOS thin material card:
+ * the page colour (a step lighter in dark mode), a hairline outline and a soft
+ * shadow. A running session adds a brand wash and a brand outline.
+ */
+@Composable
+internal fun Modifier.eventCardChrome(shape: Shape, live: Boolean = false): Modifier {
+    val colors = studAppColors()
+    val base = cardSurface(colors)
+    val fill = if (live) lerp(base, colors.accent, LIVE_WASH) else base
+    val outline = if (live) colors.accent.copy(alpha = 0.30f) else colors.onSurfaceVariant.copy(alpha = 0.18f)
+    return this
+        .shadow(elevation = 2.dp, shape = shape, ambientColor = SHADOW, spotColor = SHADOW)
+        .clip(shape)
+        .background(fill, shape)
+        .border(if (live) 1.dp else 0.5.dp, outline, shape)
 }
+
+private fun cardSurface(colors: StudAppColors): Color =
+    if (colors.isDark) colors.backgroundSecondary else colors.background
+
+/** Share of brand colour in the wash of a running session (iOS 12 %). */
+private const val LIVE_WASH = 0.12f
+
+/** Shadow tint of the cards: black at a few percent, like the iOS card shadow. */
+private val SHADOW = Color.Black.copy(alpha = 0.08f)
