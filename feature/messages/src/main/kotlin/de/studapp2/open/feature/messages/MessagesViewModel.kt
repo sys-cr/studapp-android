@@ -31,22 +31,28 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
 sealed interface MessagesUiState {
     data object Loading : MessagesUiState
 
-    /** [hasOlder] is true when the cache may hold messages beyond the loaded window. */
+    /**
+     * [hasOlder] is true when the cache may hold messages beyond the loaded
+     * window. [currentUserId] (null until a sync ran) lets the list draw the
+     * user's own sent messages as read: Stud.IP keeps no read state for them.
+     */
     data class Loaded(
         val messages: List<Message>,
         val filter: MessageFilter,
         val hasOlder: Boolean = false,
+        val currentUserId: String? = null,
     ) : MessagesUiState
 
     /** Load failure. Carries no detail: an exception message is not a user-facing text. */
@@ -69,15 +75,29 @@ sealed interface MessagesUiState {
 enum class MessageFilter { Inbox, Sent, Unread }
 
 /**
- * Send lifecycle shared by the reply field and the new-message composer.
- * Success is not a state but a one-shot [MessageSent] event: a `Sent` state
- * would outlive the send in this shared ViewModel, and the composer opened next
- * (e.g. "forward" after a reply) would close at once and lose its content.
+ * Send lifecycle of the composer. Success is not a state but the one-shot
+ * [MessagesViewModel.sent] event: a `Sent` state would outlive the send in this
+ * shared ViewModel, and the composer opened next would close at once and lose
+ * its content.
  */
 enum class SendState { Idle, Sending, Error }
 
-/** Which surface a delivered message came from, so only that surface reacts. */
-enum class MessageSent { Reply, NewMessage }
+/**
+ * Recipient search of the composer: the trimmed [query] the state belongs to,
+ * whether the server search for it runs, and its [results]. Searches start at
+ * [MIN_RECIPIENT_QUERY] characters, like iOS.
+ */
+data class RecipientSearchState(
+    val query: String = "",
+    val searching: Boolean = false,
+    val results: List<UserProfile> = emptyList(),
+)
+
+/** Shortest query the recipient search sends to the server. */
+const val MIN_RECIPIENT_QUERY = 3
+
+/** Debounce of the recipient search, as on iOS. */
+private const val RECIPIENT_SEARCH_DEBOUNCE_MS = 300L
 
 /** Progress of a bulk mark-as-read run. */
 data class BulkProgress(val done: Int, val total: Int)
@@ -104,16 +124,20 @@ class MessagesViewModel(
     }
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-    val recipientResults: StateFlow<List<UserProfile>> = _composeQuery
-        .debounce(300)
-        .mapLatest { q ->
-            if (q.trim().length < 3) {
-                emptyList()
+    val recipientSearch: StateFlow<RecipientSearchState> = _composeQuery
+        .map { it.trim() }
+        .distinctUntilChanged()
+        .debounce(RECIPIENT_SEARCH_DEBOUNCE_MS)
+        .transformLatest { q ->
+            if (q.length < MIN_RECIPIENT_QUERY) {
+                emit(RecipientSearchState(q))
             } else {
-                suspendCatching { userRepository.searchUsers(q, orgId) }.getOrDefault(emptyList())
+                emit(RecipientSearchState(q, searching = true))
+                val found = suspendCatching { userRepository.searchUsers(q, orgId) }.getOrDefault(emptyList())
+                emit(RecipientSearchState(q, results = found))
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecipientSearchState())
 
     // Active filter segment (Inbox/Sent/Unread). Defaults to Unread – the one
     // segment the user almost always wants on entry (deal with what's still
@@ -169,7 +193,12 @@ class MessagesViewModel(
         } else {
             // People the user hid on this device drop out of every segment.
             val visible = messages.filter { it.senderId == null || it.senderId !in hidden }
-            MessagesUiState.Loaded(applyFilter(visible, filter, me), filter, hasOlder = messages.size >= limit)
+            MessagesUiState.Loaded(
+                applyFilter(visible, filter, me),
+                filter,
+                hasOlder = messages.size >= limit,
+                currentUserId = me,
+            )
         }
     }
         .catch { emit(MessagesUiState.Error) }
@@ -179,24 +208,43 @@ class MessagesViewModel(
         .getUnreadCount(orgId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    private val _refreshing = MutableStateFlow(false)
+
+    /** True while a pull-to-refresh sync runs, so the pull indicator stays until it ends. */
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     init {
-        refresh()
+        sync()
     }
 
+    /** Pull to refresh: syncs and shows the pull indicator while it runs. */
     fun refresh() {
+        sync(showIndicator = true)
+    }
+
+    private fun sync(showIndicator: Boolean = false) {
         viewModelScope.launch {
-            // Capability check first: don't sync the inbox if the org does not
-            // offer the `messages` resource. Unknown features (empty set / lookup
-            // failure) conservatively pass as available, like iOS.
-            if (resolveMessagingSupported() == false) return@launch
-            val userId = suspendCatching { repository.syncMessages(orgId) }.getOrNull()
-            if (userId != null) currentUserIdState.value = userId
-            // Resolve the unread count freshly from the store – the public
-            // `unreadCount` flow is `WhileSubscribed` and may not be collected
-            // yet when this runs, so reading its `.value` could read a stale 0.
-            val unread = suspendCatching { repository.getUnreadCount(orgId).first() }.getOrDefault(0)
-            applySmartDefaultFilterIfNeeded(unread)
+            if (showIndicator) _refreshing.value = true
+            try {
+                syncNow()
+            } finally {
+                if (showIndicator) _refreshing.value = false
+            }
         }
+    }
+
+    private suspend fun syncNow() {
+        // Capability check first: don't sync the inbox if the org does not
+        // offer the `messages` resource. Unknown features (empty set / lookup
+        // failure) conservatively pass as available, like iOS.
+        if (!resolveMessagingSupported()) return
+        val userId = suspendCatching { repository.syncMessages(orgId) }.getOrNull()
+        if (userId != null) currentUserIdState.value = userId
+        // Resolve the unread count freshly from the store – the public
+        // `unreadCount` flow is `WhileSubscribed` and may not be collected
+        // yet when this runs, so reading its `.value` could read a stale 0.
+        val unread = suspendCatching { repository.getUnreadCount(orgId).first() }.getOrDefault(0)
+        applySmartDefaultFilterIfNeeded(unread)
     }
 
     /**
@@ -309,34 +357,28 @@ class MessagesViewModel(
     private val _sendState = MutableStateFlow(SendState.Idle)
     val sendState: StateFlow<SendState> = _sendState.asStateFlow()
 
-    // No replay: only a screen that is open while the send completes hears
-    // about it; a screen opened later never sees an old confirmation.
-    private val _sent = MutableSharedFlow<MessageSent>(extraBufferCapacity = 1)
-    val sent: SharedFlow<MessageSent> = _sent.asSharedFlow()
+    // No replay: only a composer that is open while the send completes hears
+    // about it; one opened later never sees an old confirmation.
+    private val _sent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val sent: SharedFlow<Unit> = _sent.asSharedFlow()
 
-    /** Sends a reply to [recipientId]. No-op on blank body/missing recipient. */
-    fun sendReply(recipientId: String?, subject: String, body: String) {
-        if (recipientId.isNullOrBlank() || body.isBlank()) return
-        viewModelScope.launch {
-            _sendState.value = SendState.Sending
-            finishSend(repository.sendMessage(recipientId, subject, body), MessageSent.Reply)
-        }
-    }
-
-    /** Sends one message to [recipientIds]. No-op on empty recipients/blank body. */
+    /**
+     * Sends one message to [recipientIds], with subject and body trimmed. Like
+     * iOS it needs a recipient, a subject and a body; otherwise it does nothing.
+     */
     fun send(recipientIds: List<String>, subject: String, body: String) {
-        if (recipientIds.isEmpty() || body.isBlank()) return
+        val trimmedSubject = subject.trim()
+        val trimmedBody = body.trim()
+        if (recipientIds.isEmpty() || trimmedSubject.isEmpty() || trimmedBody.isEmpty()) return
+        if (_sendState.value == SendState.Sending) return
         viewModelScope.launch {
             _sendState.value = SendState.Sending
-            finishSend(repository.sendMessage(recipientIds, subject, body), MessageSent.NewMessage)
-        }
-    }
-
-    private fun finishSend(ok: Boolean, kind: MessageSent) {
-        _sendState.value = if (ok) SendState.Idle else SendState.Error
-        if (ok) {
-            _sent.tryEmit(kind)
-            refresh()
+            val ok = repository.sendMessage(recipientIds, trimmedSubject, trimmedBody)
+            _sendState.value = if (ok) SendState.Idle else SendState.Error
+            if (ok) {
+                _sent.tryEmit(Unit)
+                sync()
+            }
         }
     }
 

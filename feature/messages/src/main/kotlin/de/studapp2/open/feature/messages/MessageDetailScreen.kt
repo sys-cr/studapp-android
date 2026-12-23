@@ -4,29 +4,31 @@
 
 package de.studapp2.open.feature.messages
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.automirrored.filled.Forward
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.outlined.Feedback
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,15 +37,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.ContentReport
+import de.studapp2.open.core.domain.Message
 import de.studapp2.open.core.domain.StudIpBody
 import de.studapp2.open.ui.components.StudAppBackButton
+import de.studapp2.open.ui.components.StudAppHeaderActionMenu
 import de.studapp2.open.ui.components.StudAppHidePersonDialog
+import de.studapp2.open.ui.components.StudAppLoadingIndicator
+import de.studapp2.open.ui.components.StudAppMainNavBar
+import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppRelativeTimestamp
 import de.studapp2.open.ui.components.StudAppRichText
@@ -52,41 +66,38 @@ import de.studapp2.open.ui.components.htmlToPlainText
 import de.studapp2.open.ui.components.launchContentReport
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
-import kotlinx.coroutines.flow.filter
-import de.studapp2.open.ui.R as UiR
 
+/** The message body as the detail knows it: being fetched, failed, or the HTML. */
+sealed interface MessageBodyState {
+    data object Loading : MessageBodyState
+
+    data object Failed : MessageBodyState
+
+    data class Loaded(val html: String) : MessageBodyState
+}
+
+/**
+ * Message detail, the twin of the iOS `MessageDetailView`: back to the list,
+ * the title "Nachricht" and, for someone else's message, a menu with report
+ * and hide. Subject and time as the hero, then the body, fetched live (bodies
+ * are never cached). Reply and forward are round buttons in the corner.
+ * Opening the message marks it read.
+ */
 @Composable
 fun MessageDetailScreen(
     messageId: String,
     viewModel: MessagesViewModel,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onForward: ((subject: String, body: String) -> Unit)? = null,
+    onCompose: ((ComposePrefill) -> Unit)? = null,
 ) {
-    val colors = studAppColors()
     val message by viewModel.messageFlow(messageId).collectAsStateWithLifecycle(initialValue = null)
-    val sendState by viewModel.sendState.collectAsStateWithLifecycle()
     val reportAddress by viewModel.reportAddress.collectAsStateWithLifecycle()
     var confirmHide by remember(messageId) { mutableStateOf(false) }
-
-    // Message bodies are never cached (privacy: data minimisation) – fetch the
-    // body live when the detail opens.
-    var liveBody by remember(messageId) { mutableStateOf<String?>(null) }
-    var bodyLoading by remember(messageId) { mutableStateOf(true) }
-
-    // Mark as read on open.
+    var body by remember(messageId) { mutableStateOf<MessageBodyState>(MessageBodyState.Loading) }
     LaunchedEffect(messageId) { viewModel.markRead(messageId) }
-    // Whether a reply to this message went out while it was open. Kept here, not
-    // in the shared ViewModel, so it cannot leak into another screen.
-    var replySent by remember(messageId) { mutableStateOf(false) }
     LaunchedEffect(messageId) {
-        viewModel.resetSend()
-        viewModel.sent.filter { it == MessageSent.Reply }.collect { replySent = true }
-    }
-    LaunchedEffect(messageId) {
-        bodyLoading = true
-        liveBody = viewModel.fetchBody(messageId)
-        bodyLoading = false
+        body = viewModel.fetchBody(messageId)?.let { MessageBodyState.Loaded(it) } ?: MessageBodyState.Failed
     }
 
     val context = LocalContext.current
@@ -102,212 +113,253 @@ fun MessageDetailScreen(
             onDismiss = { confirmHide = false },
         )
     }
-
-    StudAppPageBackground(modifier = modifier) {
-        Column(Modifier.fillMaxSize()) {
-            StudAppBackButton(
-                title = stringResource(R.string.messages_title),
-                contentDescription = stringResource(R.string.message_back),
-                onClick = onBack,
-                modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs),
-            )
-            val m = message ?: return@Column
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = bottomBarInset())
-                    .padding(Spacing.l),
-            ) {
-                Text(
-                    text = m.subject.ifBlank { stringResource(R.string.message_unknown_sender) },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onBackground,
-                )
-                m.senderName?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                }
-                // Clock glyph + relative time, then a hairline divider before the
-                // body – mirrors the iOS message hero metadata treatment.
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                ) {
-                    Icon(
-                        Icons.Default.Schedule,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(Spacing.xs))
-                    StudAppRelativeTimestamp(epochSeconds = m.mkdate)
-                }
-                HorizontalDivider(
-                    modifier = Modifier.padding(top = Spacing.m),
-                    color = colors.separator,
-                )
-
-                MessageBodyCard(bodyLoading = bodyLoading, liveBody = liveBody)
-
-                // Forward – carries the subject (Fwd: …) + quoted body into the
-                // composer. Available even for system messages.
-                if (onForward != null) {
-                    ForwardButton(subject = m.subject, liveBody = liveBody, onForward = onForward)
-                }
-
-                // Someone else's message: report it to the institution, or hide
-                // the sender on this device (parity with the chat).
-                if (viewModel.canModerate(m)) {
-                    MessageModerationRow(
-                        canReport = reportAddress != null,
-                        onReport = {
-                            launchContentReport(
-                                context = context,
-                                address = reportAddress,
-                                item = ContentReport.Item(ContentReport.Kind.MESSAGE, m.id, null, m.mkdate),
-                            )
-                        },
-                        onHide = { confirmHide = true },
-                    )
-                }
-
-                // Reply (write) – the composer is always available when the sender
-                // is known (mirrors iOS, which opens the reply composer
-                // unconditionally; the send path validates the message).
-                Spacer(Modifier.height(Spacing.l))
-                if (!m.senderId.isNullOrBlank()) {
-                    ReplySection(
-                        messageId = messageId,
-                        subject = m.subject,
-                        senderId = m.senderId!!,
-                        sendState = sendState,
-                        replySent = replySent,
-                        onSend = viewModel::sendReply,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Renders the live message body (loading / error / HTML-stripped text). */
-@Composable
-private fun MessageBodyCard(bodyLoading: Boolean, liveBody: String?) {
-    val colors = studAppColors()
-    // Plain body, no card chrome (the hero already draws the divider above),
-    // matching the iOS message detail.
-    Column(Modifier.fillMaxWidth().padding(top = Spacing.m)) {
-        when {
-            bodyLoading -> Text(
-                text = stringResource(R.string.message_body_loading),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-            )
-            liveBody == null -> Text(
-                text = stringResource(R.string.message_body_error),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-            )
-            // Parsed once per body (not per recomposition), with images dropped
-            // instead of "OBJ" boxes and links that are tappable and reachable
-            // for TalkBack.
-            else -> SelectionContainer {
-                StudAppRichText(
-                    html = StudIpBody.toHtml(liveBody),
-                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.onBackground),
-                    linkColor = colors.accent,
-                )
-            }
-        }
-    }
-}
-
-/** "Report" (only with a support address) and "Hide this person" for a received message. */
-@Composable
-private fun MessageModerationRow(canReport: Boolean, onReport: () -> Unit, onHide: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = Spacing.s), horizontalArrangement = Arrangement.End) {
-        if (canReport) {
-            TextButton(onClick = onReport) { Text(stringResource(UiR.string.ui_ugc_report)) }
-        }
-        TextButton(onClick = onHide) { Text(stringResource(UiR.string.ui_ugc_hide_person)) }
-    }
-}
-
-/** Forwards the message into the composer with a Fwd: subject and quoted body. */
-@Composable
-private fun ForwardButton(
-    subject: String,
-    liveBody: String?,
-    onForward: (subject: String, body: String) -> Unit,
-) {
-    val fwdPrefix = stringResource(R.string.message_forward_subject_prefix)
-    Spacer(Modifier.height(Spacing.l))
-    OutlinedButton(
-        onClick = {
-            val subj = if (subject.startsWith(fwdPrefix, ignoreCase = true)) subject else fwdPrefix + subject
-            val quoted = liveBody?.let(::htmlToPlainText).orEmpty()
-            onForward(subj, "\n\n---\n$quoted")
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { Text(stringResource(R.string.message_forward)) }
-}
-
-/** Reply text field + send button + send-state feedback. */
-@Composable
-private fun ReplySection(
-    messageId: String,
-    subject: String,
-    senderId: String,
-    sendState: SendState,
-    replySent: Boolean,
-    onSend: (recipientId: String, subject: String, body: String) -> Unit,
-) {
-    val colors = studAppColors()
-    var replyText by remember(messageId) { mutableStateOf("") }
-    val sending = sendState == SendState.Sending
-    val subjectPrefix = stringResource(R.string.message_reply_subject_prefix)
-    OutlinedTextField(
-        value = replyText,
-        onValueChange = { replyText = it },
-        label = { Text(stringResource(R.string.message_reply_placeholder)) },
-        modifier = Modifier.fillMaxWidth(),
-        minLines = 3,
-        enabled = !sending && !replySent,
+    val moderate = shown != null && viewModel.canModerate(shown)
+    MessageDetailContent(
+        message = shown,
+        // Someone else's message names its sender; the user's own does not.
+        sender = shown?.senderName?.takeIf { moderate && it.isNotBlank() },
+        body = body,
+        actions = MessageDetailActions(
+            onBack = onBack,
+            onReply = onCompose?.let { compose -> { m -> compose(ComposePrefill.reply(m)) } },
+            onForward = onCompose?.let { compose ->
+                { m -> compose(ComposePrefill.forward(m, (body as? MessageBodyState.Loaded)?.html.plain())) }
+            },
+            onReport = reportAction(moderate, reportAddress) { address, m ->
+                val item = ContentReport.Item(ContentReport.Kind.MESSAGE, m.id, null, m.mkdate)
+                launchContentReport(context = context, address = address, item = item)
+            },
+            onHideSender = if (moderate) ({ _ -> confirmHide = true }) else null,
+        ),
+        modifier = modifier,
     )
-    Spacer(Modifier.height(Spacing.s))
-    Button(
-        onClick = {
-            // De-duplicate the "Re: " prefix when the subject already
-            // carries one (mirrors iOS reply-subject handling).
-            val replySubject = if (subject.startsWith(
-                    subjectPrefix,
-                    ignoreCase = true,
+}
+
+/** "Report" only for someone else's message and with a known report address. */
+private fun reportAction(
+    moderate: Boolean,
+    address: String?,
+    report: (String, Message) -> Unit,
+): ((Message) -> Unit)? = if (moderate && address != null) ({ m -> report(address, m) }) else null
+
+private fun String?.plain(): String = this?.let { htmlToPlainText(StudIpBody.toHtml(it)) }.orEmpty().trim()
+
+/** Callbacks of the detail; a null one hides its control. */
+class MessageDetailActions(
+    val onBack: () -> Unit,
+    val onReply: ((Message) -> Unit)? = null,
+    val onForward: ((Message) -> Unit)? = null,
+    val onReport: ((Message) -> Unit)? = null,
+    val onHideSender: ((Message) -> Unit)? = null,
+)
+
+/** Stateless detail; previews and snapshots pass a fixed message and body state. */
+@Composable
+fun MessageDetailContent(
+    message: Message?,
+    body: MessageBodyState,
+    actions: MessageDetailActions,
+    modifier: Modifier = Modifier,
+    sender: String? = null,
+) {
+    StudAppPageBackground(modifier = modifier) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                StudAppMainNavBar(
+                    title = stringResource(R.string.message_detail_title),
+                    leading = {
+                        StudAppBackButton(
+                            title = stringResource(R.string.messages_title),
+                            contentDescription = stringResource(R.string.message_back),
+                            onClick = actions.onBack,
+                        )
+                    },
+                    trailing = { if (message != null) ModerationMenu(message, actions) },
                 )
-            ) {
-                subject
-            } else {
-                subjectPrefix + subject
+                if (message != null) MessageDetailBody(message, sender, body)
             }
-            onSend(senderId, replySubject, replyText)
-        },
-        enabled = replyText.isNotBlank() && !sending && !replySent,
-    ) {
-        Text(stringResource(R.string.message_reply_send))
+            if (message != null) {
+                ActionButtons(
+                    message = message,
+                    actions = actions,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = Spacing.l, bottom = bottomBarInset() + Spacing.s),
+                )
+            }
+        }
     }
-    when {
-        replySent -> Text(
-            stringResource(R.string.message_reply_sent),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.accentOnSoft,
-            modifier = Modifier.padding(top = Spacing.xs),
+}
+
+/** "Nachricht melden" and "Person ausblenden"; nothing when neither applies (own message). */
+@Composable
+private fun ModerationMenu(message: Message, actions: MessageDetailActions) {
+    if (actions.onReport == null && actions.onHideSender == null) return
+    StudAppHeaderActionMenu(contentDescription = stringResource(R.string.message_menu)) { dismiss ->
+        actions.onReport?.let { report ->
+            StudAppMenuItem(Icons.Outlined.Feedback, stringResource(R.string.message_report), {
+                dismiss()
+                report(message)
+            })
+        }
+        actions.onHideSender?.let { hide ->
+            StudAppMenuItem(Icons.Outlined.VisibilityOff, stringResource(R.string.message_hide_sender), {
+                dismiss()
+                hide(message)
+            })
+        }
+    }
+}
+
+@Composable
+private fun MessageDetailBody(message: Message, sender: String?, body: MessageBodyState) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(Spacing.l)
+            // Room to scroll the text clear of the round buttons and the tab bar.
+            .padding(bottom = bottomBarInset() + FAB_CLEARANCE),
+        verticalArrangement = Arrangement.spacedBy(Spacing.l),
+    ) {
+        MessageHero(message, sender)
+        when (body) {
+            MessageBodyState.Loading -> StudAppLoadingIndicator(
+                title = stringResource(R.string.message_body_loading),
+                modifier = Modifier.padding(top = Spacing.m),
+            )
+            MessageBodyState.Failed -> Text(
+                text = stringResource(R.string.message_body_error),
+                style = MaterialTheme.typography.labelMedium,
+                color = studAppColors().onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.m),
+            )
+            is MessageBodyState.Loaded -> SelectionContainer {
+                StudAppRichText(
+                    html = StudIpBody.toHtml(body.html),
+                    style = MaterialTheme.typography.bodyLarge.copy(color = studAppColors().onBackground),
+                    linkColor = studAppColors().accent,
+                )
+            }
+        }
+    }
+}
+
+private val FAB_CLEARANCE = 120.dp
+
+/**
+ * Subject (title size, semibold, a heading), the sender with a person glyph,
+ * clock and relative time, then a hairline.
+ */
+@Composable
+private fun MessageHero(message: Message, sender: String?) {
+    val colors = studAppColors()
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Text(
+            text = message.subject.ifBlank { stringResource(R.string.message_unknown_sender) },
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onBackground,
+            modifier = Modifier.semantics { heading() },
         )
-        sendState == SendState.Error -> Text(
-            stringResource(R.string.message_reply_error),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.dangerOnSurface,
-            modifier = Modifier.padding(top = Spacing.xs),
+        if (sender != null) {
+            val fromLabel = stringResource(R.string.message_from_a11y, sender)
+            MetadataRow(Icons.Outlined.Person, Modifier.clearAndSetSemantics { contentDescription = fromLabel }) {
+                Text(sender, style = MaterialTheme.typography.bodySmall, color = colors.onBackground)
+            }
+        }
+        MetadataRow(Icons.Outlined.Schedule) {
+            StudAppRelativeTimestamp(epochSeconds = message.mkdate)
+        }
+        HorizontalDivider(modifier = Modifier.padding(top = Spacing.xs), color = colors.separator)
+    }
+}
+
+/** A small tertiary glyph followed by one line of metadata. */
+@Composable
+private fun MetadataRow(icon: ImageVector, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val colors = studAppColors()
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = colors.onSurfaceVariant.copy(alpha = TERTIARY_ALPHA),
+            modifier = Modifier.size(14.dp),
         )
-        else -> {}
+        content()
+    }
+}
+
+/** iOS draws the clock in the tertiary label colour, a dimmed secondary. */
+private const val TERTIARY_ALPHA = 0.6f
+
+/**
+ * Forward (48 dp, light surface with a brand rim) above reply (56 dp, brand
+ * fill): reply is the primary action and sits nearest the thumb. Reply needs
+ * a known sender; forward works for every message.
+ */
+@Composable
+private fun ActionButtons(message: Message, actions: MessageDetailActions, modifier: Modifier = Modifier) {
+    val colors = studAppColors()
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        actions.onForward?.let { forward ->
+            RoundActionButton(
+                icon = Icons.AutoMirrored.Filled.Forward,
+                label = stringResource(R.string.message_forward_a11y),
+                size = 48.dp,
+                iconSize = 22.dp,
+                container = colors.backgroundSecondary,
+                content = colors.accent,
+                rim = colors.accent.copy(alpha = FORWARD_RIM_ALPHA),
+                onClick = { forward(message) },
+            )
+        }
+        val reply = actions.onReply
+        if (reply != null && !message.senderId.isNullOrBlank()) {
+            RoundActionButton(
+                icon = Icons.AutoMirrored.Filled.Reply,
+                label = stringResource(R.string.message_reply_a11y),
+                size = 56.dp,
+                iconSize = 26.dp,
+                container = colors.accent,
+                content = Color.White,
+                rim = null,
+                onClick = { reply(message) },
+            )
+        }
+    }
+}
+
+private const val FORWARD_RIM_ALPHA = 0.30f
+
+@Composable
+private fun RoundActionButton(
+    icon: ImageVector,
+    label: String,
+    size: Dp,
+    iconSize: Dp,
+    container: Color,
+    content: Color,
+    rim: Color?,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+        shadowElevation = if (rim == null) 6.dp else 4.dp,
+        modifier = Modifier
+            .size(size)
+            .then(if (rim != null) Modifier.border(0.5.dp, rim, CircleShape) else Modifier)
+            .semantics { contentDescription = label },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+        }
     }
 }
