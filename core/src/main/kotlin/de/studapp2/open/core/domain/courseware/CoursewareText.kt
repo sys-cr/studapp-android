@@ -181,7 +181,7 @@ object CoursewareText {
         return tag.substring(0, valueStart) + escape(value) + tag.substring(end)
     }
 
-    internal fun escape(value: String): String = value
+    fun escape(value: String): String = value
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")

@@ -16,8 +16,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   alles lesbar bleibt. Blickfang, Merksatz, Zeitstrahl und Schreibmaschine
   zeigen ihre Farben, Symbole und Schriften. Diagramme, Galerien, Lernkarten,
   Vorher-Nachher-Vergleiche und Bildkarten öffnen sich direkt in der App.
-  Halbbreite Abschnitte stehen auf Tablets und im Querformat nebeneinander. Formeln erscheinen
-  als LaTeX-Text; LTI-Inhalte und Zeichnungen auf einer Zeichenfläche öffnen
+  Halbbreite Abschnitte stehen auf Tablets und im Querformat nebeneinander. Formeln sind
+  gesetzt, auch ohne Netz; LTI-Inhalte und Zeichnungen auf einer Zeichenfläche öffnen
   sich weiter im Browser.
 - Das Forum einer Veranstaltung öffnet sich in der App, ab Stud.IP 6.1 und
   soweit das Stud.IP es für die App freigibt: Diskussionen
@@ -345,8 +345,8 @@ project follows [Semantic Versioning](https://semver.org/).
   catchers, key points, timelines and typewriter blocks show their colours,
   icons and fonts. Charts, galleries, flash cards, before/after comparisons
   and image maps open right in the app. Half-width sections sit side by side
-  on tablets and in landscape. Formulas appear as LaTeX text; LTI content and drawings on a
-  canvas still open in the browser.
+  on tablets and in landscape. Formulas are typeset, also
+  offline; LTI content and drawings on a canvas still open in the browser.
 - A course's forum opens in the app, from Stud.IP 6.1 on and as far as the
   Stud.IP offers it to the app: search, read and answer discussions, quote
   posts, react with emojis and report posts. People you have hidden stay out

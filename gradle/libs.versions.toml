@@ -53,8 +53,11 @@ camerax = "1.5.3"
 zxing = "3.5.4"
 # On-device text recognition in the document scanner (no Google Play services)
 tesseract4android = "4.8.0"
+# Typesets Courseware formulas on the device
+jlatexmath = "0.2.0"
 
 [libraries]
+jlatexmath = { group = "ru.noties", name = "jlatexmath-android", version.ref = "jlatexmath" }
 # Core AndroidX
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
