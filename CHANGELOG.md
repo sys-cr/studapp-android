@@ -54,9 +54,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   App beim Verbinden, beim Anmelden und beim Abruf von Daten ihre
   Versionsnummer an deine Hochschule, nicht beim Laden von Dateien und Bildern
   und keine Angaben zu dir oder deinem Gerät (sys-cr/app-connect#65).
-- Die Veranstaltungsliste zeigt das Bild, das eine Veranstaltung in Stud.IP
-  hat. Ohne eigenes Bild stehen dort wie bisher die Initialen auf der
-  Kursfarbe.
+- Die Veranstaltungsliste und das Widget „Aktuelle Veranstaltung“ auf der Startseite
+  zeigen das Bild, das eine Veranstaltung in Stud.IP hat. Ohne eigenes Bild
+  stehen dort wie bisher die Initialen auf der Kursfarbe.
 - Eine Datei öffnet zuerst eine Vorschau mit Name und Größe. Von dort öffnest
   du sie in einer anderen App, teilst sie oder sicherst sie unter „Downloads“.
   Scheitert das Laden, kannst du es gleich noch einmal versuchen.
@@ -377,8 +377,9 @@ project follows [Semantic Versioning](https://semver.org/).
   institution when connecting, signing in and fetching data, not when loading
   files and pictures, and nothing about you or your device
   (sys-cr/app-connect#65).
-- The course list shows the picture a course has in Stud.IP. Without a picture
-  of its own, a course keeps its initials on the course colour.
+- The course list and the "Current course" widget on the home screen show the
+  picture a course has in Stud.IP. Without one, its initials stand on the
+  course colour as before.
 - A file first opens a preview with its name and size. From there you open it
   in another app, share it or save it to Downloads. If loading fails, you can
   try again right away.
