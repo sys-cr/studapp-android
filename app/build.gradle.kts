@@ -37,8 +37,8 @@ android {
     defaultConfig {
         // Package of the Play Store listing; the code namespace is de.studapp2.open.
         applicationId = "studapp.android"
-        versionCode = 14
-        versionName = "1.0.3"
+        versionCode = 15
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // OAuth2 redirect scheme. Every organization registers the same
