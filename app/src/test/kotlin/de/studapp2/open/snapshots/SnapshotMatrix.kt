@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import de.studapp2.open.ui.components.LocalHtmlAsText
 import de.studapp2.open.ui.components.LocalNowMillis
 import de.studapp2.open.ui.theme.StudAppTheme
 import org.robolectric.RuntimeEnvironment
@@ -44,7 +45,10 @@ internal fun snapshotMatrix(name: String, content: @Composable () -> Unit) {
             val mode = if (dark) "dark" else "light"
             captureRoboImage("$SNAPSHOT_DIR/${name}_${mode}_font$fontScale.png", options) {
                 // Relative times ("5 hours ago") are measured against a fixed instant.
-                CompositionLocalProvider(LocalNowMillis provides { SNAPSHOT_NOW_MILLIS }) {
+                CompositionLocalProvider(
+                    LocalNowMillis provides { SNAPSHOT_NOW_MILLIS },
+                    LocalHtmlAsText provides true,
+                ) {
                     StudAppTheme {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             content()
@@ -68,7 +72,10 @@ internal fun snapshotHighContrast(name: String, content: @Composable () -> Unit)
         RuntimeEnvironment.setFontScale(1f)
         val mode = if (dark) "dark" else "light"
         captureRoboImage("$SNAPSHOT_DIR/${name}_contrast_${mode}_font1.0.png", options) {
-            CompositionLocalProvider(LocalNowMillis provides { SNAPSHOT_NOW_MILLIS }) {
+            CompositionLocalProvider(
+                LocalNowMillis provides { SNAPSHOT_NOW_MILLIS },
+                LocalHtmlAsText provides true,
+            ) {
                 StudAppTheme(darkTheme = dark, lowBarrier = true) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         content()
