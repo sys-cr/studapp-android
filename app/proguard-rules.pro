@@ -32,3 +32,9 @@
 # names. The AAR brings no rules of its own.
 -keep class com.googlecode.tesseract.android.** { *; }
 -keep class com.googlecode.leptonica.android.** { *; }
+
+# ── JLaTeXMath ───────────────────────────────────────────────────────────────
+# Looks up its commands, symbols and predefined formulas by reflection. The AAR
+# brings no rules of its own.
+-keep class org.scilab.forge.jlatexmath.** { *; }
+-keep class ru.noties.jlatexmath.** { *; }

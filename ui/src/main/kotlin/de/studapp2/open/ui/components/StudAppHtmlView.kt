@@ -249,6 +249,9 @@ internal object HtmlDocument {
             margin: 0 0.3em 0 0;
             vertical-align: -0.3em;
           }
+          /* A typeset formula; a wide one on its own line scrolls sideways. */
+          .studapp-formula-display { display: block; overflow-x: auto; text-align: center; padding: 0.5em 0.2em; }
+          .studapp-formula-display img { max-width: none; }
           span.studapp-external-image { color: ${palette.muted}; }
     """.trimIndent()
 }

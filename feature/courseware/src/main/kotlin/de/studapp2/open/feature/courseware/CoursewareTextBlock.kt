@@ -12,17 +12,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.studapp2.open.core.domain.courseware.CoursewareBlock
 import de.studapp2.open.core.domain.courseware.CoursewareFileKind
+import de.studapp2.open.core.domain.courseware.CoursewareFormulas
 import de.studapp2.open.core.domain.courseware.CoursewareText
 import de.studapp2.open.ui.components.FileTypeIconSvg
+import de.studapp2.open.ui.components.LocalHtmlAsText
 import de.studapp2.open.ui.components.StudAppHtmlView
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
@@ -41,7 +48,8 @@ import java.io.ByteArrayOutputStream
  * cannot be shown, its placeholder stays. External pictures are links the
  * person may open, never loaded. A link to a file of the instance starts
  * with the file's type icon (as in the files area) and opens the file in the
- * app, like a download block. Text beyond 256 KiB is cut before parsing and
+ * app, like a download block. Formulas are typeset before the text shows, so
+ * it does not jump. Text beyond 256 KiB is cut before parsing and
  * points to the web.
  */
 @Composable
@@ -53,6 +61,7 @@ internal fun CoursewareTextBlock(block: CoursewareBlock.Text, handlers: BlockHan
     val icons = remember(rich, colors) {
         CoursewareImageData.withFileIcons(rich, colors.accentSoft, colors.accentOnSoft)
     }
+    val html = typesetFormulas(icons.html)
     val openFile by rememberUpdatedState(handlers.openFile)
     LaunchedEffect(rich, handlers.images) {
         val loader = handlers.images ?: return@LaunchedEffect
@@ -68,9 +77,9 @@ internal fun CoursewareTextBlock(block: CoursewareBlock.Text, handlers: BlockHan
         if (loaded.isNotEmpty()) sources = loaded
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (rich.hasVisibleContent) {
+        if (rich.hasVisibleContent && html != null) {
             StudAppHtmlView(
-                html = CoursewareImageData.filled(icons, sources),
+                html = CoursewareImageData.filled(icons.copy(html = html), sources),
                 onOpenLink = handlers.openExternal,
                 appLinkScheme = CoursewareText.FILE_LINK_SCHEME,
                 onOpenAppLink = { address -> openFileLink(address, openFile) },
@@ -79,6 +88,24 @@ internal fun CoursewareTextBlock(block: CoursewareBlock.Text, handlers: BlockHan
         if (rich.truncated) TruncatedNote(handlers.openWeb)
     }
 }
+
+/** [html] with its formulas typeset; `null` while that is under way. */
+@Composable
+private fun typesetFormulas(html: String): String? {
+    // Where no web view draws, no picture would show either.
+    if (!CoursewareFormulas.mayContain(html) || LocalHtmlAsText.current || LocalInspectionMode.current) return html
+    val context = LocalContext.current
+    val color = studAppColors().onBackground.toArgb()
+    val fontPx = with(LocalDensity.current) { HTML_BODY_SP.sp.toPx() }
+    val typeset by produceState<String?>(null, html, color, fontPx) {
+        value = null
+        value = CoursewareFormulaImages.typeset(html, context, color, fontPx)
+    }
+    return typeset
+}
+
+/** Size of [StudAppHtmlView]'s body text. */
+private const val HTML_BODY_SP = 16
 
 /**
  * Opens a file link of a text block ([CoursewareText.FILE_LINK_SCHEME]) through
