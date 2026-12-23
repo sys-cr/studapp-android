@@ -5,7 +5,12 @@
 package de.studapp2.open.feature.login
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -16,16 +21,18 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,7 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import de.studapp2.open.ui.components.StudAppMainNavBar
+import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
+import de.studapp2.open.ui.theme.studAppColors
 import kotlinx.coroutines.delay
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -85,11 +95,11 @@ internal fun rememberQrScan(onScanned: (String) -> Boolean): QrScanState {
     state.content = {
         when (stage) {
             ScanStage.Idle -> Unit
-            ScanStage.Explain -> CameraExplanation(
+            ScanStage.Explain -> CameraExplanationDialog(
                 onContinue = { permission.launch(Manifest.permission.CAMERA) },
                 onDismiss = { stage = ScanStage.Idle },
             )
-            ScanStage.Denied -> CameraDenied(onDismiss = { stage = ScanStage.Idle })
+            ScanStage.Denied -> CameraDeniedDialog(onDismiss = { stage = ScanStage.Idle })
             ScanStage.Scanning -> QrScannerView(
                 onScanned = { text -> onScanned(text).also { if (it) stage = ScanStage.Idle } },
                 onClose = { stage = ScanStage.Idle },
@@ -108,25 +118,46 @@ internal class QrScanState(val available: Boolean) {
     var content: @Composable () -> Unit = {}
 }
 
+/** Before the system asks: what the camera is used for, and that the address works without it. */
 @Composable
-private fun CameraExplanation(onContinue: () -> Unit, onDismiss: () -> Unit) {
+fun CameraExplanationDialog(onContinue: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.connect_camera_title)) },
         text = { Text(stringResource(R.string.connect_camera_explanation)) },
         confirmButton = { TextButton(onClick = onContinue) { Text(stringResource(R.string.connect_continue)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.connect_cancel)) } },
+        containerColor = studAppColors().backgroundSecondary,
     )
 }
 
+/** After a refusal: the address still works, or the permission can be given in the app's system settings. */
 @Composable
-private fun CameraDenied(onDismiss: () -> Unit) {
+fun CameraDeniedDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.connect_camera_title)) },
+        title = { Text(stringResource(R.string.connect_camera_denied_title)) },
         text = { Text(stringResource(R.string.connect_camera_denied)) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.connect_ok)) } },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                openAppSettings(context)
+            }) { Text(stringResource(R.string.connect_camera_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.connect_ok)) } },
+        // Neutral like the iOS alerts, not the tinted Material surface.
+        containerColor = studAppColors().backgroundSecondary,
     )
+}
+
+/** The app's own page in the system settings, where the camera permission is switched. */
+private fun openAppSettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    )
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Full-screen camera preview that decodes every frame until a Stud.IP code is found. */
@@ -135,8 +166,8 @@ private fun QrScannerView(onScanned: (String) -> Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnScanned by rememberUpdatedState(onScanned)
-    val currentOnClose by rememberUpdatedState(onClose)
     var refused by remember { mutableStateOf(false) }
+    var cameraMissing by remember { mutableStateOf(false) }
     val previewView = remember { PreviewView(context) }
     val cameraLabel = stringResource(R.string.connect_camera_preview)
 
@@ -159,7 +190,7 @@ private fun QrScannerView(onScanned: (String) -> Boolean, onClose: () -> Unit) {
             val camera = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
                 .firstOrNull { runCatching { provider.hasCamera(it) }.getOrDefault(false) }
             if (camera == null) {
-                currentOnClose()
+                cameraMissing = true
             } else {
                 provider.bindToLifecycle(lifecycleOwner, camera, preview, analysis)
             }
@@ -178,34 +209,77 @@ private fun QrScannerView(onScanned: (String) -> Boolean, onClose: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    BackHandler(onBack = onClose)
+    QrScannerLayout(refused = refused, cameraMissing = cameraMissing, onClose = onClose) {
         AndroidView(
             factory = { previewView },
             modifier = Modifier.fillMaxSize().semantics { contentDescription = cameraLabel },
         )
-        Column(
-            modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(Spacing.l),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = stringResource(R.string.connect_camera_close),
-                    tint = Color.White,
-                )
-            }
-            val hint = if (refused) R.string.connect_camera_foreign_code else R.string.connect_camera_hint
+    }
+}
+
+/**
+ * The scanner around the camera picture; also what the snapshot tests render.
+ * [refused]: the last code was not a Stud.IP code. [cameraMissing]: no camera
+ * could be opened; said in place of [camera].
+ */
+@Composable
+fun QrScannerLayout(
+    refused: Boolean,
+    cameraMissing: Boolean,
+    onClose: () -> Unit,
+    camera: @Composable () -> Unit = {},
+) {
+    ScannerFrame(onClose = onClose) {
+        if (cameraMissing) {
             Text(
-                text = stringResource(hint),
+                text = stringResource(R.string.connect_camera_unavailable),
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .background(Color.Black.copy(alpha = HINT_BACKDROP_ALPHA))
-                    .padding(Spacing.m)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.align(Alignment.Center).padding(Spacing.xl),
             )
+        } else {
+            camera()
         }
+        val hint = if (refused) R.string.connect_camera_foreign_code else R.string.connect_camera_hint
+        Text(
+            text = stringResource(hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                )
+                .padding(Spacing.l)
+                .fillMaxWidth()
+                .background(Color.Black.copy(alpha = HINT_BACKDROP_ALPHA), RoundedCornerShape(Radius.card))
+                .padding(Spacing.m)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/**
+ * The scanner as on iOS: a bar with the title and "Cancel" on the leading
+ * edge above the black camera area.
+ */
+@Composable
+private fun ScannerFrame(onClose: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    val colors = studAppColors()
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        StudAppMainNavBar(
+            title = stringResource(R.string.connect_scan),
+            modifier = Modifier.background(colors.background),
+            leading = {
+                TextButton(onClick = onClose) {
+                    Text(stringResource(R.string.connect_cancel), style = MaterialTheme.typography.bodyLarge)
+                }
+            },
+        )
+        Box(Modifier.fillMaxSize(), content = content)
     }
 }
 

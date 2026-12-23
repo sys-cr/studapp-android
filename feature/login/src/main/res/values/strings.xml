@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connect_title">Hochschule verbinden</string>
-    <string name="connect_intro">Öffne am Rechner in Stud.IP „Profil → Einstellungen → Stud.App Verbindung“ und scanne den QR-Code. Oder gib die Adresse deiner Stud.IP-Instanz ein und melde dich im Browser an.</string>
+    <string name="connect_intro">Öffne Stud.IP am Rechner, geh auf Profil → Einstellungen → Stud.App Verbindung und scanne den QR-Code. Oder gib die Adresse deiner Stud.IP-Installation ein.</string>
     <string name="connect_scan">QR-Code scannen</string>
-    <string name="connect_or_address">Oder mit der Adresse verbinden:</string>
-    <string name="connect_address_label">Adresse der Stud.IP-Instanz</string>
+    <string name="connect_address_label">Adresse</string>
     <string name="connect_address_placeholder">studip.beispiel.de</string>
+    <string name="connect_address_hint">Die Adresse steht in der Adresszeile des Browsers, wenn du Stud.IP öffnest.</string>
     <string name="connect_continue">Weiter</string>
     <string name="connect_dev_server">Lokaler Entwicklungsserver: %1$s</string>
-    <string name="connect_where_is_code">Den QR-Code erzeugst du in Stud.IP unter „Profil → Einstellungen → Stud.App Verbindung“. Er ist 5 Minuten gültig.</string>
-    <string name="connect_discovering">Verbindungsdaten von %1$s werden geladen …</string>
-    <string name="connect_confirm_title">Ist das deine Hochschule?</string>
-    <string name="connect_confirm_address">Adresse: %1$s</string>
-    <string name="connect_confirm_hint">Verbinde die App nur mit einer Adresse, die du kennst. Die App erhält dort Zugriff auf dein Stud.IP-Konto.</string>
+    <string name="connect_checking">Hochschule wird geprüft …</string>
+    <string name="connect_confirm_title">Mit dieser Hochschule verbinden?</string>
+    <string name="connect_confirm_host_label">Adresse</string>
+    <string name="connect_confirm_pairing_hint">Prüfe, ob die Adresse stimmt. Die App meldet sich dann mit dem Code aus deinem Stud.IP-Profil an, ganz ohne Passwort.</string>
+    <string name="connect_confirm_browser_hint">Prüfe, ob die Adresse stimmt. Du meldest dich dann im Browser bei deiner Hochschule an.</string>
     <string name="connect_with_code">Verbinden</string>
     <string name="connect_with_browser">Im Browser anmelden</string>
+    <string name="connect_with_browser_instead">Stattdessen im Browser anmelden</string>
     <string name="connect_other_address">Andere Adresse</string>
     <string name="connect_demo_session">Demo ohne Anmeldung (nur Debug)</string>
     <string name="connect_connecting">Verbindung wird hergestellt …</string>
     <string name="connect_connected_title">Verbunden</string>
-    <string name="connect_connected_as">Angemeldet als %1$s bei %2$s.</string>
-    <string name="connect_connected_plain">Verbunden mit %1$s.</string>
+    <string name="connect_connected_user">Angemeldet als %1$s</string>
     <string name="connect_connected_hint">Ist das nicht dein Konto, entferne das Gerät in Stud.IP unter „Profil → Einstellungen → Stud.App Verbindung“.</string>
     <string name="connect_open_app">Los geht’s</string>
     <string name="connect_registration_failed_title">Gerät nicht eingetragen</string>
@@ -29,7 +29,7 @@
     <string name="connect_cancel">Abbrechen</string>
     <string name="connect_ok">OK</string>
     <string name="connect_authorizing_title">Anmeldung läuft …</string>
-    <string name="connect_authorizing_desc">Du wirst zur Anmeldung bei %1$s weitergeleitet. Schließe die Anmeldung im Browser ab.</string>
+    <string name="connect_authorizing_desc">Melde dich im geöffneten Browser an. Die App bekommt das Ergebnis danach automatisch.</string>
     <string name="connect_error_title">Verbindung fehlgeschlagen</string>
     <string name="connect_error_address_empty">Bitte gib die Adresse deiner Stud.IP-Instanz ein.</string>
     <string name="connect_error_address_invalid">Das ist keine gültige Adresse. Gib sie so ein wie studip.beispiel.de oder beispiel.de/studip.</string>
@@ -55,11 +55,13 @@
     <string name="connect_access_privileged_body">Konten mit Admin- oder Root-Rolle können die App an dieser Hochschule nicht nutzen. Stud.IP im Browser kannst du weiter nutzen.</string>
     <string name="connect_pairing_off_title">Verbinden per Code nicht möglich</string>
     <string name="connect_pairing_off_body">Deine Hochschule nimmt keine Codes aus dem Profil an. Melde dich im Browser an.</string>
-    <string name="connect_camera_title">Kamera zum Scannen</string>
-    <string name="connect_camera_explanation">Die App nutzt die Kamera nur, um den QR-Code aus Stud.IP zu lesen. Bilder werden nicht gespeichert und nicht übertragen. Ohne Kamera kannst du die Adresse deiner Hochschule eingeben.</string>
-    <string name="connect_camera_denied">Ohne Kamerazugriff kannst du die Adresse deiner Hochschule eingeben. Den Zugriff kannst du später in den Systemeinstellungen unter Apps → Stud.App → Berechtigungen erteilen.</string>
-    <string name="connect_camera_preview">Kamerabild zum Scannen des QR-Codes</string>
-    <string name="connect_camera_close">Scannen beenden</string>
-    <string name="connect_camera_hint">Richte die Kamera auf den QR-Code unter „Stud.App Verbindung“ in Stud.IP.</string>
-    <string name="connect_camera_foreign_code">Das ist kein QR-Code zum Verbinden der Stud.App.</string>
+    <string name="connect_camera_title">Kamera für den QR-Code</string>
+    <string name="connect_camera_explanation">Die App nutzt die Kamera nur, um den QR-Code aus deinem Stud.IP-Profil zu lesen. Es werden keine Bilder gespeichert oder hochgeladen. Ohne Kamera kannst du die Adresse eingeben.</string>
+    <string name="connect_camera_denied_title">Kein Zugriff auf die Kamera</string>
+    <string name="connect_camera_denied">Du kannst die Adresse deiner Hochschule eingeben oder den Kamerazugriff in den Einstellungen erlauben.</string>
+    <string name="connect_camera_settings">Einstellungen öffnen</string>
+    <string name="connect_camera_preview">Kamerabild</string>
+    <string name="connect_camera_hint">Richte die Kamera auf den QR-Code unter Profil → Einstellungen → Stud.App Verbindung.</string>
+    <string name="connect_camera_foreign_code">Das ist kein QR-Code aus Stud.IP. Erzeuge ihn unter Profil → Einstellungen → Stud.App Verbindung.</string>
+    <string name="connect_camera_unavailable">Die Kamera ist nicht verfügbar. Gib die Adresse deiner Hochschule ein.</string>
 </resources>
