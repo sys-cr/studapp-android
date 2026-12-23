@@ -74,15 +74,18 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   zeigt dann einen freiwilligen Spendenaufruf. Angaben zu dir oder deinem
   Gerät enthält der Link nicht.
 - Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
-  iOS-App: Startseite, Anmeldung, Veranstaltungen und Katalog sowie Dateien.
-  Lade-, Leer- und Fehlerzustände sagen überall, was gerade geschieht und was du
-  tun kannst.
+  iOS-App: Startseite, Anmeldung, Veranstaltungen und Katalog, Dateien sowie
+  Nachrichten. Lade-, Leer- und Fehlerzustände sagen überall, was gerade
+  geschieht und was du tun kannst.
 - Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
   ein Code abgelaufen, führt der Knopf zur Anmeldung im Browser. Fehlt dem
   QR-Scanner die Kamera, sagt er das; hast du den Zugriff abgelehnt, führt ein
   Knopf zu den Einstellungen der App.
 - Die Dateien sind nach Veranstaltung gruppiert, die Veranstaltung mit der
   neuesten Datei steht oben. Die Suche findet Dateien auch nach ihrem Namen.
+- Die Nachrichtensuche findet auch Text in den Nachrichten. Neue Nachrichten,
+  Antworten und Weiterleitungen schreibst du im selben Formular; zum Senden
+  braucht es jetzt auch einen Betreff.
 - Die Suche in den Veranstaltungen findet neben Titel und Nummer auch das
   Semester.
 
@@ -376,14 +379,16 @@ project follows [Semantic Versioning](https://semver.org/).
   a voluntary donation prompt. The link carries nothing about you or your
   device.
 - The app has a new design that follows the iOS app in layout, spacing and
-  wording: home, signing in, courses and catalogue, and files. Loading, empty
-  and error states say what is happening and what you can do.
+  wording: home, signing in, courses and catalogue, files, and messages.
+  Loading, empty and error states say what is happening and what you can do.
 - While connecting, errors appear right above the button instead of in a
   dialog. Once a code has expired, the button leads to signing in with the
   browser. The QR scanner says when there is no camera; if you refused access,
   a button leads to the app's system settings.
 - Files are grouped by course, the course with the newest file first. The
   search finds files by name as well.
+- The message search also finds text inside messages. New messages, replies
+  and forwards share one form; sending now needs a subject too.
 - The course search finds the semester as well as the title and the number.
 
 #### Fixed

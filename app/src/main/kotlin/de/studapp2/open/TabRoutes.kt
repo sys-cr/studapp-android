@@ -26,6 +26,7 @@ import de.studapp2.open.feature.events.CalendarSubscribeViewModel
 import de.studapp2.open.feature.events.EventsScreen
 import de.studapp2.open.feature.events.EventsViewModel
 import de.studapp2.open.feature.messages.ComposeMessageScreen
+import de.studapp2.open.feature.messages.ComposePrefill
 import de.studapp2.open.feature.messages.MessageDetailScreen
 import de.studapp2.open.feature.messages.MessagesScreen
 import de.studapp2.open.feature.messages.MessagesViewModel
@@ -114,13 +115,15 @@ internal fun MessagesRoute(
         org.koin.core.parameter.parametersOf(session.orgId, session.jsonApiBaseUrl)
     }
     var selectedMessageId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showCompose by rememberSaveable { mutableStateOf(false) }
-    // Forward: prefilled subject/body carried into the composer (no recipient yet).
-    var forwardSubject by rememberSaveable { mutableStateOf<String?>(null) }
-    var forwardBody by rememberSaveable { mutableStateOf<String?>(null) }
-    // A cross-tab "contact lecturer" request opens the composer pre-filled.
+    // The open composer and what it started with; null while none is open. Like
+    // the iOS sheet it lies over the list or the detail and returns there.
+    var composePrefill by rememberSaveable(stateSaver = ComposePrefill.Saver) { mutableStateOf<ComposePrefill?>(null) }
+    // A cross-tab "contact lecturer" request opens the composer with the recipient set.
     LaunchedEffect(composeRecipientId) {
-        if (composeRecipientId != null) showCompose = true
+        if (composeRecipientId != null) {
+            composePrefill = ComposePrefill(recipientId = composeRecipientId, recipientName = composeRecipientName)
+            onComposeConsumed()
+        }
     }
     // A tap on a Home "Recent messages" row pushes that message's detail directly.
     LaunchedEffect(openMessageId) {
@@ -130,45 +133,29 @@ internal fun MessagesRoute(
         }
     }
     val detailId = selectedMessageId
-    if (showCompose) {
-        BackHandler {
-            showCompose = false
-            onComposeConsumed()
+    val prefill = composePrefill
+    when {
+        prefill != null -> ComposeMessageScreen(
+            viewModel = vm,
+            prefill = prefill,
+            onClose = { composePrefill = null },
+            modifier = modifier,
+        )
+        detailId != null -> {
+            BackHandler { selectedMessageId = null }
+            MessageDetailScreen(
+                messageId = detailId,
+                viewModel = vm,
+                onBack = { selectedMessageId = null },
+                onCompose = { composePrefill = it },
+                modifier = modifier,
+            )
         }
-        ComposeMessageScreen(
-            viewModel = vm,
-            onBack = {
-                showCompose = false
-                forwardSubject = null
-                forwardBody = null
-                onComposeConsumed()
-            },
-            initialRecipientId = composeRecipientId,
-            initialRecipientName = composeRecipientName,
-            initialSubject = forwardSubject,
-            initialBody = forwardBody,
-            modifier = modifier,
-        )
-    } else if (detailId != null) {
-        BackHandler { selectedMessageId = null }
-        MessageDetailScreen(
-            messageId = detailId,
-            viewModel = vm,
-            onBack = { selectedMessageId = null },
-            onForward = { subj, body ->
-                forwardSubject = subj
-                forwardBody = body
-                selectedMessageId = null
-                showCompose = true
-            },
-            modifier = modifier,
-        )
-    } else {
-        MessagesScreen(
+        else -> MessagesScreen(
             viewModel = vm,
             onMessageClick = { selectedMessageId = it.id },
             onOpenSettings = onOpenSettings,
-            onCompose = { showCompose = true },
+            onCompose = { composePrefill = ComposePrefill() },
             modifier = modifier,
         )
     }

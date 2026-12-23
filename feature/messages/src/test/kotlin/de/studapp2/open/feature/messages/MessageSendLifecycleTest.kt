@@ -61,57 +61,57 @@ class MessageSendLifecycleTest {
         mockk<HiddenAuthorRepository> { every { observe(any()) } returns flowOf(emptyList()) },
     )
 
-    /** Listens like an open screen; eager so the background collector keeps up. */
-    private fun TestScope.listen(vm: MessagesViewModel): MutableList<MessageSent> {
-        val heard = mutableListOf<MessageSent>()
+    /** Listens like an open composer; eager so the background collector keeps up. */
+    private fun TestScope.listen(vm: MessagesViewModel): MutableList<Unit> {
+        val heard = mutableListOf<Unit>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.sent.collect { heard += it } }
         return heard
     }
 
     @Test
-    fun `forwarding after a reply opens a composer that stays open`() = runTest {
-        coEvery { repository.sendMessage("u-sender", "Re: Hallo", "Danke") } returns true
+    fun `a composer opened after a send stays open`() = runTest {
+        coEvery { repository.sendMessage(listOf("u-sender"), "Re: Hallo", "Danke") } returns true
         val vm = viewModel()
         advanceUntilIdle()
-        val detail = listen(vm)
+        val first = listen(vm)
 
-        vm.sendReply("u-sender", "Re: Hallo", "Danke")
+        vm.send(listOf("u-sender"), "Re: Hallo", "Danke")
         advanceUntilIdle()
-        assertEquals(listOf(MessageSent.Reply), detail)
+        assertEquals(1, first.size)
         assertEquals(SendState.Idle, vm.sendState.value)
 
-        // "Forward" opens the composer: it resets and listens from now on.
+        // "Forward" opens the next composer: it resets and listens from now on.
         vm.resetSend()
-        val composer = listen(vm)
+        val next = listen(vm)
         advanceUntilIdle()
 
-        assertEquals(emptyList<MessageSent>(), composer)
+        assertEquals(emptyList<Unit>(), next)
         assertEquals(SendState.Idle, vm.sendState.value)
     }
 
     @Test
-    fun `a new message tells the composer, a reply only the detail`() = runTest {
+    fun `subject and body go out trimmed`() = runTest {
         coEvery { repository.sendMessage(listOf("u1", "u2"), "Betreff", "Text") } returns true
         val vm = viewModel()
         val heard = listen(vm)
 
-        vm.send(listOf("u1", "u2"), "Betreff", "Text")
+        vm.send(listOf("u1", "u2"), "  Betreff ", "\nText  ")
         advanceUntilIdle()
 
-        assertEquals(listOf(MessageSent.NewMessage), heard)
+        assertEquals(1, heard.size)
     }
 
     @Test
     fun `a failed send stays an error and confirms nothing`() = runTest {
-        coEvery { repository.sendMessage(any<String>(), any(), any()) } returns false
+        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } returns false
         val vm = viewModel()
         val heard = listen(vm)
 
-        vm.sendReply("u-sender", "Re: Hallo", "Danke")
+        vm.send(listOf("u-sender"), "Re: Hallo", "Danke")
         advanceUntilIdle()
 
         assertEquals(SendState.Error, vm.sendState.value)
-        assertEquals(emptyList<MessageSent>(), heard)
+        assertEquals(emptyList<Unit>(), heard)
     }
 
     @Test
@@ -133,22 +133,21 @@ class MessageSendLifecycleTest {
     fun `incomplete input is not sent`() = runTest {
         val vm = viewModel()
 
-        vm.sendReply(null, "Re: x", "Text")
-        vm.sendReply("u1", "Re: x", "   ")
         vm.send(emptyList(), "Betreff", "Text")
+        vm.send(listOf("u1"), "   ", "Text")
+        vm.send(listOf("u1"), "Betreff", "   ")
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { repository.sendMessage(any<String>(), any(), any()) }
         coVerify(exactly = 0) { repository.sendMessage(any<List<String>>(), any(), any()) }
     }
 
     @Test
     fun `a delivered message refreshes the inbox`() = runTest {
-        coEvery { repository.sendMessage(any<String>(), any(), any()) } returns true
+        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } returns true
         val vm = viewModel()
         advanceUntilIdle()
 
-        vm.sendReply("u-sender", "Re: Hallo", "Danke")
+        vm.send(listOf("u-sender"), "Re: Hallo", "Danke")
         advanceUntilIdle()
 
         coVerify(exactly = 2) { repository.syncMessages(ORG) }

@@ -6,35 +6,23 @@ package de.studapp2.open.feature.messages
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.MarkChatRead
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Unsubscribe
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,39 +33,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Message
-import de.studapp2.open.ui.components.LoadingView
 import de.studapp2.open.ui.components.StudAppBulkProgressOverlay
+import de.studapp2.open.ui.components.StudAppEditModeBar
 import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppErrorState
 import de.studapp2.open.ui.components.StudAppHeaderActionMenu
 import de.studapp2.open.ui.components.StudAppHelpSheet
+import de.studapp2.open.ui.components.StudAppLoadingIndicator
 import de.studapp2.open.ui.components.StudAppMainNavBar
 import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppPageBackground
-import de.studapp2.open.ui.components.StudAppPrimaryButton
-import de.studapp2.open.ui.components.StudAppRelativeTimestamp
 import de.studapp2.open.ui.components.StudAppSearchField
 import de.studapp2.open.ui.components.StudAppSegmented
-import de.studapp2.open.ui.components.WidgetCard
 import de.studapp2.open.ui.components.bottomBarInset
-import de.studapp2.open.ui.components.bottomBarPadding
 import de.studapp2.open.ui.components.rememberSelectedIds
-import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
-import de.studapp2.open.ui.R as UiR
 
 @Composable
 fun MessagesScreen(
@@ -90,8 +65,10 @@ fun MessagesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val unread by viewModel.unreadCount.collectAsStateWithLifecycle()
     val bulkProgress by viewModel.bulkProgress.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     MessagesContent(
         state = state,
+        refreshing = refreshing,
         unread = unread,
         bulkProgress = bulkProgress,
         actions = MessagesActions(
@@ -120,7 +97,12 @@ data class MessagesActions(
     val onOpenSettings: (() -> Unit)? = null,
 )
 
-/** Stateless messages tab: header chrome, filtered list, compose button and bulk progress. */
+/**
+ * Stateless messages tab, laid out like the iOS inbox: nav bar with the tab's
+ * action menu (compose lives there, there is no floating button), the segmented
+ * filter on a faint brand strip, the search field, the card list, and in
+ * selection mode the edit bar at the bottom.
+ */
 @Composable
 fun MessagesContent(
     state: MessagesUiState,
@@ -128,49 +110,38 @@ fun MessagesContent(
     bulkProgress: BulkProgress?,
     actions: MessagesActions,
     modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
+    initialSelectionMode: Boolean = false,
+    initialQuery: String = "",
 ) {
-    var query by remember { mutableStateOf("") }
-    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var query by remember { mutableStateOf(initialQuery) }
+    var selectionMode by rememberSaveable { mutableStateOf(initialSelectionMode) }
     val selected = rememberSelectedIds()
-    // When the org doesn't offer messaging, hide every interactive affordance
-    // (compose, filter, search, select) and just show the unavailable hint.
-    val unsupported = state is MessagesUiState.Unsupported
-    // Compose stays available only outside selection mode and for supported orgs.
-    val composeAction = actions.onCompose?.takeIf { !selectionMode && !unsupported }
+    val chrome = MessagesChrome(
+        unread = unread,
+        unsupported = state is MessagesUiState.Unsupported,
+        selectionMode = selectionMode,
+        selected = selected,
+        onSelectionModeChange = { selectionMode = it },
+    )
 
     StudAppPageBackground(modifier = modifier) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                MessagesHeader(
-                    actions = actions,
-                    state = state,
-                    chrome = MessagesHeaderState(
-                        unread = unread,
-                        unsupported = unsupported,
-                        selectionMode = selectionMode,
-                        selected = selected,
-                        onSelectionModeChange = { selectionMode = it },
-                        onComposeMenu = actions.onCompose,
-                        onOpenSettings = actions.onOpenSettings,
-                    ),
-                    query = query,
-                    onQueryChange = { query = it },
-                )
+                MessagesHeader(actions = actions, state = state, chrome = chrome)
+                MessagesSearch(state = state, query = query, onQueryChange = { query = it })
                 MessagesRefreshSection(
                     state = state,
+                    refreshing = refreshing,
                     query = query,
-                    selectionMode = selectionMode,
-                    selected = selected,
-                    onRefresh = actions.onRefresh,
-                    onMessageClick = actions.onMessageClick,
-                    onLoadOlder = actions.onLoadOlder,
+                    chrome = chrome,
+                    actions = actions,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-            if (composeAction != null) {
-                ComposeFab(
-                    onCompose = composeAction,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = bottomBarInset()),
-                )
+                if (selectionMode) {
+                    BackHandler(onBack = chrome::exitSelection)
+                    MessagesEditBar(chrome = chrome, actions = actions)
+                }
             }
             // Bulk mark-as-read overlay – only for large batches, matching iOS.
             bulkProgress?.takeIf { it.total >= BULK_PROGRESS_THRESHOLD }?.let { progress ->
@@ -189,20 +160,17 @@ fun MessagesContent(
 }
 
 /**
- * Bundles the header's chrome inputs: live counters, the org-capability flag
- * and the selection-mode plumbing. Keeps [MessagesHeader]'s parameter list lean.
+ * The header's chrome inputs: the unread counter, the org-capability flag and
+ * the selection-mode plumbing. Keeps the composables' parameter lists lean.
  */
-private class MessagesHeaderState(
+private class MessagesChrome(
     val unread: Int,
     val unsupported: Boolean,
-    val selectionMode: Boolean,
+    override val selectionMode: Boolean,
     val selected: SnapshotStateList<String>,
     val onSelectionModeChange: (Boolean) -> Unit,
-    val onComposeMenu: (() -> Unit)?,
-    val onOpenSettings: (() -> Unit)?,
-) {
-    /** Filter and search only show for a supported org outside selection mode. */
-    val showBrowseChrome: Boolean get() = !selectionMode && !unsupported
+) : MessageSelection {
+    override fun isSelected(id: String): Boolean = id in selected
 
     fun enterSelection() {
         selected.clear()
@@ -213,21 +181,15 @@ private class MessagesHeaderState(
         onSelectionModeChange(false)
         selected.clear()
     }
+
+    fun toggle(id: String) {
+        if (id in selected) selected.remove(id) else selected.add(id)
+    }
 }
 
-/**
- * Top chrome of the messages screen: nav bar with overflow menu, plus the
- * filter bar and search field (or the selection action row in selection mode).
- * Keeps all affordance-visibility branching out of [MessagesScreen].
- */
+/** Nav bar with the tab's action menu, then the filter (iOS shows it while loading and loaded). */
 @Composable
-private fun MessagesHeader(
-    actions: MessagesActions,
-    state: MessagesUiState,
-    chrome: MessagesHeaderState,
-    query: String,
-    onQueryChange: (String) -> Unit,
-) {
+private fun MessagesHeader(actions: MessagesActions, state: MessagesUiState, chrome: MessagesChrome) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     if (showHelp) {
         StudAppHelpSheet(
@@ -240,46 +202,125 @@ private fun MessagesHeader(
     StudAppMainNavBar(
         title = stringResource(R.string.messages_title),
         trailing = {
-            MessagesOverflowMenu(
-                unread = chrome.unread,
-                markAllLabel = stringResource(R.string.messages_mark_all_read),
-                onCompose = chrome.onComposeMenu.takeUnless { chrome.unsupported },
-                onMarkAllRead = actions.onMarkAllRead,
+            MessagesActionMenu(
+                actions = actions.takeUnless { chrome.unsupported },
                 onSelect = chrome::enterSelection,
                 onHelp = { showHelp = true },
-                onOpenSettings = chrome.onOpenSettings,
-                showSelect = !chrome.unsupported,
-                showMarkAll = !chrome.unsupported,
+                onOpenSettings = actions.onOpenSettings,
             )
         },
     )
-    if (chrome.showBrowseChrome) {
+    if (state is MessagesUiState.Loaded || state is MessagesUiState.Loading) {
         MessagesFilterBar(
             filter = (state as? MessagesUiState.Loaded)?.filter ?: MessageFilter.Unread,
             unread = chrome.unread,
             onSelect = actions.onFilterSelect,
         )
     }
-    if (chrome.selectionMode) {
-        BackHandler(onBack = chrome::exitSelection)
-        SelectionActionRow(
-            canMark = chrome.selected.isNotEmpty(),
-            onMark = {
-                actions.onMarkSelectedRead(chrome.selected.toList())
-                chrome.exitSelection()
-            },
-            onDone = chrome::exitSelection,
-        )
+}
+
+/** The search field; iOS attaches it to the list, so it shows only while there are messages. */
+@Composable
+private fun MessagesSearch(state: MessagesUiState, query: String, onQueryChange: (String) -> Unit) {
+    if (state !is MessagesUiState.Loaded || state.messages.isEmpty()) return
+    StudAppSearchField(
+        text = query,
+        onTextChange = onQueryChange,
+        placeholder = stringResource(R.string.messages_search_hint),
+        clearContentDescription = stringResource(R.string.messages_search_clear),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
+    )
+}
+
+/**
+ * The tab's action menu, in the iOS order: compose, then mark all read and
+ * select, then help (and the app settings). For an org without messaging
+ * ([actions] null) only help and settings stay.
+ */
+@Composable
+private fun MessagesActionMenu(
+    actions: MessagesActions?,
+    onSelect: () -> Unit,
+    onHelp: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
+) {
+    StudAppHeaderActionMenu(contentDescription = stringResource(R.string.messages_menu)) { dismiss ->
+        fun item(run: () -> Unit): () -> Unit = {
+            dismiss()
+            run()
+        }
+        if (actions != null) {
+            actions.onCompose?.let { compose ->
+                StudAppMenuItem(Icons.Outlined.Edit, stringResource(R.string.messages_compose), item(compose))
+                HorizontalDivider()
+            }
+            StudAppMenuItem(
+                Icons.Outlined.MarkChatRead,
+                stringResource(R.string.messages_mark_all_read),
+                item(actions.onMarkAllRead),
+            )
+            StudAppMenuItem(Icons.Outlined.Checklist, stringResource(R.string.messages_select), item(onSelect))
+            HorizontalDivider()
+        }
+        StudAppMenuItem(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.messages_help), item(onHelp))
+        if (onOpenSettings != null) {
+            StudAppMenuItem(Icons.Outlined.Settings, stringResource(R.string.messages_settings), item(onOpenSettings))
+        }
     }
-    if (chrome.showBrowseChrome) {
-        StudAppSearchField(
-            text = query,
-            onTextChange = onQueryChange,
-            placeholder = stringResource(R.string.messages_search_hint),
-            clearContentDescription = stringResource(R.string.messages_search_clear),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
-        )
-    }
+}
+
+/**
+ * Three-segment filter above the list: Eingang / Gesendet / Ungelesen, on a
+ * faint brand strip like the iOS picker. The "Ungelesen" segment carries a
+ * small brand dot while something is unread; it answers "is there anything
+ * here at all?", the list shows the exact figure.
+ */
+@Composable
+private fun MessagesFilterBar(filter: MessageFilter, unread: Int, onSelect: (MessageFilter) -> Unit) {
+    val labels = mapOf(
+        MessageFilter.Inbox to stringResource(R.string.messages_filter_inbox),
+        MessageFilter.Sent to stringResource(R.string.messages_filter_sent),
+        MessageFilter.Unread to stringResource(R.string.messages_filter_unread),
+    )
+    val dotLabel = stringResource(R.string.messages_filter_unread_dot_a11y)
+    StudAppSegmented(
+        selection = filter,
+        options = listOf(MessageFilter.Inbox, MessageFilter.Sent, MessageFilter.Unread),
+        onSelect = onSelect,
+        label = { labels.getValue(it) },
+        badge = { dotLabel.takeIf { _ -> it == MessageFilter.Unread && unread > 0 } },
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(studAppColors().accent.copy(alpha = FILTER_STRIP_ALPHA))
+            .padding(horizontal = Spacing.l, vertical = Spacing.s),
+    )
+}
+
+/** Brand tint of the strip behind the filter (iOS: brand at 4 %). */
+private const val FILTER_STRIP_ALPHA = 0.04f
+
+/**
+ * Bottom bar in selection mode (iOS `StudAppEditModeBar`): "Fertig" leaves,
+ * the primary action marks the selection read, or with nothing selected every
+ * unread message.
+ */
+@Composable
+private fun MessagesEditBar(chrome: MessagesChrome, actions: MessagesActions) {
+    val nothingSelected = chrome.selected.isEmpty()
+    StudAppEditModeBar(
+        leadingTitle = stringResource(R.string.messages_select_done),
+        leadingEnabled = true,
+        onLeading = chrome::exitSelection,
+        primaryTitle = stringResource(
+            if (nothingSelected) R.string.messages_bulk_mark_all_unread else R.string.messages_bulk_mark_selected,
+        ),
+        primaryEnabled = !nothingSelected || chrome.unread > 0,
+        onPrimary = {
+            if (nothingSelected) actions.onMarkAllRead() else actions.onMarkSelectedRead(chrome.selected.toList())
+            chrome.exitSelection()
+        },
+        modifier = Modifier.padding(bottom = bottomBarInset()),
+    )
 }
 
 /** Pull-to-refresh wrapper around the messages list content. */
@@ -287,182 +328,34 @@ private fun MessagesHeader(
 @Composable
 private fun MessagesRefreshSection(
     state: MessagesUiState,
+    refreshing: Boolean,
     query: String,
-    selectionMode: Boolean,
-    selected: SnapshotStateList<String>,
-    onRefresh: () -> Unit,
-    onMessageClick: (Message) -> Unit,
-    onLoadOlder: () -> Unit,
+    chrome: MessagesChrome,
+    actions: MessagesActions,
+    modifier: Modifier = Modifier,
 ) {
     PullToRefreshBox(
-        isRefreshing = state is MessagesUiState.Loading,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize(),
+        isRefreshing = refreshing,
+        onRefresh = actions.onRefresh,
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopStart,
     ) {
-        MessagesStateContent(
-            state = state,
-            query = query,
-            selectionMode = selectionMode,
-            selected = selected,
-            onRetry = onRefresh,
-            onMessageClick = onMessageClick,
-            onLoadOlder = onLoadOlder,
-        )
+        MessagesStateContent(state = state, query = query, chrome = chrome, actions = actions)
     }
 }
 
-/** Floating action button that opens the new-message composer. */
-@Composable
-private fun ComposeFab(onCompose: () -> Unit, modifier: Modifier = Modifier) {
-    FloatingActionButton(
-        onClick = onCompose,
-        containerColor = studAppColors().accent,
-        contentColor = Color.White,
-        // Full circle, matching the iOS compose button (not the M3 rounded-square).
-        shape = CircleShape,
-        modifier = modifier.padding(Spacing.l),
-    ) {
-        Icon(
-            Icons.AutoMirrored.Filled.Message,
-            contentDescription = stringResource(R.string.messages_compose),
-        )
-    }
-}
-
-/** Overflow action menu: Compose · Mark all read · Select · Help · Settings. */
-@Composable
-private fun MessagesOverflowMenu(
-    unread: Int,
-    markAllLabel: String,
-    onCompose: (() -> Unit)?,
-    onMarkAllRead: () -> Unit,
-    onSelect: () -> Unit,
-    onHelp: () -> Unit,
-    onOpenSettings: (() -> Unit)?,
-    showSelect: Boolean = true,
-    showMarkAll: Boolean = true,
-) {
-    StudAppHeaderActionMenu(
-        contentDescription = stringResource(R.string.messages_menu),
-    ) { dismiss ->
-        if (onCompose != null) {
-            StudAppMenuItem(
-                icon = Icons.AutoMirrored.Filled.Message,
-                text = stringResource(R.string.messages_compose),
-                onClick = {
-                    dismiss()
-                    onCompose()
-                },
-            )
-        }
-        if (unread > 0 && showMarkAll) {
-            StudAppMenuItem(
-                icon = Icons.Default.DoneAll,
-                text = markAllLabel,
-                onClick = {
-                    dismiss()
-                    onMarkAllRead()
-                },
-            )
-        }
-        if (showSelect) {
-            StudAppMenuItem(
-                icon = Icons.Default.CheckCircle,
-                text = stringResource(R.string.messages_select),
-                onClick = {
-                    dismiss()
-                    onSelect()
-                },
-            )
-        }
-        // Contextual help + settings footer, mirroring the iOS grouped menu.
-        HorizontalDivider()
-        StudAppMenuItem(
-            icon = Icons.Default.HelpOutline,
-            text = stringResource(R.string.messages_help),
-            onClick = {
-                dismiss()
-                onHelp()
-            },
-        )
-        if (onOpenSettings != null) {
-            StudAppMenuItem(
-                icon = Icons.Default.Settings,
-                text = stringResource(R.string.messages_settings),
-                onClick = {
-                    dismiss()
-                    onOpenSettings()
-                },
-            )
-        }
-    }
-}
-
-/**
- * Three-segment filter above the list: Eingang / Ausgang / Ungelesen. Mirrors
- * the iOS segmented picker – the "Ungelesen" segment carries a small brand-
- * coloured dot when there is at least one unread message. The dot answers
- * "is there anything here at all?" without a numeric badge; the list itself
- * shows the exact figure.
- */
-@Composable
-private fun MessagesFilterBar(
-    filter: MessageFilter,
-    unread: Int,
-    onSelect: (MessageFilter) -> Unit,
-) {
-    val inboxLabel = stringResource(R.string.messages_filter_inbox)
-    val sentLabel = stringResource(R.string.messages_filter_sent)
-    val unreadLabel = stringResource(R.string.messages_filter_unread)
-    StudAppSegmented(
-        selection = filter,
-        options = listOf(MessageFilter.Inbox, MessageFilter.Sent, MessageFilter.Unread),
-        onSelect = onSelect,
-        // The unread segment gets a trailing dot glyph when something is unread –
-        // independent of colour, so the cue is not colour-only.
-        label = {
-            when (it) {
-                MessageFilter.Inbox -> inboxLabel
-                MessageFilter.Sent -> sentLabel
-                MessageFilter.Unread -> if (unread > 0) "$unreadLabel •" else unreadLabel
-            }
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
-    )
-}
-
-/** Action row shown in selection mode: mark selected read / done. */
-@Composable
-private fun SelectionActionRow(canMark: Boolean, onMark: () -> Unit, onDone: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(onClick = onMark, enabled = canMark) {
-            Text(stringResource(R.string.messages_mark_all_read))
-        }
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = onDone) {
-            Text(stringResource(R.string.messages_select_done))
-        }
-    }
-}
-
-/** Loading / error / loaded-list dispatch for the messages screen. */
+/** Loading / error / unsupported / empty / list dispatch. */
 @Composable
 private fun MessagesStateContent(
     state: MessagesUiState,
     query: String,
-    selectionMode: Boolean,
-    selected: SnapshotStateList<String>,
-    onRetry: () -> Unit,
-    onMessageClick: (Message) -> Unit,
-    onLoadOlder: () -> Unit,
+    chrome: MessagesChrome,
+    actions: MessagesActions,
 ) {
-    when (val s = state) {
-        is MessagesUiState.Loading -> LoadingView()
+    when (state) {
+        is MessagesUiState.Loading -> StudAppLoadingIndicator(title = stringResource(R.string.messages_loading))
         is MessagesUiState.Unsupported -> StudAppEmptyState(
-            icon = Icons.Filled.Block,
+            icon = Icons.Outlined.Unsubscribe,
             title = stringResource(R.string.messages_unsupported_title),
             description = stringResource(R.string.messages_unsupported_desc),
         )
@@ -470,179 +363,50 @@ private fun MessagesStateContent(
             title = stringResource(R.string.messages_error_title),
             message = stringResource(R.string.messages_error_message),
             retryLabel = stringResource(R.string.messages_retry),
-            onRetry = onRetry,
+            onRetry = actions.onRefresh,
         )
-        is MessagesUiState.Loaded -> {
-            val q = query.trim()
-            val shown = if (q.isEmpty()) {
-                s.messages
-            } else {
-                s.messages.filter {
-                    it.subject.contains(q, ignoreCase = true) ||
-                        (it.senderName?.contains(q, ignoreCase = true) == true)
-                }
-            }
-            if (shown.isEmpty()) {
-                StudAppEmptyState(
-                    icon = Icons.AutoMirrored.Filled.Message,
-                    title = stringResource(R.string.messages_empty_title),
-                    description = stringResource(R.string.messages_empty_desc),
-                )
-            } else {
-                MessageList(
-                    shown = shown,
-                    searching = q.isNotEmpty(),
-                    selectionMode = selectionMode,
-                    selected = selected,
-                    onMessageClick = onMessageClick,
-                    onLoadOlder = onLoadOlder.takeIf { s.hasOlder },
-                )
-            }
-        }
+        is MessagesUiState.Loaded -> LoadedMessages(state, query, chrome, actions)
     }
 }
 
-/** Soft cap: how many rows show before the "Load more" row reveals the rest. */
-private const val SOFT_ROW_LIMIT = 5
-
-/**
- * Loaded message list with a soft cap (mirrors iOS): when not searching, only
- * the newest [SOFT_ROW_LIMIT] rows show until the user taps "Load more". A
- * search shows all matches so nothing is hidden behind the cap. Once everything
- * loaded is visible, [onLoadOlder] (when set) reads older messages from the cache.
- */
+/** The loaded list, or the matching empty state (no messages at all, or none for the search). */
 @Composable
-private fun MessageList(
-    shown: List<Message>,
-    searching: Boolean,
-    selectionMode: Boolean,
-    selected: SnapshotStateList<String>,
-    onMessageClick: (Message) -> Unit,
-    onLoadOlder: (() -> Unit)?,
+private fun LoadedMessages(
+    state: MessagesUiState.Loaded,
+    query: String,
+    chrome: MessagesChrome,
+    actions: MessagesActions,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val capped = !searching && !expanded && shown.size > SOFT_ROW_LIMIT
-    val visible = if (capped) shown.take(SOFT_ROW_LIMIT) else shown
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = bottomBarPadding()) {
-        items(visible, key = { it.id }) { msg ->
-            MessageRow(
-                msg = msg,
-                selectionMode = selectionMode,
-                isSelected = msg.id in selected,
-                onClick = {
-                    if (selectionMode) {
-                        if (msg.id in selected) selected.remove(msg.id) else selected.add(msg.id)
-                    } else {
-                        onMessageClick(msg)
-                    }
-                },
-            )
-        }
-        if (capped) {
-            item(key = "load-more") {
-                LoadMoreRow(hidden = shown.size - SOFT_ROW_LIMIT, onClick = { expanded = true })
-            }
-        } else if (onLoadOlder != null) {
-            item(key = "load-older") {
-                StudAppPrimaryButton(
-                    text = stringResource(R.string.messages_load_older),
-                    onClick = onLoadOlder,
-                    leadingIcon = Icons.Default.MoreHoriz,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.l, vertical = Spacing.s),
-                )
-            }
-        }
-    }
-}
-
-/** Filled brand button that reveals the messages hidden behind the soft cap.
- *  Mirrors the iOS Messages "load more" affordance (solid brand fill, white
- *  label) rather than a subtle text link. */
-@Composable
-private fun LoadMoreRow(hidden: Int, onClick: () -> Unit) {
-    StudAppPrimaryButton(
-        text = pluralStringResource(R.plurals.messages_load_more, hidden, hidden),
-        onClick = onClick,
-        leadingIcon = Icons.Default.MoreHoriz,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.l, vertical = Spacing.s),
-    )
-}
-
-@Composable
-private fun MessageRow(
-    msg: Message,
-    onClick: () -> Unit,
-    selectionMode: Boolean = false,
-    isSelected: Boolean = false,
-) {
-    val colors = studAppColors()
-    val openLabel = stringResource(UiR.string.ui_a11y_open_message)
-    WidgetCard(
-        cornerRadius = Radius.listRow,
-        shadowElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.l, vertical = Spacing.xs)
-            .clickable(
-                onClickLabel = if (selectionMode) null else openLabel,
-                role = Role.Button,
-                onClick = onClick,
+    val q = query.trim()
+    val shown = if (q.isEmpty()) state.messages else state.messages.filter { it.matches(q) }
+    when {
+        state.messages.isEmpty() -> StudAppEmptyState(
+            icon = Icons.Outlined.Inbox,
+            title = stringResource(R.string.messages_empty_title),
+            description = stringResource(R.string.messages_empty_desc),
+            actionLabel = stringResource(R.string.messages_empty_reload),
+            onAction = actions.onRefresh,
+        )
+        shown.isEmpty() -> StudAppEmptyState(
+            icon = Icons.Outlined.Search,
+            title = stringResource(R.string.messages_empty_search_title),
+            description = stringResource(R.string.messages_empty_search_desc),
+        )
+        else -> MessageList(
+            shown = shown,
+            searching = q.isNotEmpty(),
+            currentUserId = state.currentUserId,
+            chrome = chrome,
+            actions = actions.copy(
+                onMessageClick = { if (chrome.selectionMode) chrome.toggle(it.id) else actions.onMessageClick(it) },
             ),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selectionMode) {
-                Icon(
-                    if (isSelected) {
-                        Icons.Default.CheckCircle
-                    } else {
-                        Icons.Default.RadioButtonUnchecked
-                    },
-                    contentDescription = null,
-                    tint = if (isSelected) colors.accent else colors.onSurfaceVariant,
-                )
-                Spacer(Modifier.size(Spacing.s))
-            }
-            if (!msg.isRead) {
-                val unreadLabel = stringResource(R.string.message_unread)
-                // Status is conveyed by the dot AND the bold subject (not colour
-                // alone); the dot also carries a text label for screen readers.
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent)
-                        .semantics { contentDescription = unreadLabel },
-                )
-                Spacer(Modifier.size(Spacing.s))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = msg.subject.ifBlank { stringResource(R.string.message_unknown_sender) },
-                    // Mirrors the iOS subject row: 17pt body with a weight-only
-                    // read signal (semibold unread / regular read), full-contrast
-                    // colour either way.
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (msg.isRead) FontWeight.Normal else FontWeight.Medium,
-                    color = colors.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                msg.senderName?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(Modifier.size(Spacing.s))
-            StudAppRelativeTimestamp(epochSeconds = msg.mkdate)
-        }
+            hasOlder = state.hasOlder,
+        )
     }
 }
+
+/** Local search, like iOS: subject, sender and the plain body. */
+private fun Message.matches(query: String): Boolean =
+    subject.contains(query, ignoreCase = true) ||
+        senderName?.contains(query, ignoreCase = true) == true ||
+        body.contains(query, ignoreCase = true)
