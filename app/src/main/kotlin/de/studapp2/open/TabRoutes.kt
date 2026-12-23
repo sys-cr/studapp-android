@@ -180,6 +180,8 @@ internal fun EventsRoute(
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
     onOpenCourse: ((String) -> Unit)? = null,
+    openEventId: String? = null,
+    onEventConsumed: () -> Unit = {},
 ) {
     val vm: EventsViewModel = koinViewModel {
         org.koin.core.parameter.parametersOf(session.orgId, session.jsonApiBaseUrl)
@@ -198,5 +200,7 @@ internal fun EventsRoute(
         jsonApiBaseUrl = session.jsonApiBaseUrl,
         appPreferences = koinInject(),
         subscribeViewModel = subscribeVm,
+        openEventId = openEventId,
+        onEventConsumed = onEventConsumed,
     )
 }

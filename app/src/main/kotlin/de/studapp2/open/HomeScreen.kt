@@ -4,7 +4,9 @@
 
 package de.studapp2.open
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,15 +17,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AddBox
-import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,10 +29,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.HomeWidgetSetting
@@ -53,7 +53,6 @@ import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.theme.Spacing
-import de.studapp2.open.ui.theme.studAppColors
 import kotlinx.coroutines.launch
 
 /**
@@ -75,6 +74,7 @@ fun HomeScreen(
     onCourseAction: (courseId: String, action: CourseQuickAction) -> Unit = { _, _ -> },
     onOpenMessage: (String) -> Unit = {},
     onNavigateToBlubber: () -> Unit = {},
+    onOpenEvent: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -118,6 +118,7 @@ fun HomeScreen(
                 onNavigateToMessages = onNavigateToMessages,
                 onNavigateToRecentFiles = onNavigateToRecentFiles,
                 onOpenMessage = onOpenMessage,
+                onOpenEvent = onOpenEvent,
             ),
             onBlubberRemoved = {
                 scope.launch {
@@ -171,7 +172,6 @@ internal data class HomeActions(
  * Stateless home cover. Pieces backed by injected services (mensa widget, pin
  * editor) come in as slots so this stays free of DI lookups.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeContent(
     state: HomeContentState,
@@ -180,84 +180,109 @@ internal fun HomeContent(
     mensaWidget: @Composable () -> Unit = {},
     blubberWidget: @Composable () -> Unit = {},
     pinEditor: @Composable (onDismiss: () -> Unit) -> Unit = {},
+    initialMode: HomeMode = HomeMode.Display,
 ) {
-    var editMode by rememberSaveable { mutableStateOf(false) }
-    var showPinEditor by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(initialMode) }
+    val reordering = mode == HomeMode.Reordering
+    if (reordering) BackHandler { mode = HomeMode.Display }
 
     StudAppPageBackground(modifier = modifier) {
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
-            onRefresh = actions.onRefresh,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = bottomBarInset()),
-            ) {
-                HomeHeader(
-                    initials = state.profileInitials,
-                    avatarUrl = state.avatarUrl,
-                    editMode = editMode,
-                    onDoneEdit = { editMode = false },
-                    onAddWidget = { editMode = true },
-                    onEditQuickActions = { showPinEditor = true },
-                    onReorder = { editMode = true },
-                    onOpenSettings = actions.onOpenSettings,
-                )
-
+        Box(Modifier.fillMaxSize()) {
+            // No pull-to-refresh while arranging: the drag belongs to the handles.
+            RefreshableUnless(reordering, state.refreshing, actions.onRefresh) {
                 Column(
-                    Modifier.padding(start = Spacing.l, top = Spacing.l, end = Spacing.l),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.l),
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = bottomBarInset()),
                 ) {
-                    HomeWidgetList(
-                        config = state.widgets,
-                        editMode = editMode,
-                        state = state.ui,
-                        callbacks = actions.widgets,
-                        mensaWidget = mensaWidget,
-                        blubberWidget = blubberWidget,
-                        onPersist = actions.onPersistWidgets,
-                        mensaAvailable = state.mensaAvailable,
-                        onBlubberRemoved = actions.onBlubberRemoved,
-                        pinnedCourses = {
-                            if (state.pinned.isNotEmpty()) {
+                    HomeHeader(
+                        initials = state.profileInitials,
+                        avatarUrl = state.avatarUrl,
+                        onAddWidget = { mode = HomeMode.AddingWidget },
+                        onEditQuickActions = { mode = HomeMode.PinningCourses },
+                        onReorder = { mode = if (reordering) HomeMode.Display else HomeMode.Reordering },
+                        onOpenSettings = actions.onOpenSettings,
+                    )
+                    Column(
+                        Modifier.padding(start = Spacing.l, top = Spacing.s, end = Spacing.l),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.l),
+                    ) {
+                        HomeWidgetList(
+                            config = state.widgets,
+                            reordering = reordering,
+                            state = state.ui,
+                            callbacks = actions.widgets,
+                            mensaWidget = mensaWidget,
+                            blubberWidget = blubberWidget,
+                            onPersist = actions.onPersistWidgets,
+                            mensaAvailable = state.mensaAvailable,
+                            hasPinnedCourses = state.pinned.isNotEmpty(),
+                            pinnedCourses = {
                                 PinnedCoursesSection(
                                     pinned = state.pinned,
                                     teaching = state.teaching,
                                     onOpenCourse = actions.onOpenCourse,
                                     onCourseAction = actions.onCourseAction,
                                 )
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
+                    // Room below the last block, and for the arranging bar while it shows.
+                    Spacer(Modifier.height(if (reordering) REORDER_BAR_ROOM else Spacing.xxl))
                 }
-
-                // Pinned-courses editor – lists every enrolled course with a pin toggle.
-                if (showPinEditor) {
-                    pinEditor { showPinEditor = false }
-                }
-
-                Spacer(Modifier.height(Spacing.xxl))
             }
+            if (reordering) {
+                HomeReorderBar(
+                    onDone = { mode = HomeMode.Display },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarInset()),
+                )
+            }
+        }
+        when (mode) {
+            HomeMode.AddingWidget -> HomeWidgetAddSheet(
+                config = state.widgets,
+                mensaAvailable = state.mensaAvailable,
+                onPersist = actions.onPersistWidgets,
+                onBlubberRemoved = actions.onBlubberRemoved,
+                onDismiss = { mode = HomeMode.Display },
+            )
+            HomeMode.PinningCourses -> pinEditor { mode = HomeMode.Display }
+            else -> Unit
         }
     }
 }
 
-/** Header: profile picture (opens the settings), title, edit-done / overflow menu. */
+/** What the home cover is doing besides showing its widgets. */
+internal enum class HomeMode { Display, AddingWidget, PinningCourses, Reordering }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RefreshableUnless(
+    disabled: Boolean,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (disabled) {
+        content()
+    } else {
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+            content()
+        }
+    }
+}
+
+/** Header: profile picture (opens the settings), title, the action menu. */
 @Composable
 private fun HomeHeader(
     initials: String,
     avatarUrl: String?,
-    editMode: Boolean,
-    onDoneEdit: () -> Unit,
     onAddWidget: () -> Unit,
     onEditQuickActions: () -> Unit,
     onReorder: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val colors = studAppColors()
     StudAppMainNavBar(
         title = stringResource(R.string.home_title),
         leading = {
@@ -269,28 +294,16 @@ private fun HomeHeader(
                 modifier = Modifier.testTag("home.profile"),
             )
         },
-        trailing = {
-            if (editMode) {
-                IconButton(onClick = onDoneEdit) {
-                    Icon(
-                        imageVector = Icons.Default.Done,
-                        contentDescription = stringResource(R.string.home_edit_done),
-                        tint = colors.onBackground,
-                    )
-                }
-            } else {
-                HomeOverflowMenu(onAddWidget, onEditQuickActions, onReorder, onOpenSettings)
-            }
-        },
+        trailing = { HomeOverflowMenu(onAddWidget, onEditQuickActions, onReorder) },
     )
 }
 
+/** The iOS home menu: add widget, pin courses, arrange; help after a divider. */
 @Composable
 private fun HomeOverflowMenu(
     onAddWidget: () -> Unit,
     onEditQuickActions: () -> Unit,
     onReorder: () -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     if (showHelp) {
@@ -328,8 +341,6 @@ private fun HomeOverflowMenu(
                 onReorder()
             },
         )
-        // Divider separates the contextual help + settings footer from the
-        // widget actions, mirroring the iOS menu's grouped Hilfe/Einstellungen.
         HorizontalDivider()
         StudAppMenuItem(
             icon = Icons.AutoMirrored.Filled.HelpOutline,
@@ -339,16 +350,11 @@ private fun HomeOverflowMenu(
                 showHelp = true
             },
         )
-        StudAppMenuItem(
-            icon = Icons.Default.Settings,
-            text = stringResource(R.string.home_settings),
-            onClick = {
-                dismiss()
-                onOpenSettings()
-            },
-        )
     }
 }
+
+/** Leaves the last block above the arranging bar (hint and button). */
+private val REORDER_BAR_ROOM = 120.dp
 
 /** Only a picture from the institution's own host over https may load. */
 internal fun isInstitutionPicture(url: String, apiBaseUrl: String): Boolean {

@@ -188,7 +188,11 @@ internal fun SettingsRoute(
             val profileVm: ProfileViewModel = koinViewModel {
                 org.koin.core.parameter.parametersOf(session.orgId, session.jsonApiBaseUrl)
             }
-            ProfileCard(viewModel = profileVm, orgName = session.orgDisplayName)
+            ProfileCard(
+                viewModel = profileVm,
+                orgName = session.orgDisplayName,
+                apiBaseUrl = session.jsonApiBaseUrl,
+            )
         },
         helpOverview = { onHelpBack -> HelpOverviewScreen(onBack = onHelpBack) },
         modifier = modifier,

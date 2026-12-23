@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -62,11 +63,14 @@ fun EventsScreen(
     jsonApiBaseUrl: String = "",
     appPreferences: AppPreferences? = null,
     subscribeViewModel: CalendarSubscribeViewModel? = null,
+    openEventId: String? = null,
+    onEventConsumed: () -> Unit = {},
 ) {
     // Detail selection is kept as an id so it survives recreation; the event is
     // resolved from the loaded list.
     var selectedEventId by rememberSaveable { mutableStateOf<String?>(null) }
     var showSubscribe by rememberSaveable { mutableStateOf(false) }
+    OpenRequestedEvent(openEventId, onEventConsumed) { selectedEventId = it }
     EventsSubscribeOverlay(
         show = showSubscribe && jsonApiBaseUrl.isNotEmpty() && appPreferences != null,
         orgId = orgId,
@@ -430,5 +434,16 @@ private fun resolveSlotTap(
     when {
         target != null -> onEventResolved(target)
         courseId != null -> onOpenCourse?.invoke(courseId)
+    }
+}
+
+/** A session tapped elsewhere (the home cover) opens here directly. */
+@Composable
+private fun OpenRequestedEvent(eventId: String?, onConsumed: () -> Unit, open: (String) -> Unit) {
+    LaunchedEffect(eventId) {
+        if (eventId != null) {
+            open(eventId)
+            onConsumed()
+        }
     }
 }

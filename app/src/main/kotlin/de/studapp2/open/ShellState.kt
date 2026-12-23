@@ -34,6 +34,9 @@ internal class ShellState {
     // Tap a message in the Home "Recent messages" widget → Messages tab, detail pushed.
     var pendingMessageId by mutableStateOf<String?>(null)
 
+    // Tap a session in the Home "Upcoming events" widget → Schedule tab, detail pushed.
+    var pendingEventId by mutableStateOf<String?>(null)
+
     // Settings overlay – sits above the tab content but BELOW the bottom bar,
     // mirroring the iOS safeAreaInset footer that stays visible during pushes.
     var showSettings by mutableStateOf(false)
@@ -49,6 +52,18 @@ internal class ShellState {
 
     // A course detail opens its own channel directly, not the whole list.
     var pendingBlubberThreadId by mutableStateOf<String?>(null)
+
+    /** Settings, announcements, recent files or the chats lie over the tabs. */
+    val coverShown: Boolean get() = showSettings || showAnnouncements || showRecentFiles || showBlubber
+
+    /** Closes whichever cover is open and returns to the tab underneath. */
+    fun closeCover() {
+        showSettings = false
+        showAnnouncements = false
+        showRecentFiles = false
+        showBlubber = false
+        pendingBlubberThreadId = null
+    }
 
     fun openCourse(id: String) {
         pendingCourseId = id
@@ -81,6 +96,10 @@ internal class ShellState {
         pendingMessageId = id
         selected = TAB_MESSAGES
     }
+    fun openEvent(id: String) {
+        pendingEventId = id
+        selected = TAB_EVENTS
+    }
     fun openComposer(id: String, name: String?) {
         pendingComposeRecipientId = id
         pendingComposeRecipientName = name
@@ -107,6 +126,7 @@ private val ShellStateSaver = listSaver<ShellState, Any?>(
             it.pendingComposeRecipientId, it.pendingComposeRecipientName, it.pendingMessageId,
             it.showSettings, it.showAnnouncements,
             it.showRecentFiles, it.showBlubber, it.pendingBlubberThreadId,
+            it.pendingEventId,
         )
     },
     restore = {
@@ -124,6 +144,7 @@ private val ShellStateSaver = listSaver<ShellState, Any?>(
             showRecentFiles = it[8] as Boolean
             showBlubber = it[9] as Boolean
             pendingBlubberThreadId = it[10] as String?
+            pendingEventId = it.getOrNull(11) as String?
         }
     },
 )

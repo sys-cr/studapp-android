@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.studapp2.open.ui.theme.HitTarget
@@ -161,6 +162,7 @@ fun isClockPinned(): Boolean = LocalNowMillis.current !== SystemNowMillis
 fun StudAppRelativeTimestamp(
     epochSeconds: Long,
     modifier: Modifier = Modifier,
+    fontSize: TextUnit = 13.sp,
 ) {
     val colors = studAppColors()
     val text = DateUtils.getRelativeTimeSpanString(
@@ -169,7 +171,7 @@ fun StudAppRelativeTimestamp(
         DateUtils.MINUTE_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE,
     ).toString()
-    Text(text, modifier = modifier, fontSize = 13.sp, color = colors.onSurfaceVariant)
+    Text(text, modifier = modifier, fontSize = fontSize, color = colors.onSurfaceVariant)
 }
 
 /** Bottom action bar shown during multi-select edit mode – mirrors SwiftUI `StudAppEditModeBar`. */

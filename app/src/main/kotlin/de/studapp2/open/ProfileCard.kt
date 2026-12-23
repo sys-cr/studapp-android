@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -29,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -40,71 +37,85 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.ui.components.StudAppProfilePicture
 import de.studapp2.open.ui.components.StudAppRimSurface
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.isLargeTextScale
 import de.studapp2.open.ui.theme.studAppColors
 
 /**
- * The signed-in person at the top of the settings: initials on the accent
- * fill, name, institution, role and e-mail. Stacks below the initials at large
- * text sizes.
+ * The signed-in person at the top of the settings, as on iOS: picture (or
+ * initials on the accent fill), name, institution, role and e-mail in a rimmed
+ * surface. Stacks below the picture at large text sizes. While loading, a
+ * spinner with a line of text; on failure, a warning without the surface.
+ *
+ * @param apiBaseUrl The institution's API address; only a picture from its host loads.
  */
 @Composable
 fun ProfileCard(
     viewModel: ProfileViewModel,
     orgName: String,
     modifier: Modifier = Modifier,
+    apiBaseUrl: String = "",
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val p = profile
+    when {
+        p != null -> LoadedProfileCard(
+            p,
+            orgName,
+            p.avatarUrl?.takeIf { isInstitutionPicture(it, apiBaseUrl) },
+            modifier,
+        )
+        loading -> ProfileLoading(modifier)
+        else -> ProfileErrorState(modifier)
+    }
+}
+
+/** The card for a loaded [profile]; [pictureUrl] already cleared for the institution's host. */
+@Composable
+internal fun LoadedProfileCard(
+    profile: UserProfile,
+    orgName: String,
+    pictureUrl: String?,
+    modifier: Modifier = Modifier,
+) {
     StudAppRimSurface(modifier.fillMaxWidth().testTag("settings.profile")) {
-        Box(Modifier.padding(Spacing.l)) {
-            val p = profile
-            when {
-                p != null -> ProfileContent(p, orgName)
-                loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                }
-                else -> ProfileErrorState()
-            }
-        }
+        Box(Modifier.padding(Spacing.l)) { ProfileContent(profile, orgName, pictureUrl) }
     }
 }
 
 @Composable
-private fun ProfileContent(p: UserProfile, orgName: String) {
+private fun ProfileContent(p: UserProfile, orgName: String, pictureUrl: String?) {
     val colors = studAppColors()
     val avatar: @Composable () -> Unit = {
-        Box(
-            Modifier.size(56.dp).clip(CircleShape).background(colors.accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = p.initials,
-                color = Color.White,
-                fontSize = with(LocalDensity.current) { 20.dp.toSp() },
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        // 52 pt on iOS, scaled with the headline; the initials in headline type.
+        val size = with(LocalDensity.current) { AVATAR.toSp().toDp() }
+        StudAppProfilePicture(
+            initials = p.initials,
+            imageUrl = pictureUrl,
+            size = size,
+            initialsStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        )
     }
     val details: @Composable (Modifier) -> Unit = { detailModifier ->
-        Column(detailModifier) {
+        Column(detailModifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(
                 text = p.fullName.ifBlank { p.username },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onBackground,
                 modifier = Modifier.semantics { heading() },
             )
             if (orgName.isNotBlank()) {
-                Text(text = orgName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(text = orgName, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            Spacer(Modifier.height(Spacing.s))
-            RoleBadge(canonicalRoleRes(p.roles))
-            p.email?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(Spacing.xxs))
-                Text(text = it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                RoleBadge(canonicalRoleRes(p.roles))
+                p.email?.takeIf { it.isNotBlank() }?.let {
+                    Text(text = it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                }
             }
         }
     }
@@ -121,6 +132,26 @@ private fun ProfileContent(p: UserProfile, orgName: String) {
         }
     }
 }
+
+/** Spinner and a line of text, as on iOS. */
+@Composable
+private fun ProfileLoading(modifier: Modifier) {
+    val colors = studAppColors()
+    Row(
+        modifier.fillMaxWidth().padding(vertical = Spacing.s).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(Spacing.m))
+        Text(
+            text = stringResource(R.string.profile_loading),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+private val AVATAR = 52.dp
 
 /**
  * Resolves the single canonical Stud.IP role label, mirroring iOS's GlobalRole:
@@ -154,19 +185,19 @@ private fun RoleBadge(@StringRes labelRes: Int) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = colors.accentOnSoft,
         )
     }
 }
 
-/** Inline profile error: warning icon + title + detail, mirroring iOS. */
+/** Inline profile error: warning icon, title and detail, mirroring iOS. */
 @Composable
-private fun ProfileErrorState() {
+private fun ProfileErrorState(modifier: Modifier) {
     val colors = studAppColors()
     Row(
-        modifier = Modifier.padding(Spacing.l),
+        modifier = modifier.padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
@@ -175,17 +206,16 @@ private fun ProfileErrorState() {
             tint = colors.warning,
         )
         Spacer(Modifier.size(Spacing.s))
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(
                 text = stringResource(R.string.profile_error_title),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onBackground,
             )
-            Spacer(Modifier.height(Spacing.xxs))
             Text(
                 text = stringResource(R.string.profile_error),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant,
             )
         }

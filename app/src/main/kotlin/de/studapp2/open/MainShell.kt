@@ -4,6 +4,7 @@
 
 package de.studapp2.open
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,7 +116,10 @@ internal fun MainShell(
                 .consumeWindowInsets(padding)
                 .windowInsetsPadding(WindowInsets.ime),
         ) {
-            CompositionLocalProvider(LocalBottomBarInset provides if (keyboardOpen) 0.dp else barHeight) {
+            // Settings, announcements, recent files and the chats cover the
+            // tabs, bar included, as the iOS full-screen covers do.
+            val showsBar = !keyboardOpen && !shell.coverShown
+            CompositionLocalProvider(LocalBottomBarInset provides if (showsBar) barHeight else 0.dp) {
                 ShellContent(
                     session = session,
                     shell = shell,
@@ -123,7 +127,7 @@ internal fun MainShell(
                     onLogout = onLogout,
                 )
             }
-            if (!keyboardOpen) {
+            if (showsBar) {
                 ShellBottomBar(
                     shell = shell,
                     modifier = Modifier
@@ -323,6 +327,8 @@ private fun ShellContent(
     modifier: Modifier,
     onLogout: () -> Unit,
 ) {
+    // System back closes a cover; its own pages, composed below, go back first.
+    BackHandler(enabled = shell.coverShown) { shell.closeCover() }
     when {
         shell.showSettings -> SettingsRoute(
             session = session,
@@ -369,6 +375,8 @@ private fun ShellTab(
             modifier,
             openSettings,
             onOpenCourse = shell::openCourse,
+            openEventId = shell.pendingEventId,
+            onEventConsumed = { shell.pendingEventId = null },
         )
         ShellState.TAB_FILES -> FilesRoute(session, modifier, openSettings)
         ShellState.TAB_MESSAGES -> MessagesRoute(
@@ -413,6 +421,7 @@ private fun HomeTab(
         viewModel = homeVm,
         onOpenSettings = openSettings,
         onNavigateToEvents = { shell.selected = ShellState.TAB_EVENTS },
+        onOpenEvent = shell::openEvent,
         onNavigateToCourses = { shell.selected = ShellState.TAB_COURSES },
         onNavigateToAnnouncements = { shell.showAnnouncements = true },
         onNavigateToMessages = { shell.selected = ShellState.TAB_MESSAGES },
