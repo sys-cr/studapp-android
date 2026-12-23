@@ -4,38 +4,25 @@
 
 package de.studapp2.open.feature.files
 
-import android.text.format.DateUtils
-import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -44,6 +31,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,36 +40,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.Folder
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppEmptyState
-import de.studapp2.open.ui.components.StudAppFileTypeIcon
-import de.studapp2.open.ui.components.StudAppIconTile
-import de.studapp2.open.ui.components.StudAppIconTileSource
+import de.studapp2.open.ui.components.StudAppErrorState
+import de.studapp2.open.ui.components.StudAppHeaderActionMenu
+import de.studapp2.open.ui.components.StudAppLoadingIndicator
+import de.studapp2.open.ui.components.StudAppMainNavBar
+import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppPageBackground
-import de.studapp2.open.ui.components.StudAppSymbol
-import de.studapp2.open.ui.components.WidgetCard
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.components.bottomBarPadding
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
-import de.studapp2.open.ui.R as UiR
 
 /**
- * Browses a single folder level: its subfolders + files. When [folderId] is null
- * this is the course-root level (the course's top folders). Mirrors the iOS
- * FolderTreeView drill-down.
+ * One folder level, as iOS `FolderTreeView`: its subfolders and files as cards
+ * under "Folders" and "Files". When [folderId] is null this is the course's (or
+ * the personal area's) top level. Upload and scan sit in the header menu of a
+ * folder the server lets the person write to.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderScreen(
     viewModel: FilesViewModel,
@@ -93,26 +81,21 @@ fun FolderScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle(initialValue = false)
-    val uploadError by viewModel.uploadError.collectAsStateWithLifecycle(initialValue = false)
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val uploading by viewModel.uploading.collectAsStateWithLifecycle()
+    val uploadError by viewModel.uploadError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val triggerFolderDownload = rememberFileDownloader(viewModel, snackbarHostState)
-    if (uploadError) {
-        UploadErrorDialog(onDismiss = viewModel::clearUploadError)
-    }
+    val handler = rememberFileHandler(viewModel, snackbarHostState)
+    var preview by remember { mutableStateOf<FileRef?>(null) }
+    if (uploadError) UploadErrorDialog(onDismiss = viewModel::clearUploadError)
+    preview?.let { FilePreviewSheet(file = it, handler = handler, onDismiss = { preview = null }) }
 
     // SAF picker for upload. The blocking read + upload happen in the ViewModel.
-    val uploadPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null && folderId != null) {
-            viewModel.uploadFromUri(uri, context.contentResolver, folderId, courseId)
-        }
+    val uploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && folderId != null) viewModel.uploadFromUri(uri, context.contentResolver, folderId, courseId)
     }
-
     // Scan to folder: pages photographed with the system camera, bound into one PDF
-    // or read as text, and fed straight into the existing upload path, mirroring
-    // iOS scan-to-folder.
+    // or read as text, and fed straight into the upload path, as on iOS.
     val capture = rememberDocumentCapture(scope) { scan ->
         if (folderId != null) viewModel.uploadFromUri(scan, context.contentResolver, folderId, courseId)
     }
@@ -121,130 +104,215 @@ fun FolderScreen(
     val folders by remember(courseId, folderId) {
         if (folderId == null) viewModel.rootFolders(courseId) else viewModel.subfolders(folderId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-
     val files by remember(folderId) {
         if (folderId == null) flowOf(emptyList()) else viewModel.files(folderId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val writable by rememberWritable(viewModel, folderId)
+    var attempt by remember { mutableIntStateOf(0) }
+    val load = rememberLevelLoad(viewModel, courseId, folderId, attempt)
 
-    LaunchedEffect(courseId, folderId) {
-        if (folderId == null) viewModel.syncCourseRoot(courseId) else viewModel.syncFolder(folderId, courseId)
-    }
-
-    StudAppPageBackground(modifier = modifier) {
-        Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize()) {
-                StudAppBackButton(
-                    title = title,
-                    contentDescription = stringResource(R.string.files_back),
-                    onClick = onBack,
-                    modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs),
-                )
-                PullToRefreshBox(
-                    isRefreshing = refreshing,
-                    onRefresh = { viewModel.refresh(courseId, folderId) },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    FolderContent(
-                        folders = folders,
-                        files = files,
-                        onFolderClick = onFolderClick,
-                        onFileAction = triggerFolderDownload,
-                    )
-                }
-            }
-            val uploading by viewModel.uploading.collectAsStateWithLifecycle(initialValue = false)
-            FolderActionFabs(
-                folderId = folderId,
-                isWritable = { resolveWritable(viewModel, folderId) },
-                isUploading = uploading,
+    Box(modifier.fillMaxSize()) {
+        FolderContent(
+            state = FolderState(
+                title = title,
+                folders = folders,
+                files = files,
+                load = load,
+                canWrite = writable,
+                uploading = uploading,
+                refreshing = refreshing,
+            ),
+            actions = FolderActions(
+                onBack = onBack,
+                onFolderClick = onFolderClick,
+                onOpenFile = { preview = it },
+                onSaveFile = { handler.save(it) },
                 onUpload = { uploadPicker.launch(arrayOf("*/*")) },
                 onScan = capture::start,
-            )
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarInset()),
-            )
-        }
-    }
-}
-
-/** Server-authority writability of the current folder (false if unknown/root). */
-private suspend fun resolveWritable(
-    viewModel: FilesViewModel,
-    folderId: String?,
-): Boolean = folderId?.let { suspendCatching { viewModel.folder(it)?.isWritable }.getOrNull() } ?: false
-
-/** Empty-state-or-list body of a folder level. */
-@Composable
-private fun FolderContent(
-    folders: List<Folder>,
-    files: List<FileRef>,
-    onFolderClick: (Folder) -> Unit,
-    onFileAction: (FileRef, FileAction) -> Unit,
-) {
-    if (folders.isEmpty() && files.isEmpty()) {
-        StudAppEmptyState(
-            icon = Icons.Default.Folder,
-            title = stringResource(R.string.files_folder_empty_title),
-            description = stringResource(R.string.files_folder_empty_desc),
+                onRetry = { attempt++ },
+                onRefresh = { viewModel.refresh(courseId, folderId) },
+            ),
         )
-        return
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarInset()),
+        )
     }
-    val context = LocalContext.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = bottomBarPadding()) {
-        items(folders, key = { "d-${it.id}" }) { folder ->
-            FolderRow(folder = folder, onClick = { onFolderClick(folder) })
-        }
-        items(files, key = { "f-${it.id}" }) { file ->
-            FileRow(
-                file = file,
-                sizeText = Formatter.formatShortFileSize(context, file.size),
-                onAction = { onFileAction(file, it) },
+}
+
+/** Server authority: only a folder the server marks writable offers upload and scan. */
+@Composable
+private fun rememberWritable(viewModel: FilesViewModel, folderId: String?) = produceState(false, folderId) {
+    value = folderId?.let { suspendCatching { viewModel.folder(it)?.isWritable }.getOrNull() } ?: false
+}
+
+/** Fetches the level from the server, again on each new [attempt], and tells how that stands. */
+@Composable
+private fun rememberLevelLoad(viewModel: FilesViewModel, courseId: String, folderId: String?, attempt: Int): LevelLoad {
+    var load by remember(courseId, folderId) { mutableStateOf(LevelLoad.Loading) }
+    LaunchedEffect(courseId, folderId, attempt) {
+        load = LevelLoad.Loading
+        load = if (viewModel.syncLevel(courseId, folderId)) LevelLoad.Done else LevelLoad.Failed
+    }
+    return load
+}
+
+/** Where the server fetch of a folder level stands. */
+enum class LevelLoad { Loading, Done, Failed }
+
+/** Snapshot of one folder level for [FolderContent]. */
+data class FolderState(
+    val title: String,
+    val folders: List<Folder>,
+    val files: List<FileRef>,
+    val load: LevelLoad = LevelLoad.Done,
+    val canWrite: Boolean = false,
+    val uploading: Boolean = false,
+    val refreshing: Boolean = false,
+)
+
+/** Callbacks of [FolderContent]. */
+data class FolderActions(
+    val onBack: () -> Unit,
+    val onFolderClick: (Folder) -> Unit,
+    val onOpenFile: (FileRef) -> Unit,
+    val onSaveFile: (FileRef) -> Unit,
+    val onUpload: () -> Unit,
+    val onScan: () -> Unit,
+    val onRetry: () -> Unit,
+    val onRefresh: () -> Unit,
+)
+
+/** Stateless folder level: header with back and actions, then loading, error, empty or the cards. */
+@Composable
+fun FolderContent(state: FolderState, actions: FolderActions, modifier: Modifier = Modifier) {
+    StudAppPageBackground(modifier = modifier) {
+        Column(Modifier.fillMaxSize()) {
+            StudAppMainNavBar(
+                title = state.title,
+                titleWeight = FontWeight.Normal,
+                leading = {
+                    StudAppBackButton(
+                        title = stringResource(R.string.files_back),
+                        contentDescription = stringResource(R.string.files_back),
+                        onClick = actions.onBack,
+                    )
+                },
+                trailing = if (state.canWrite) {
+                    { FolderMenu(uploading = state.uploading, onUpload = actions.onUpload, onScan = actions.onScan) }
+                } else {
+                    null
+                },
             )
+            if (state.uploading) UploadProgress()
+            FolderBody(state, actions)
         }
     }
 }
 
-/**
- * Action FABs – only inside a folder the server marks writable (server authority,
- * mirrors iOS). A student browsing a read-only course folder sees no
- * write affordance instead of a guaranteed 403. The scan FAB sits above the upload
- * FAB, matching the iOS scan-next-to-upload layout.
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BoxScope.FolderActionFabs(
-    folderId: String?,
-    isWritable: suspend () -> Boolean,
-    isUploading: Boolean,
-    onUpload: () -> Unit,
-    onScan: () -> Unit,
-) {
-    val folderWritable by produceState(false, folderId) { value = isWritable() }
-    if (folderId == null || !folderWritable) return
-    Column(
-        horizontalAlignment = Alignment.End,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = bottomBarInset()).padding(Spacing.l),
-    ) {
-        SmallFloatingActionButton(onClick = { if (!isUploading) onScan() }) {
-            Icon(
-                Icons.Default.DocumentScanner,
-                contentDescription = stringResource(R.string.files_scan),
-            )
-        }
-        Spacer(Modifier.size(Spacing.s))
-        // Disabled while an upload runs (mirrors iOS), so a second pick can't race the
-        // first. A spinner replaces the glyph to signal the busy state.
-        FloatingActionButton(onClick = { if (!isUploading) onUpload() }) {
-            if (isUploading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+private fun FolderBody(state: FolderState, actions: FolderActions) {
+    val empty = state.folders.isEmpty() && state.files.isEmpty()
+    when {
+        empty && state.load == LevelLoad.Loading -> StudAppLoadingIndicator(
+            title = stringResource(R.string.files_loading),
+            contentDescription = stringResource(R.string.files_loading_a11y),
+        )
+        empty && state.load == LevelLoad.Failed -> StudAppErrorState(
+            title = stringResource(R.string.files_error_title),
+            message = stringResource(R.string.files_error_message),
+            retryLabel = stringResource(R.string.files_error_retry),
+            onRetry = actions.onRetry,
+        )
+        else -> PullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = actions.onRefresh,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (empty) {
+                StudAppEmptyState(
+                    icon = Icons.Outlined.FolderOpen,
+                    title = stringResource(R.string.files_folder_empty_title),
+                    description = stringResource(R.string.files_folder_empty_desc),
                 )
             } else {
-                Icon(Icons.Default.Upload, contentDescription = stringResource(R.string.files_upload))
+                FolderCards(state.folders, state.files, actions)
             }
         }
+    }
+}
+
+/** The "Folders" and "Files" sections, each a heading over its cards. */
+@Composable
+private fun FolderCards(folders: List<Folder>, files: List<FileRef>, actions: FolderActions) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = bottomBarPadding(PaddingValues(Spacing.l))) {
+        if (folders.isNotEmpty()) {
+            item(key = "h-folders") { SectionHeading(R.string.files_section_folders) }
+            items(folders, key = { "d-${it.id}" }) { folder ->
+                FolderCard(
+                    folder = folder,
+                    onClick = { actions.onFolderClick(folder) },
+                    modifier = Modifier.padding(top = CardGap),
+                )
+            }
+        }
+        if (folders.isNotEmpty() && files.isNotEmpty()) {
+            item(key = "gap") { Spacer(Modifier.height(Spacing.l)) }
+        }
+        if (files.isNotEmpty()) {
+            item(key = "h-files") { SectionHeading(R.string.files_section_files) }
+            items(files, key = { "f-${it.id}" }) { file ->
+                FileCard(
+                    file = file,
+                    onOpen = { actions.onOpenFile(file) },
+                    onSave = { actions.onSaveFile(file) },
+                    modifier = Modifier.padding(top = CardGap),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(text: Int) {
+    FilesSectionHeader(stringResource(text), Modifier.fillMaxWidth())
+}
+
+/** Header menu of a writable folder: upload (off while one runs) and scan, as on iOS. */
+@Composable
+private fun FolderMenu(uploading: Boolean, onUpload: () -> Unit, onScan: () -> Unit) {
+    StudAppHeaderActionMenu(contentDescription = stringResource(R.string.files_folder_menu)) { dismiss ->
+        StudAppMenuItem(
+            icon = Icons.Outlined.AddCircleOutline,
+            text = stringResource(R.string.files_upload),
+            enabled = !uploading,
+            onClick = {
+                dismiss()
+                onUpload()
+            },
+        )
+        StudAppMenuItem(
+            icon = Icons.Default.DocumentScanner,
+            text = stringResource(R.string.files_scan),
+            onClick = {
+                dismiss()
+                onScan()
+            },
+        )
+    }
+}
+
+/** Thin bar under the header while an upload runs. */
+@Composable
+private fun UploadProgress() {
+    val colors = studAppColors()
+    val label = stringResource(R.string.files_uploading)
+    val modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }
+    if (LocalInspectionMode.current) {
+        LinearProgressIndicator(progress = { STILL_PROGRESS }, modifier = modifier, color = colors.accent)
+    } else {
+        LinearProgressIndicator(modifier = modifier, color = colors.accent)
     }
 }
 
@@ -255,164 +323,7 @@ private fun UploadErrorDialog(onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.files_upload_error_title)) },
         text = { Text(stringResource(R.string.files_upload_error_desc)) },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.files_scan_close))
-            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.files_upload_error_ok)) }
         },
     )
-}
-
-@Composable
-private fun FolderRow(folder: Folder, onClick: () -> Unit) {
-    val colors = studAppColors()
-    // Server authority: a locked folder is not openable – disable the row and show
-    // a lock affordance (status never by colour/absence alone). Mirrors iOS.
-    val locked = !folder.isReadable
-    val openFolderLabel = stringResource(UiR.string.ui_a11y_open_folder)
-    val rowModifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs)
-        .then(
-            if (locked) {
-                Modifier
-            } else {
-                Modifier.clickable(
-                    onClickLabel = openFolderLabel,
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-            },
-        )
-    WidgetCard(modifier = rowModifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Readable folders get the brand-tinted accentSoft tile (matches iOS);
-            // a locked folder keeps a bare dimmed glyph since the muted tint already
-            // signals "not interactive".
-            if (locked) {
-                Icon(
-                    Icons.Default.Folder,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.size(28.dp),
-                )
-            } else {
-                StudAppIconTile(
-                    source = StudAppIconTileSource.StudApp(
-                        StudAppSymbol.FolderFull,
-                    ),
-                )
-            }
-            Spacer(Modifier.size(Spacing.m))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    folder.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (locked) colors.onSurfaceVariant else colors.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (locked) {
-                    Text(
-                        stringResource(R.string.files_folder_locked),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
-            if (locked) {
-                // Decorative: the visible "locked" caption above carries the state.
-                Icon(
-                    Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.size(18.dp),
-                )
-            } else {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun FileRow(
-    file: FileRef,
-    sizeText: String,
-    onAction: (FileAction) -> Unit,
-    // Folder listings show the size only (matching the reference folder rows);
-    // the recent-files lists prepend a section-relative "changed" timestamp.
-    relativeDate: Boolean = false,
-) {
-    val colors = studAppColors()
-    // Tapping the row opens the file in a viewer (download-then-ACTION_VIEW),
-    // mirroring iOS QuickLook preview; the trailing buttons share or save it.
-    val openFileLabel = stringResource(UiR.string.ui_a11y_open_file)
-    val cardModifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs)
-        .then(
-            if (file.isDownloadable) {
-                Modifier.clickable(
-                    onClickLabel = openFileLabel,
-                    role = Role.Button,
-                    onClick = { onAction(FileAction.Open) },
-                )
-            } else {
-                Modifier
-            },
-        )
-    WidgetCard(modifier = cardModifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StudAppFileTypeIcon(mimeType = file.mimeType ?: "application/octet-stream")
-            Spacer(Modifier.size(Spacing.m))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    file.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val meta = if (relativeDate) {
-                    val relative = DateUtils.getRelativeTimeSpanString(
-                        file.chdate * 1000,
-                        System.currentTimeMillis(),
-                        DateUtils.MINUTE_IN_MILLIS,
-                        DateUtils.FORMAT_ABBREV_RELATIVE,
-                    )
-                    "$relative · $sizeText"
-                } else {
-                    sizeText
-                }
-                Text(meta, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-            // Share and download affordances – only when the server marks the file
-            // downloadable; both download via the authenticated content route.
-            // A non-downloadable file shows a lock so its state is never conveyed by
-            // the mere absence of a button (status never by absence alone).
-            if (file.isDownloadable) {
-                IconButton(onClick = { onAction(FileAction.Share) }) {
-                    Icon(
-                        Icons.Default.Share,
-                        contentDescription = stringResource(R.string.files_share, file.name),
-                        tint = colors.accent,
-                    )
-                }
-                IconButton(onClick = { onAction(FileAction.Save) }) {
-                    Icon(
-                        Icons.Default.FileDownload,
-                        contentDescription = stringResource(R.string.files_download, file.name),
-                        tint = colors.accent,
-                    )
-                }
-            } else {
-                Icon(
-                    Icons.Default.Lock,
-                    contentDescription = stringResource(R.string.files_not_downloadable),
-                    tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.size(18.dp).padding(end = Spacing.s),
-                )
-            }
-        }
-    }
 }

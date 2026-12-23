@@ -36,103 +36,104 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 
-/** How a download ended, so the caller can pick the matching snackbar. */
-private enum class DownloadOutcome { HandedOver, Saved, NoViewer, Failed }
-
 /**
- * Returns a handler that downloads a file through the app's own hardened client.
- * [FileAction.Open] and [FileAction.Share] store it in app-private cache and hand
- * it to a viewer, or to the app picked in the system share sheet, through the
- * FileProvider; [FileAction.Save] saves it to the public Downloads collection.
- * Every action downloads afresh, so a share always carries the current version.
- * Saving runs in the view model's scope so it survives leaving the screen, and
- * reports progress and the result as a system notification (the permission is
- * asked for on the first save). The MIME type comes from the file extension,
- * never from the server. The snackbar mirrors the outcome while the screen is open.
+ * What the Files screens do with a file, through the app's own hardened client.
+ *
+ * [fetch] downloads a file into app-private cache for the preview, from where
+ * [view] hands it to a viewer and [share] to the app picked in the system share
+ * sheet, both through the FileProvider. [save] keeps a copy in the public
+ * Downloads collection; it runs in the view model's scope so it survives leaving
+ * the screen, and reports progress and the result as a system notification (the
+ * permission is asked for on the first save) and in the snackbar while the
+ * screen is open. The MIME type comes from the file extension, never from the server.
  */
+internal class FileHandler(
+    private val context: Context,
+    private val viewModel: FilesViewModel,
+    private val requestSave: (FileRef, (Boolean) -> Unit) -> Unit,
+    private val shareTitle: String,
+) {
+    /** Downloads [file] into app-private cache; null when that failed. */
+    suspend fun fetch(file: FileRef): File? {
+        viewModel.recordFileOpen(file.id)
+        var target: File? = null
+        val ok = viewModel.download(file) { name ->
+            val dir = File(context.cacheDir, "$FILES_OPEN_CACHE_DIR/${file.id.replace(UNSAFE_ID, "_")}")
+                .apply { mkdirs() }
+            File(dir, name).also { target = it }.outputStream()
+        }
+        return target.takeIf { ok }
+    }
+
+    /** Opens [local] in a viewer app; false when no app can show it. */
+    fun view(local: File): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uriFor(local), mimeTypeFor(local.name))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    /** Offers [local] in the system share sheet. */
+    fun share(local: File) {
+        runCatching { context.startActivity(shareChooserIntent(uriFor(local), mimeTypeFor(local.name), shareTitle)) }
+    }
+
+    /** Saves [file] to Downloads; [onResult] learns whether that worked. */
+    fun save(file: FileRef, onResult: (Boolean) -> Unit = {}) = requestSave(file, onResult)
+
+    private fun uriFor(local: File): Uri =
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", local)
+}
+
+/** The [FileHandler] of a Files screen; save outcomes show in [snackbar]. */
 @Composable
-internal fun rememberFileDownloader(
-    viewModel: FilesViewModel,
-    snackbar: SnackbarHostState,
-): (file: FileRef, action: FileAction) -> Unit {
+internal fun rememberFileHandler(viewModel: FilesViewModel, snackbar: SnackbarHostState): FileHandler {
     val context = LocalContext.current
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
     val notifier = remember(appContext) { DownloadNotifier(appContext) }
-    var pendingSave by remember { mutableStateOf<FileRef?>(null) }
-    val messages = DownloadMessages(
-        loading = stringResource(R.string.files_download_loading),
-        saved = stringResource(R.string.files_download_saved),
-        noViewer = stringResource(R.string.files_open_no_app),
-        failed = stringResource(R.string.files_download_failed),
-        retry = stringResource(R.string.files_download_retry),
-    )
+    var pendingSave by remember { mutableStateOf<Pair<FileRef, (Boolean) -> Unit>?>(null) }
+    val saved = stringResource(R.string.files_download_saved)
+    val failed = stringResource(R.string.files_download_failed)
+    val retry = stringResource(R.string.files_download_retry)
     val shareTitle = stringResource(R.string.files_share_chooser)
 
-    fun report(outcome: DownloadOutcome, retry: () -> Unit) {
-        scope.launch { snackbar.showOutcome(outcome, messages, retry) }
-    }
-
-    fun open(file: FileRef) {
-        viewModel.recordFileOpen(file.id)
-        scope.launch {
-            launch { snackbar.showSnackbar(messages.loading, duration = SnackbarDuration.Short) }
-            report(downloadAndHandOver(context, viewModel, file, shareTitle = null)) { open(file) }
-        }
-    }
-
-    fun share(file: FileRef) {
-        scope.launch {
-            launch { snackbar.showSnackbar(messages.loading, duration = SnackbarDuration.Short) }
-            report(downloadAndHandOver(context, viewModel, file, shareTitle)) { share(file) }
-        }
-    }
-
-    fun save(file: FileRef) {
-        scope.launch { snackbar.showSnackbar(messages.loading, duration = SnackbarDuration.Short) }
+    fun save(file: FileRef, onResult: (Boolean) -> Unit) {
         viewModel.viewModelScope.launch {
-            report(saveWithNotification(appContext, viewModel, notifier, file)) { save(file) }
+            val ok = saveWithNotification(appContext, viewModel, notifier, file)
+            onResult(ok)
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                if (ok) {
+                    snackbar.showSnackbar(saved)
+                } else {
+                    val result = snackbar.showSnackbar(failed, actionLabel = retry, duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) save(file, onResult)
+                }
+            }
         }
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Saved either way; without the permission the snackbar is the only feedback.
-        pendingSave?.let(::save)
+        pendingSave?.let { (file, onResult) -> save(file, onResult) }
         pendingSave = null
     }
 
-    return { file, action ->
-        when {
-            action == FileAction.Open -> open(file)
-            action == FileAction.Share -> share(file)
-            hasNotificationPermission(context) -> save(file)
-            else -> {
-                pendingSave = file
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-}
-
-/** Mirrors [outcome] in the snackbar; a failure offers [retry]. */
-private suspend fun SnackbarHostState.showOutcome(
-    outcome: DownloadOutcome,
-    messages: DownloadMessages,
-    retry: () -> Unit,
-) {
-    currentSnackbarData?.dismiss()
-    when (outcome) {
-        DownloadOutcome.HandedOver -> Unit
-        DownloadOutcome.Saved -> showSnackbar(messages.saved)
-        DownloadOutcome.NoViewer -> showSnackbar(messages.noViewer, duration = SnackbarDuration.Long)
-        DownloadOutcome.Failed -> {
-            val result = showSnackbar(
-                message = messages.failed,
-                actionLabel = messages.retry,
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) retry()
-        }
+    return remember(context, viewModel, shareTitle) {
+        FileHandler(
+            context = context,
+            viewModel = viewModel,
+            requestSave = { file, onResult ->
+                if (hasNotificationPermission(context)) {
+                    save(file, onResult)
+                } else {
+                    pendingSave = file to onResult
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            shareTitle = shareTitle,
+        )
     }
 }
 
@@ -147,7 +148,7 @@ private suspend fun saveWithNotification(
     viewModel: FilesViewModel,
     notifier: DownloadNotifier,
     file: FileRef,
-): DownloadOutcome {
+): Boolean {
     notifier.started(file.id, file.name)
     val saved = try {
         saveToDownloads(context, viewModel, file)
@@ -157,53 +158,15 @@ private suspend fun saveWithNotification(
     }
     return if (saved != null) {
         notifier.saved(file.id, file.name, saved.uri, saved.mimeType)
-        DownloadOutcome.Saved
+        true
     } else {
         notifier.failed(file.id, file.name)
-        DownloadOutcome.Failed
+        false
     }
 }
 
 /** A file stored in the public Downloads collection. */
 private data class SavedFile(val uri: Uri, val mimeType: String)
-
-private data class DownloadMessages(
-    val loading: String,
-    val saved: String,
-    val noViewer: String,
-    val failed: String,
-    val retry: String,
-)
-
-/**
- * Downloads [file] into app-private cache and hands it on: to a viewer, or with
- * a [shareTitle] to the system share sheet.
- */
-private suspend fun downloadAndHandOver(
-    context: Context,
-    viewModel: FilesViewModel,
-    file: FileRef,
-    shareTitle: String?,
-): DownloadOutcome {
-    var target: File? = null
-    val ok = viewModel.download(file) { name ->
-        val dir = File(context.cacheDir, "$FILES_OPEN_CACHE_DIR/${file.id.replace(UNSAFE_ID, "_")}").apply { mkdirs() }
-        File(dir, name).also { target = it }.outputStream()
-    }
-    val downloaded = target
-    if (!ok || downloaded == null) return DownloadOutcome.Failed
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", downloaded)
-    val mimeType = mimeTypeFor(downloaded.name)
-    val intent = if (shareTitle != null) {
-        shareChooserIntent(uri, mimeType, shareTitle)
-    } else {
-        Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mimeType)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    return runCatching { context.startActivity(intent) }
-        .fold(onSuccess = { DownloadOutcome.HandedOver }, onFailure = { DownloadOutcome.NoViewer })
-}
 
 /**
  * The system share sheet for one file behind a FileProvider [uri]. The stream
