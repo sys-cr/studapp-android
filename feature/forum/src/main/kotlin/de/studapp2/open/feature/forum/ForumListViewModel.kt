@@ -27,8 +27,26 @@ enum class ForumListEmpty { NoThreads, NoMatches, NothingUnread, OnlyHidden }
  *
  * @property postingsCount The server's count without the stored postings of hidden people.
  * @property unreadCount The server's unread count, never above [postingsCount].
+ * @property courseTitle The thread's course, where the list spans several.
  */
-data class ForumThreadItem(val thread: ForumDiscussion, val postingsCount: Int, val unreadCount: Int)
+data class ForumThreadItem(
+    val thread: ForumDiscussion,
+    val postingsCount: Int,
+    val unreadCount: Int,
+    val courseTitle: String? = null,
+) {
+    internal companion object {
+        /** [thread] without the [hiddenPostings] stored of hidden people. */
+        fun of(thread: ForumDiscussion, hiddenPostings: Int, courseTitle: String? = null): ForumThreadItem {
+            val postings = (thread.postingsCount - hiddenPostings).coerceAtLeast(0)
+            return ForumThreadItem(thread, postings, thread.unreadCount.coerceAtMost(postings), courseTitle)
+        }
+    }
+}
+
+/** Whether the title or the person who started the thread contains [needle]. */
+internal fun ForumDiscussion.matches(needle: String): Boolean =
+    title.contains(needle, ignoreCase = true) || authorName?.contains(needle, ignoreCase = true) == true
 
 /** What stands below the search field. */
 sealed interface ForumListContent {
@@ -142,13 +160,8 @@ class ForumListViewModel(
         return ForumListContent.Threads(shown, empty, isStale)
     }
 
-    private fun ForumDiscussion.matches(needle: String): Boolean =
-        title.contains(needle, ignoreCase = true) || authorName?.contains(needle, ignoreCase = true) == true
-
-    private fun item(thread: ForumDiscussion): ForumThreadItem {
-        val postings = (thread.postingsCount - (hiddenPostings[thread.id] ?: 0)).coerceAtLeast(0)
-        return ForumThreadItem(thread, postings, thread.unreadCount.coerceAtMost(postings))
-    }
+    private fun item(thread: ForumDiscussion): ForumThreadItem =
+        ForumThreadItem.of(thread, hiddenPostings[thread.id] ?: 0)
 
     private fun order(sort: ForumSort): Comparator<ForumDiscussion> =
         compareByDescending<ForumDiscussion> { it.isSticky }

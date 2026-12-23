@@ -4,6 +4,7 @@
 
 package de.studapp2.open.data.persistence.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import de.studapp2.open.core.domain.forum.ForumDiscussion
@@ -32,6 +33,8 @@ data class ForumDiscussionEntity(
     val recentActivity: Long?,
     val mkdate: Long,
     val chdate: Long,
+    @ColumnInfo(defaultValue = "0") val isMine: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isSubscribed: Boolean = false,
 ) {
     fun toDomain() = ForumDiscussion(
         id = id,
@@ -48,6 +51,8 @@ data class ForumDiscussionEntity(
         recentActivity = recentActivity,
         mkdate = mkdate,
         chdate = chdate,
+        isMine = isMine,
+        isSubscribed = isSubscribed,
     )
 
     companion object {
@@ -66,6 +71,8 @@ data class ForumDiscussionEntity(
             recentActivity = discussion.recentActivity,
             mkdate = discussion.mkdate,
             chdate = discussion.chdate,
+            isMine = discussion.isMine,
+            isSubscribed = discussion.isSubscribed,
         )
     }
 }

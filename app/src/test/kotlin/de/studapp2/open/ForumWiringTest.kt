@@ -9,6 +9,8 @@ import de.studapp2.open.core.domain.Organization
 import de.studapp2.open.di.appModule
 import de.studapp2.open.feature.forum.ForumListContent
 import de.studapp2.open.feature.forum.ForumListViewModel
+import de.studapp2.open.feature.forum.ForumOverviewContent
+import de.studapp2.open.feature.forum.ForumOverviewViewModel
 import de.studapp2.open.feature.forum.ForumThreadContent
 import de.studapp2.open.feature.forum.ForumThreadViewModel
 import de.studapp2.open.storage.FakeAndroidKeyStore
@@ -49,6 +51,8 @@ class ForumWiringTest {
         assertEquals(ForumListContent.Loading, list.state.value.content)
         val thread = koin.get<ForumThreadViewModel> { parametersOf("org", BASE, "c1", "d1") }
         assertEquals(ForumThreadContent.Loading, thread.state.value.content)
+        val overview = koin.get<ForumOverviewViewModel> { parametersOf("org", BASE) }
+        assertEquals(ForumOverviewContent.Loading, overview.state.value.content)
     }
 
     @Test
@@ -71,6 +75,9 @@ class ForumWiringTest {
         assertEquals("dispatch.php/course/forum/index?cid=c1", forumWebPathOf(site.copy(studipVersion = "6.0.3"), "c1"))
         assertNull(forumWebPathOf(site.copy(studipVersion = "6.1"), "c1"))
         assertNull(forumWebPathOf(site, "c1"))
+        assertTrue(isForumOverviewAvailable(site))
+        assertFalse(isForumOverviewAvailable(site.copy(studipVersion = "6.0.3")))
+        assertFalse(isForumOverviewAvailable(site.copy(switchedOff = setOf("forum"))))
     }
 
     private companion object {

@@ -27,6 +27,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   stehen offline bereit und verschwinden beim Abmelden; die Datenauskunft führt
   sie auf. Gibt das Stud.IP das Forum nicht frei oder ist es älter, führt die
   App zum Forum im Browser.
+- Die Kachel „Forum“ über der Veranstaltungsliste zeigt die Diskussionen aller
+  aktuellen Veranstaltungen in einer Liste, die neuesten zuerst. Sie lässt sich
+  auf Diskussionen eingrenzen, in denen du geschrieben oder die du in Stud.IP
+  abonniert hast.
 - Stud.IP-Instanzen unter einem Pfad, etwa `https://beispiel.de/studip/`,
   lassen sich verbinden: über den QR-Code, den Connect-Link mit dem neuen
   Parameter `path` und die Adresseingabe (`beispiel.de/studip`). Die App fragt
@@ -350,6 +354,9 @@ project follows [Semantic Versioning](https://semver.org/).
   Discussions you have read are available offline and are removed when you sign
   out; the data export lists them. Where the Stud.IP does not offer the forum or
   is older, the app leads to it in the browser.
+- The "Forum" tile above the course list shows the discussions of all current
+  courses in one list, newest first. It can be narrowed down to discussions you
+  have posted in or subscribed to in Stud.IP.
 - Stud.IP instances below a path, such as `https://example.org/studip/`, can
   be connected: by QR code, by the connect link with the new `path` parameter
   and by typing the address (`example.org/studip`). The app asks for the

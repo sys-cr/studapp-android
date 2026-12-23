@@ -4,6 +4,7 @@
 
 package de.studapp2.open
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import de.studapp2.open.core.domain.Organization
@@ -12,9 +13,12 @@ import de.studapp2.open.core.domain.forum.ForumWebLink
 import de.studapp2.open.core.domain.isSwitchedOff
 import de.studapp2.open.feature.forum.ForumCourseCard
 import de.studapp2.open.feature.forum.ForumListViewModel
+import de.studapp2.open.feature.forum.ForumOverviewCard
+import de.studapp2.open.feature.forum.ForumOverviewRoot
 import de.studapp2.open.feature.forum.ForumRoot
 import de.studapp2.open.feature.forum.ForumThreadViewModel
 import de.studapp2.open.feature.forum.ForumViewModels
+import de.studapp2.open.ui.theme.Spacing
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -39,6 +43,45 @@ internal fun ForumCourseCardHost(
 ) {
     if (!isForumAvailable(organization)) return
     ForumCourseCard { forumWebPathOf(organization, courseId)?.let(openWebPath) ?: onOpen() }
+}
+
+/**
+ * Whether the course list leads to the forums of all courses: not where the
+ * site switched the forum off, nor before Stud.IP 6.1, where the app cannot read any.
+ */
+internal fun isForumOverviewAvailable(organization: Organization?): Boolean =
+    isForumAvailable(organization) && ForumWebLink.hasRedesignedForum(organization?.studipVersion)
+
+/** The way into the overview, set like the course rows below it. */
+@Composable
+internal fun ForumOverviewCardHost(onOpen: () -> Unit) {
+    ForumOverviewCard(onOpen, Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs))
+}
+
+/**
+ * The forums of all current courses.
+ *
+ * @param openWebPath Opens a path below the site's web root in the browser.
+ */
+@Composable
+internal fun ForumOverviewRoute(
+    session: SessionState,
+    organization: Organization?,
+    openWebPath: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ForumOverviewRoot(
+        viewModel = koinViewModel(key = "forum-overview-${session.orgId}") {
+            parametersOf(session.orgId, session.jsonApiBaseUrl)
+        },
+        threadModel = { courseId, discussionId -> rememberForumViewModels(session, courseId).thread(discussionId) },
+        onOpenWeb = { courseId ->
+            ForumWebLink.path(courseId, organization?.studipVersion)?.let { path -> { openWebPath(path) } }
+        },
+        onClose = onClose,
+        modifier = modifier,
+    )
 }
 
 /** The forum's web path where only the website has it; null where the app opens it itself. */

@@ -10,16 +10,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import de.studapp2.open.ForumOverviewCardHost
 import de.studapp2.open.core.domain.forum.ForumDiscussion
 import de.studapp2.open.core.domain.forum.ForumPosting
 import de.studapp2.open.core.domain.forum.ForumQuote
 import de.studapp2.open.core.domain.forum.ForumReactionTally
+import de.studapp2.open.feature.courses.CoursesUiState
+import de.studapp2.open.feature.courses.MyCoursesContent
 import de.studapp2.open.feature.forum.ForumCourseCard
 import de.studapp2.open.feature.forum.ForumListActions
 import de.studapp2.open.feature.forum.ForumListContent
 import de.studapp2.open.feature.forum.ForumListContentView
 import de.studapp2.open.feature.forum.ForumListUiState
+import de.studapp2.open.feature.forum.ForumOverviewActions
+import de.studapp2.open.feature.forum.ForumOverviewContent
+import de.studapp2.open.feature.forum.ForumOverviewContentView
+import de.studapp2.open.feature.forum.ForumOverviewEmpty
+import de.studapp2.open.feature.forum.ForumOverviewUiState
 import de.studapp2.open.feature.forum.ForumPostingItem
+import de.studapp2.open.feature.forum.ForumScope
 import de.studapp2.open.feature.forum.ForumThreadActions
 import de.studapp2.open.feature.forum.ForumThreadContent
 import de.studapp2.open.feature.forum.ForumThreadContentView
@@ -42,6 +51,54 @@ class ForumSnapshotTest {
         ForumListContentView(
             state = ForumListUiState(ForumListContent.Threads(threads(), empty = null, isStale = true)),
             actions = ForumListActions(),
+        )
+    }
+
+    @Test
+    fun forumOverview() = snapshotMatrix("forum_overview") {
+        val courses = listOf("Analysis II", "Softwaretechnik", "Lerngruppe Statistik")
+        ForumOverviewContentView(
+            state = ForumOverviewUiState(
+                content = ForumOverviewContent.Threads(
+                    threads().zip(courses) { item, course -> item.copy(courseTitle = course) },
+                    empty = null,
+                    webOnlyCourses = 2,
+                ),
+            ),
+            actions = ForumOverviewActions(),
+        )
+    }
+
+    @Test
+    fun forumOverviewNothingSubscribed() = snapshotMatrix("forum_overview_empty") {
+        ForumOverviewContentView(
+            state = ForumOverviewUiState(
+                content = ForumOverviewContent.Threads(
+                    emptyList(),
+                    ForumOverviewEmpty.NothingSubscribed,
+                    webOnlyCourses = 1,
+                ),
+                scope = ForumScope.Subscribed,
+            ),
+            actions = ForumOverviewActions(),
+        )
+    }
+
+    @Test
+    fun forumOverviewWebOnly() = snapshotMatrix("forum_overview_web_only") {
+        ForumOverviewContentView(ForumOverviewUiState(ForumOverviewContent.WebOnly), ForumOverviewActions())
+    }
+
+    @Test
+    fun coursesWithForum() = snapshotMatrix("courses_forum_card") {
+        MyCoursesContent(
+            state = CoursesUiState.Loaded(SnapshotFixtures.courses),
+            semesters = listOf(SnapshotFixtures.semester),
+            selectedSemester = SnapshotFixtures.semester,
+            onSemesterSelect = {},
+            onRefresh = {},
+            onCourseClick = {},
+            header = { ForumOverviewCardHost(onOpen = {}) },
         )
     }
 

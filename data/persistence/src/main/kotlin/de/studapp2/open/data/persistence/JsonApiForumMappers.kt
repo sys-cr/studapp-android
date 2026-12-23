@@ -22,14 +22,15 @@ import kotlinx.serialization.json.intOrNull
  * meta; [typeNames] come from [forumTypeNames].
  *
  * The `user` relationship is left alone on purpose: it names who started the
- * thread even when the opening posting is anonymous. [opener] carries over what
- * the opening posting told, see [ForumDiscussion.authorId].
+ * thread even when the opening posting is anonymous. [known] is the thread as
+ * stored before; what the list does not tell carries over from it: who opened
+ * the thread (see [ForumDiscussion.authorId]) and the person's own marks.
  */
 fun JsonApiResourceObject.toForumDiscussion(
     orgId: String,
     courseId: String,
     typeNames: Map<String, String> = emptyMap(),
-    opener: ForumDiscussion? = null,
+    known: ForumDiscussion? = null,
 ): ForumDiscussion? {
     if (type != "forum-discussions") return null
     val attrs = attributes ?: return null
@@ -40,15 +41,31 @@ fun JsonApiResourceObject.toForumDiscussion(
         title = jsonStr(attrs["title"]).orEmpty(),
         isSticky = attrs.flag("sticky"),
         isClosed = jsonStr(attrs["closed-at"]) != null,
-        authorId = opener?.authorId,
-        authorName = opener?.authorName,
+        authorId = known?.authorId,
+        authorName = known?.authorName,
         typeName = relId("discussion-type")?.let(typeNames::get),
         postingsCount = meta.count("postings-count"),
         unreadCount = meta.count("unread-postings-count"),
         recentActivity = stamp(meta?.get("recent-activity")),
         mkdate = stamp(attrs["mkdate"]) ?: 0L,
         chdate = stamp(attrs["chdate"]) ?: 0L,
+        isMine = known?.isMine ?: false,
+        isSubscribed = known?.isSubscribed ?: false,
     )
+}
+
+/** The topic a `forum-discussions` resource belongs to. */
+fun JsonApiResourceObject.forumTopicId(): String? = relId("topic")
+
+/**
+ * What the person subscribed to: the id of a thread or a topic, with whether
+ * its notifications are on. Null for another type, or without the subject,
+ * which only arrives when it was asked for with `include=subject`.
+ */
+fun JsonApiResourceObject.toForumSubscription(): Pair<String, Boolean>? {
+    if (type != "forum-subscriptions") return null
+    val subject = relId("subject") ?: return null
+    return subject to (jsonStr(attributes?.get("notification-type")) != "none")
 }
 
 /**

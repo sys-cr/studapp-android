@@ -116,6 +116,74 @@ class ForumSyncServiceTest {
     }
 
     @Test
+    fun `the overview marks threads the person wrote in and subscribed to`() = runTest {
+        forum = marks(mine = true, subscriptions = subscription(TOPIC, "all"))
+
+        assertEquals(ForumSyncResult.Synced, service.syncMarkedDiscussions(COURSE, ORG))
+
+        val thread = discussions.stored.single()
+        assertTrue(thread.isMine && thread.isSubscribed)
+        assertEquals(listOf(AUTHOR), requests.mapNotNull { it.url.parameters["filter[user-ids]"] })
+        val asked = requests.single { "forum-subscriptions" in it.url.encodedPath }
+        assertEquals("subject", asked.url.parameters["include"])
+
+        // The course's own list does not ask for the marks, and keeps them.
+        requests.clear()
+        service.syncDiscussions(COURSE, ORG)
+        assertEquals(1, requests.size)
+        assertTrue(discussions.stored.single().run { isMine && isSubscribed })
+    }
+
+    @Test
+    fun `switching a thread off outweighs its subscribed topic`() = runTest {
+        forum = marks(mine = false, "${subscription(TOPIC, "all")},${subscription(DISCUSSION, "none")}")
+
+        service.syncMarkedDiscussions(COURSE, ORG)
+
+        assertFalse(discussions.stored.single().run { isMine || isSubscribed })
+    }
+
+    @Test
+    fun `marks the server does not tell stay as they were`() = runTest {
+        forum = marks(mine = true, subscription(DISCUSSION, "replies_only"))
+        service.syncMarkedDiscussions(COURSE, ORG)
+        forum = { request ->
+            val isMark = "forum-subscriptions" in request.url.encodedPath ||
+                "filter[user-ids]" in request.url.parameters
+            if (isMark) error(HttpStatusCode.Forbidden) else ok(request)
+        }
+
+        assertEquals(ForumSyncResult.Synced, service.syncMarkedDiscussions(COURSE, ORG))
+
+        assertTrue(discussions.stored.single().run { isMine && isSubscribed })
+    }
+
+    @Test
+    fun `an empty forum costs the overview one request`() = runTest {
+        forum = { json("""{"data":[]}""") }
+
+        assertEquals(ForumSyncResult.Synced, service.syncMarkedDiscussions(COURSE, ORG))
+
+        assertEquals(1, requests.size)
+    }
+
+    /** The recorded thread, with the answers that say what the person has to do with it. */
+    private fun marks(
+        mine: Boolean,
+        subscriptions: String,
+    ): suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { request ->
+        when {
+            "forum-subscriptions" in request.url.encodedPath -> json("""{"data":[$subscriptions]}""")
+            "filter[user-ids]" in request.url.parameters && !mine -> json("""{"data":[]}""")
+            else -> ok(request)
+        }
+    }
+
+    private fun subscription(subject: String, notification: String) =
+        """{"type":"forum-subscriptions","id":"$subject","attributes":{"notification-type":"$notification"},""" +
+            """"relationships":{"subject":{"data":{"type":"forum-topics","id":"$subject"}}}}"""
+
+    @Test
     fun `a denied forum drops what was stored of the course`() = runTest {
         service.syncDiscussions(COURSE, ORG)
         forum = { error(HttpStatusCode.Forbidden) }
@@ -330,6 +398,7 @@ class ForumSyncServiceTest {
         .getValue(name).jsonObject.getValue("data").jsonObject.getValue("id").jsonPrimitive.content
 
     private companion object {
+        const val TOPIC = "70000000000000000000000000000001"
         const val ORG = "studip.example.org"
 
         /** Text of the second recorded posting. */

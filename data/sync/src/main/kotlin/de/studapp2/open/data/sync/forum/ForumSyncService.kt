@@ -4,6 +4,7 @@
 
 package de.studapp2.open.data.sync.forum
 
+import de.studapp2.open.core.domain.forum.ForumDiscussion
 import de.studapp2.open.core.domain.forum.ForumMarkup
 import de.studapp2.open.core.domain.forum.ForumPosting
 import de.studapp2.open.core.domain.forum.ForumQuote
@@ -12,16 +13,21 @@ import de.studapp2.open.core.repository.ForumPostingRepository
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
+import de.studapp2.open.data.jsonapi.JsonApiResourceObject
 import de.studapp2.open.data.jsonapi.holdingProblemNotices
+import de.studapp2.open.data.jsonapi.withoutProblemNotices
 import de.studapp2.open.data.persistence.ForumIncluded
+import de.studapp2.open.data.persistence.forumTopicId
 import de.studapp2.open.data.persistence.forumTypeNames
 import de.studapp2.open.data.persistence.toForumDiscussion
 import de.studapp2.open.data.persistence.toForumPosting
 import de.studapp2.open.data.persistence.toForumReaction
+import de.studapp2.open.data.persistence.toForumSubscription
 import de.studapp2.open.data.persistence.userDisplayName
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /** What a read of the forum came to. */
 enum class ForumSyncResult {
@@ -81,29 +87,73 @@ class ForumSyncService(
     private val discussions: ForumDiscussionRepository,
     private val postings: ForumPostingRepository,
 ) {
-    private val syncLock = Mutex()
+    private val courseLocks = ConcurrentHashMap<String, Mutex>()
     private var openReply: OpenReply? = null
 
     /** The signed-in person's id, or null while the server cannot be asked. */
     suspend fun currentUserId(): String? = client.currentUserId()
 
     /** Replaces the stored threads of [courseId]. */
-    suspend fun syncDiscussions(courseId: String, orgId: String): ForumSyncResult = read(
+    suspend fun syncDiscussions(courseId: String, orgId: String): ForumSyncResult =
+        syncThreads(courseId, orgId, withMarks = false)
+
+    /**
+     * Replaces the stored threads of [courseId] and notes in which of them the
+     * person wrote and which they subscribed to. A mark the server does not
+     * tell right now stays as it was.
+     */
+    suspend fun syncMarkedDiscussions(courseId: String, orgId: String): ForumSyncResult =
+        syncThreads(courseId, orgId, withMarks = true)
+
+    private suspend fun syncThreads(courseId: String, orgId: String, withMarks: Boolean): ForumSyncResult = read(
         courseId = courseId,
         orgId = orgId,
         onMissing = { discussions.deleteCourse(courseId, orgId) },
     ) {
         val (resources, included) = fetchAll(
             "/courses/$courseId/forum-discussions",
-            include = "discussion-type",
+            mapOf("include" to "discussion-type"),
         )
         val typeNames = forumTypeNames(included)
         val known = discussions.ofCourse(courseId, orgId).associateBy { it.id }
+        // An empty forum has nothing to mark, so it costs one request.
+        val marks = if (withMarks && resources.isNotEmpty()) fetchMarks(courseId, resources) else Marks()
         discussions.reconcile(
-            resources.mapNotNull { it.toForumDiscussion(orgId, courseId, typeNames, known[it.id]) },
+            resources.mapNotNull { resource ->
+                resource.toForumDiscussion(orgId, courseId, typeNames, known[resource.id])?.let(marks::applyTo)
+            },
             courseId,
             orgId,
         )
+    }
+
+    private suspend fun fetchMarks(courseId: String, threads: List<JsonApiResourceObject>): Marks {
+        val userId = currentUserId()
+        val mine = userId?.let {
+            optional { fetchAll("/courses/$courseId/forum-discussions", mapOf("filter[user-ids]" to it)).first }
+        }
+        val subscriptions = optional {
+            fetchAll("/courses/$courseId/forum-subscriptions", mapOf("include" to "subject")).first
+        }
+        val switched = subscriptions?.mapNotNull { it.toForumSubscription() }?.toMap()
+        return Marks(
+            mine = mine?.mapTo(mutableSetOf()) { it.id },
+            // A subscription to the thread itself outweighs the one to its topic.
+            subscribed = switched?.let { on ->
+                threads.filter { on[it.id] ?: on[it.forumTopicId()] ?: false }.mapTo(mutableSetOf()) { it.id }
+            },
+        )
+    }
+
+    /** The answer to a request the list can do without; a failure is not worth a notice. */
+    private suspend fun <T> optional(request: suspend () -> T): T? = withoutProblemNotices {
+        try {
+            request()
+        } catch (_: JsonApiException) {
+            null
+        } catch (_: IOException) {
+            null
+        }
     }
 
     /** Replaces the stored postings of a thread. The server marks them read. */
@@ -111,7 +161,7 @@ class ForumSyncService(
         read(courseId, orgId, onMissing = { postings.deleteDiscussion(discussionId, orgId) }) {
             val (resources, included) = fetchAll(
                 "/forum-discussions/$discussionId/postings",
-                include = "author,reactions",
+                mapOf("include" to "author,reactions"),
             )
             val userId = currentUserId()
             val resolved = ForumIncluded.of(included)
@@ -220,13 +270,13 @@ class ForumSyncService(
         if ((failure as? JsonApiException)?.httpStatus != NOT_FOUND) throw failure
     }
 
-    /** One read at a time, so a slow older answer cannot overwrite a newer one. */
+    /** One read of a course at a time, so a slow older answer cannot overwrite a newer one. */
     private suspend fun read(
         courseId: String,
         orgId: String,
         onMissing: suspend () -> Unit,
         block: suspend () -> Unit,
-    ): ForumSyncResult = syncLock.withLock {
+    ): ForumSyncResult = courseLocks.getOrPut(courseId) { Mutex() }.withLock {
         try {
             block()
             ForumSyncResult.Synced
@@ -247,9 +297,8 @@ class ForumSyncService(
         }
     }
 
-    private suspend fun fetchAll(path: String, include: String) = client.withNegotiatedPageSize { pageSize ->
-        client.fetchAllWithIncluded(path, pageSize, mapOf("include" to include))
-    }
+    private suspend fun fetchAll(path: String, parameters: Map<String, String>) =
+        client.withNegotiatedPageSize { pageSize -> client.fetchAllWithIncluded(path, pageSize, parameters) }
 
     /** Whether the reply without an answer arrived: a new own posting that says the same. */
     private suspend fun fateOf(
@@ -286,6 +335,14 @@ class ForumSyncService(
     private suspend fun updateStored(posting: ForumPosting, change: (ForumPosting) -> ForumPosting) {
         val stored = postings.ofDiscussion(posting.discussionId, posting.orgId).firstOrNull { it.id == posting.id }
         if (stored != null) postings.upsertAll(listOf(change(stored)))
+    }
+
+    /** Thread ids by what the person has to do with them; null where the server did not tell. */
+    private class Marks(private val mine: Set<String>? = null, private val subscribed: Set<String>? = null) {
+        fun applyTo(thread: ForumDiscussion): ForumDiscussion = thread.copy(
+            isMine = mine?.contains(thread.id) ?: thread.isMine,
+            isSubscribed = subscribed?.contains(thread.id) ?: thread.isSubscribed,
+        )
     }
 
     /** A reply whose answer never came, with the postings known before it was sent. */

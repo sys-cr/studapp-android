@@ -143,6 +143,7 @@ internal fun CoursesRoute(
     var coursewareCourseId by rememberSaveable { mutableStateOf<String?>(null) }
     var coursewareUnitId by rememberSaveable { mutableStateOf<String?>(null) }
     var forumCourseId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showsForumOverview by rememberSaveable { mutableStateOf(false) }
     val organization = rememberOrganization(session)
     // A catalogue search/browse result opens a read-only detail in-app (not the
     // browser), since the user is not enrolled in that course.
@@ -201,6 +202,17 @@ internal fun CoursesRoute(
             courseId = courseId,
             openWebPath = openWebPath,
             onClose = { forumCourseId = null },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (showsForumOverview && selectedCourseId == null) {
+        ForumOverviewRoute(
+            session = session,
+            organization = organization,
+            openWebPath = openWebPath,
+            onClose = { showsForumOverview = false },
             modifier = modifier,
         )
         return
@@ -286,8 +298,17 @@ internal fun CoursesRoute(
         onOpenSettings = onOpenSettings,
         onCourseClick = { selectedCourseId = it },
         onOpenCatalogueCourse = { catalogueCourse = it },
+        forumCard = forumOverviewCard(organization) { showsForumOverview = true },
     )
 }
+
+/** The Forum tile above the course list; null where the institution offers no overview. */
+private fun forumOverviewCard(organization: Organization?, onOpen: () -> Unit): (@Composable () -> Unit)? =
+    if (isForumOverviewAvailable(organization)) {
+        { ForumOverviewCardHost(onOpen) }
+    } else {
+        null
+    }
 
 /**
  * Opens a page of the site in the system-default browser, given its path
@@ -332,6 +353,7 @@ private fun CoursesListContent(
     onOpenSettings: () -> Unit,
     onCourseClick: (String) -> Unit,
     onOpenCatalogueCourse: (Course) -> Unit,
+    forumCard: (@Composable () -> Unit)?,
 ) {
     // 0 = Meine Veranstaltungen, 1 = Verzeichnis (mirrors the iOS Courses segment).
     var chosenMode by rememberSaveable { mutableIntStateOf(0) }
@@ -395,6 +417,7 @@ private fun CoursesListContent(
                 MyCoursesContent(
                     viewModel = vm,
                     onCourseClick = { onCourseClick(it.id) },
+                    header = forumCard,
                 )
             } else {
                 CatalogueContent(

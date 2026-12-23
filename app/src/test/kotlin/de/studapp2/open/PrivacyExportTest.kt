@@ -179,6 +179,8 @@ class PrivacyExportTest {
         assertEquals("c1", thread["courseId"]?.jsonPrimitive?.content)
         assertEquals("Kim Beispiel", thread["author"]?.jsonPrimitive?.content)
         assertNull(thread["authorId"])
+        assertEquals("true", thread["postedIn"]?.jsonPrimitive?.content)
+        assertNull(thread["subscribed"])
         val (named, anonymous) = thread.getValue("postings").jsonArray.map { it.jsonObject }
         assertEquals("Kim Beispiel", named["author"]?.jsonPrimitive?.content)
         assertEquals("Mein Beitrag", named["text"]?.jsonPrimitive?.content)
@@ -204,6 +206,7 @@ class PrivacyExportTest {
         recentActivity = null,
         mkdate = 0,
         chdate = 0,
+        isMine = true,
     )
 
     private fun posting(id: String) = ForumPosting(

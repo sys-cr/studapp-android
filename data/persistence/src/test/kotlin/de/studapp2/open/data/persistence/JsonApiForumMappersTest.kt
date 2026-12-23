@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -50,8 +51,34 @@ class JsonApiForumMappersTest {
 
         // What the opening posting told before is kept.
         val known = thread.copy(authorId = "u9", authorName = "Alex Muster")
-        val again = recorded.toForumDiscussion(ORG, ForumFixtures.COURSE, opener = known)!!
+        val again = recorded.toForumDiscussion(ORG, ForumFixtures.COURSE, known = known)!!
         assertEquals("u9" to "Alex Muster", again.authorId to again.authorName)
+        assertFalse(again.isMine || again.isSubscribed)
+
+        // So are the person's own marks.
+        val marked = known.copy(isMine = true, isSubscribed = true)
+        val marksKept = recorded.toForumDiscussion(ORG, ForumFixtures.COURSE, known = marked)!!
+        assertTrue(marksKept.isMine && marksKept.isSubscribed)
+    }
+
+    @Test
+    fun `a subscription names its subject and whether it notifies`() {
+        fun subscription(notification: String, subject: String?) = JsonApiResourceObject(
+            "s1",
+            "forum-subscriptions",
+            attributes = buildJsonObject { put("notification-type", notification) },
+            relationships = subject?.let {
+                buildJsonObject {
+                    putJsonObject("subject") { putJsonObject("data") { put("id", it) } }
+                }
+            },
+        )
+
+        assertEquals("d1" to true, subscription("all", "d1").toForumSubscription())
+        assertEquals("d1" to true, subscription("replies_only", "d1").toForumSubscription())
+        assertEquals("d1" to false, subscription("none", "d1").toForumSubscription())
+        assertNull(subscription("all", null).toForumSubscription())
+        assertNull(postings.first().toForumSubscription())
     }
 
     @Test

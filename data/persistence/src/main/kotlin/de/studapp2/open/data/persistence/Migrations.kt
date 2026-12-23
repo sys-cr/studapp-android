@@ -323,6 +323,14 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
     }
 }
 
+/** v22 → v23: whether the person wrote in a forum thread or subscribed to it. */
+val MIGRATION_22_23 = object : Migration(22, 23) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `forum_discussions` ADD COLUMN `isMine` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `forum_discussions` ADD COLUMN `isSubscribed` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /** The hex colours version 17 stored for the groups 0–8. */
 private val STUDIP_GROUP_HEXES = listOf(
     "#682C8B", "#B02E7C", "#D60000", "#F26E00", "#FFBD33",
@@ -348,4 +356,5 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_19_20,
     MIGRATION_20_21,
     MIGRATION_21_22,
+    MIGRATION_22_23,
 )

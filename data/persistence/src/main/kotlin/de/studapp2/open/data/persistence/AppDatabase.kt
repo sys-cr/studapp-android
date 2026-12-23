@@ -91,6 +91,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** Current schema version; every bump needs an exported schema in `schemas/`. */
-        const val VERSION = 22
+        const val VERSION = 23
     }
 }
