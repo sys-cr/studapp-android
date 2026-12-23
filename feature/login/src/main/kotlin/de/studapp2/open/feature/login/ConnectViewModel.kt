@@ -28,7 +28,6 @@ import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.repository.OrganizationRepository
 import de.studapp2.open.core.repository.SessionStateRepository
 import de.studapp2.open.core.util.suspendCatching
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -256,7 +255,6 @@ class ConnectViewModel(
      * code is exchanged at the site's token endpoint and the device registered.
      */
     // UI boundary: any sign-in failure maps to a localized message.
-    @Suppress("TooGenericExceptionCaught")
     fun onAuthResult(resultIntent: Intent?) {
         val org = _authorizing.value ?: return
         if (resultIntent == null) {
@@ -264,19 +262,18 @@ class ConnectViewModel(
             return
         }
         viewModelScope.launch {
-            try {
+            suspendCatching {
                 authGateway.completeAuthorization(org, resultIntent)
                 setAuthorizing(null)
                 register(org)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: AccessRefusedException) {
+            }.onFailure { failure ->
                 setAuthorizing(null)
-                accessRefused(org, e.refusal)
-            } catch (e: Exception) {
-                setAuthorizing(null)
-                _step.value = ConnectStep.Confirm(org, canPair = false)
-                _message.value = ConnectMessage(R.string.connect_error_title, signInErrorRes(e))
+                if (failure is AccessRefusedException) {
+                    accessRefused(org, failure.refusal)
+                } else {
+                    _step.value = ConnectStep.Confirm(org, canPair = false)
+                    _message.value = ConnectMessage(R.string.connect_error_title, signInErrorRes(failure))
+                }
             }
         }
     }

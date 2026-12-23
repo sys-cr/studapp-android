@@ -41,7 +41,7 @@ fun readLicenseText(document: LicenseDocument, open: AssetOpener): String? =
         open(document.assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
             .takeIf { it.isNotBlank() }
             ?.let { if (document.tabular) it.replace("\r\n", "\n").trimEnd() else reflowLicenseText(it) }
-    } catch (@Suppress("SwallowedException") e: IOException) {
+    } catch (_: IOException) {
         null
     }
 
