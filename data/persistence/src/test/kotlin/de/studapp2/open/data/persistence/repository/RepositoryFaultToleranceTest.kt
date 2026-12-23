@@ -97,6 +97,7 @@ class RepositoryFaultToleranceTest {
         thrownUnder(fault) { repo.syncCoursesForSemester("", ORG) }
         assertTrue(assertSurvives(fault) { repo.teachingCourseIds(ORG) }.isEmpty())
         assertTrue(assertSurvives(fault) { repo.courseLecturers("c1") }.isEmpty())
+        assertNull(assertSurvives(fault) { repo.courseLecturerNames("c1") })
         assertTrue(assertSurvives(fault) { repo.courseMembers("c1") }.isEmpty())
 
         assertCacheUntouched(fault, dao)

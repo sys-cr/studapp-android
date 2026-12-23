@@ -120,25 +120,24 @@ class CourseRepositoryImpl(
         // for plain students, while the permission filter is. Names resolve via
         // the included user; the permission is carried for dozent/tutor grouping.
         val lecturers = listOf("dozent", "tutor").flatMap { permission ->
-            suspendCatching {
-                val (memberships, included) = jsonApiClient.fetchAllWithIncluded(
-                    "/courses/$courseId/memberships",
-                    extraParams = mapOf("include" to "user", "filter[permission]" to permission),
-                )
-                val users = included.filter { it.type == "users" }.associateBy { it.id }
-                memberships.mapNotNull { it.courseMemberInfo(users) }
-                    .filter { it.permission == permission }
-                    .map {
-                        Lecturer(
-                            userId = it.id,
-                            name = it.name,
-                            permission = it.permission,
-                        )
-                    }
-            }.getOrDefault(emptyList())
+            suspendCatching { staff(courseId, permission) }.getOrDefault(emptyList())
         }
         return lecturers.distinctBy { it.userId ?: it.name }
             .sortedWith(compareBy({ if (it.permission == "dozent") 0 else 1 }, { it.name.lowercase() }))
+    }
+
+    override suspend fun courseLecturerNames(courseId: String): List<String>? =
+        suspendCatching { staff(courseId, "dozent").map { it.name } }.getOrNull()
+
+    private suspend fun staff(courseId: String, permission: String): List<Lecturer> {
+        val (memberships, included) = jsonApiClient.fetchAllWithIncluded(
+            "/courses/$courseId/memberships",
+            extraParams = mapOf("include" to "user", "filter[permission]" to permission),
+        )
+        val users = included.filter { it.type == "users" }.associateBy { it.id }
+        return memberships.mapNotNull { it.courseMemberInfo(users) }
+            .filter { it.permission == permission }
+            .map { Lecturer(userId = it.id, name = it.name, permission = it.permission) }
     }
 
     override suspend fun courseMembers(courseId: String): List<CourseMember> {

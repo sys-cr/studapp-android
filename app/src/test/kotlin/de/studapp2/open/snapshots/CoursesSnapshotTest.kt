@@ -28,6 +28,7 @@ import de.studapp2.open.feature.catalogue.CatalogueSemesters
 import de.studapp2.open.feature.catalogue.CatalogueState
 import de.studapp2.open.feature.catalogue.CatalogueTree
 import de.studapp2.open.feature.catalogue.CatalogueViewModel.SearchUiState
+import de.studapp2.open.feature.courses.CourseLecturerNames
 import de.studapp2.open.feature.courses.CourseParticipantsSection
 import de.studapp2.open.feature.courses.CoursesUiState
 import de.studapp2.open.feature.courses.CoursesViewModel.MembersState
@@ -50,6 +51,18 @@ class CoursesSnapshotTest {
 
     @Test
     fun empty() = snapshotMatrix("courses_empty") { list(CoursesUiState.Loaded(emptyList())) }
+
+    @Test
+    fun searchingLecturers() = snapshotMatrix("courses_searching_lecturers") {
+        // The endless spinner draws a still frame only in inspection mode.
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            list(
+                CoursesUiState.Loaded(SnapshotFixtures.courses),
+                query = "Turing",
+                lecturerNames = CourseLecturerNames(isLoading = true),
+            )
+        }
+    }
 
     @Test
     fun searchWithoutMatch() = snapshotMatrix("courses_search_empty") {
@@ -172,7 +185,11 @@ class CoursesSnapshotTest {
     }
 
     @Composable
-    private fun list(state: CoursesUiState, query: String = "") {
+    private fun list(
+        state: CoursesUiState,
+        query: String = "",
+        lecturerNames: CourseLecturerNames = CourseLecturerNames(),
+    ) {
         MyCoursesContent(
             state = state,
             semesters = listOf(SnapshotFixtures.semester),
@@ -181,6 +198,7 @@ class CoursesSnapshotTest {
             onRefresh = {},
             onCourseClick = {},
             initialQuery = query,
+            lecturerNames = lecturerNames,
         )
     }
 
