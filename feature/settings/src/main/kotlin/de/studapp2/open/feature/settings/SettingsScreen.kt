@@ -14,26 +14,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Accessibility
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Contrast
-import androidx.compose.material.icons.filled.DataObject
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Accessible
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.BackHand
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.DataObject
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,24 +52,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.AppAttribution
 import de.studapp2.open.core.domain.ExternalLink
+import de.studapp2.open.core.domain.ExternalLinkType
 import de.studapp2.open.core.domain.HiddenAuthor
-import de.studapp2.open.core.domain.LicenseDocument
 import de.studapp2.open.core.domain.SessionReminderLeadTime
 import de.studapp2.open.core.domain.ThemePreference
+import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppIconTileSource
 import de.studapp2.open.ui.components.StudAppInstitutionLogo
+import de.studapp2.open.ui.components.StudAppMainNavBar
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppSectionHeading
 import de.studapp2.open.ui.components.StudAppTargetTile
 import de.studapp2.open.ui.components.StudAppTileGrid
 import de.studapp2.open.ui.components.bottomBarInset
+import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.StudAppColorScheme
 import de.studapp2.open.ui.theme.studAppColors
@@ -85,14 +88,16 @@ internal enum class SettingsSubScreen {
     Language,
     Help,
     Licenses,
-    ThirdPartyNotices,
+    HiddenPeople,
 }
 
 /**
- * Settings, ordered like the iOS app: profile, quick access (help, the
- * university's support and links), the settings pages with a short summary
- * each, legal & data, hidden people, account, and About with the attribution. Persists every switch through
- * [SettingsViewModel]; the pages render in place with their own back handling.
+ * Settings, ordered like the iOS app: profile, quick access (the
+ * university's support, help, the app's support and the university's links),
+ * the settings pages with a short summary each, legal & data (with the hidden
+ * people), account, and About with the attribution. Persists every switch
+ * through [SettingsViewModel]; the pages render in place with their own back
+ * handling.
  */
 @Composable
 fun SettingsScreen(
@@ -103,7 +108,6 @@ fun SettingsScreen(
     onSwitchOrg: () -> Unit = {},
     onBack: () -> Unit = {},
     currentLanguage: String = "system",
-    onSelectLanguage: (String) -> Unit = {},
     onExportPdf: () -> Unit = {},
     onExportJson: () -> Unit = {},
     exportInProgress: Boolean = false,
@@ -161,12 +165,12 @@ fun SettingsScreen(
             state = state,
             preferences = preferences,
             locationScheme = locationScheme,
-            currentLanguage = currentLanguage,
-            onSelectLanguage = onSelectLanguage,
             onReportAccessibility = onReportAccessibility,
             institutionPrivacyUrl = institutionPrivacyUrl,
             onOpenUrl = onOpenUrl,
             helpOverview = helpOverview,
+            hiddenPeople = hiddenPeople,
+            onUnhidePerson = onUnhidePerson,
             onOpenPrivacyPolicy = {
                 parentScreen = page
                 subScreen = SettingsSubScreen.PrivacyPolicy
@@ -248,7 +252,7 @@ enum class SettingsPage {
     Accessibility,
     Help,
     Licenses,
-    ThirdPartyNotices,
+    HiddenPeople,
 }
 
 internal fun SettingsPage.toSubScreen(): SettingsSubScreen = when (this) {
@@ -260,7 +264,7 @@ internal fun SettingsPage.toSubScreen(): SettingsSubScreen = when (this) {
     SettingsPage.Accessibility -> SettingsSubScreen.Accessibility
     SettingsPage.Help -> SettingsSubScreen.Help
     SettingsPage.Licenses -> SettingsSubScreen.Licenses
-    SettingsPage.ThirdPartyNotices -> SettingsSubScreen.ThirdPartyNotices
+    SettingsPage.HiddenPeople -> SettingsSubScreen.HiddenPeople
 }
 
 /** Navigation and account callbacks of the settings root. */
@@ -324,43 +328,35 @@ fun SettingsContent(
 
     StudAppPageBackground(modifier = modifier) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomBarInset())) {
-            BackNavStrip(title = stringResource(R.string.settings_title), onBack = actions.onBack)
+            StudAppMainNavBar(
+                title = stringResource(R.string.settings_title),
+                leading = {
+                    StudAppBackButton(
+                        title = stringResource(R.string.settings_close),
+                        contentDescription = stringResource(R.string.settings_close_a11y),
+                        onClick = actions.onBack,
+                    )
+                },
+            )
             Column(
-                Modifier.padding(horizontal = Spacing.l),
+                Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
                 verticalArrangement = Arrangement.spacedBy(Spacing.l),
             ) {
                 profileCard()
                 QuickAccess(info, actions)
                 SettingsPages(state, info, actions.onOpenPage)
                 LegalAndData(info, actions, onDelete = { showDeleteDialog = true })
-                HiddenPeople(info.hiddenPeople, actions.data.onUnhidePerson)
-                SettingsGroup(
-                    title = stringResource(R.string.settings_section_account),
-                    footer = stringResource(R.string.settings_logout_footer),
-                ) {
-                    SettingsActionRow(
-                        icon = Icons.Default.AccountBalance,
-                        title = stringResource(R.string.settings_switch_org),
-                        leading = { tint ->
-                            StudAppInstitutionLogo(logoUrl = info.institutionLogoUrl, size = 22.dp, tint = tint)
-                        },
-                        onClick = { showSwitchOrgDialog = true },
-                    )
-                    RowDivider()
-                    SettingsActionRow(
-                        icon = Icons.AutoMirrored.Filled.Logout,
-                        title = stringResource(R.string.settings_logout),
-                        danger = true,
-                        onClick = { showLogoutDialog = true },
-                    )
-                }
+                AccountGroup(
+                    info = info,
+                    onSwitchOrg = { showSwitchOrgDialog = true },
+                    onLogout = { showLogoutDialog = true },
+                )
                 // Appropriate Legal Notices: the additional terms keep the attribution
                 // and the licence notice here; wording and place are free.
                 SettingsAboutSection(
                     appVersion = info.appVersion,
                     onOpenUrl = actions.onOpenUrl,
                     onOpenLicenses = { actions.onOpenPage(SettingsPage.Licenses) },
-                    onOpenThirdPartyNotices = { actions.onOpenPage(SettingsPage.ThirdPartyNotices) },
                 )
                 Spacer(Modifier.height(Spacing.xl))
             }
@@ -384,38 +380,48 @@ fun SettingsContent(
 /** One quick-access tile. */
 private data class QuickTile(val title: String, val icon: ImageVector, val id: String, val onClick: () -> Unit)
 
-/** Help, the university's support address, the app's support and the university's links as tiles. */
+/**
+ * Quick access, ordered like iOS: first who to ask about studies and IT (the
+ * university's support address and its IT help), then the app's help topics
+ * and its own support, then the university's other links.
+ */
 @Composable
 private fun QuickAccess(info: SettingsInfo, actions: SettingsActions) {
     val orgSubject = stringResource(R.string.support_mail_subject_org)
     val appSubject = stringResource(R.string.support_mail_subject_app)
+    val (itHelp, otherLinks) = info.hochschulLinks.partition { it.type == ExternalLinkType.ItHelp }
+    val linkTile: @Composable (ExternalLink) -> QuickTile = { link ->
+        val title = link.label?.takeIf { it.isNotBlank() } ?: stringResource(link.type.defaultLabelRes())
+        QuickTile(title, link.type.settingsIcon(), "link.${link.type.name}") { actions.onOpenUrl(link.url) }
+    }
     val tiles = buildList {
-        if (info.hasHelp) {
-            add(
-                QuickTile(stringResource(R.string.settings_quick_help), Icons.AutoMirrored.Filled.HelpOutline, "help") {
-                    actions.onOpenPage(SettingsPage.Help)
-                },
-            )
-        }
         info.orgSupportEmail?.let { address ->
             add(
-                QuickTile(stringResource(R.string.settings_quick_org_support), Icons.Default.School, "org_support") {
-                    actions.onSendSupportMail(address, orgSubject)
-                },
+                QuickTile(
+                    stringResource(R.string.settings_quick_org_support),
+                    Icons.Outlined.AccountBalance,
+                    "org_support",
+                ) { actions.onSendSupportMail(address, orgSubject) },
+            )
+        }
+        itHelp.forEach { add(linkTile(it)) }
+        if (info.hasHelp) {
+            add(
+                QuickTile(
+                    stringResource(R.string.settings_quick_help),
+                    Icons.AutoMirrored.Outlined.HelpOutline,
+                    "help",
+                ) { actions.onOpenPage(SettingsPage.Help) },
             )
         }
         // Questions about the app itself go to its maintainers, on every site.
         add(
-            QuickTile(stringResource(R.string.settings_quick_app_support), Icons.Default.PhoneAndroid, "app_support") {
+            QuickTile(stringResource(R.string.settings_quick_app_support), Icons.Outlined.Smartphone, "app_support") {
                 actions.onSendSupportMail(AppAttribution.SUPPORT_EMAIL, appSubject)
             },
         )
-        info.hochschulLinks.forEach { link ->
-            val title = link.label?.takeIf { it.isNotBlank() } ?: stringResource(link.type.defaultLabelRes())
-            add(QuickTile(title, link.type.settingsIcon(), "link.${link.type.name}") { actions.onOpenUrl(link.url) })
-        }
+        otherLinks.forEach { add(linkTile(it)) }
     }
-    if (tiles.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         StudAppSectionHeading(stringResource(R.string.settings_quick_header))
         val openLabel = stringResource(UiR.string.ui_a11y_open)
@@ -428,12 +434,7 @@ private fun QuickAccess(info: SettingsInfo, actions: SettingsActions) {
                     .testTag("settings.quick.${tile.id}"),
             )
         }
-        Text(
-            stringResource(R.string.settings_support_footer),
-            style = MaterialTheme.typography.bodySmall,
-            color = studAppColors().onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.xs),
-        )
+        SettingsNote(stringResource(R.string.settings_support_footer))
     }
 }
 
@@ -442,32 +443,33 @@ private fun QuickAccess(info: SettingsInfo, actions: SettingsActions) {
 private fun SettingsPages(state: SettingsUiState, info: SettingsInfo, onOpen: (SettingsPage) -> Unit) {
     SettingsGroup(title = stringResource(R.string.settings_section_settings)) {
         val schemeId = StudAppColorScheme.resolve(state.colorSchemeId, info.locationScheme).id
-        SettingsActionRow(
-            icon = Icons.Default.Contrast,
+        SettingsLinkRow(
+            icon = Icons.Outlined.Contrast,
             title = stringResource(R.string.settings_section_appearance),
-            subtitle = stringResource(themeLabel(state.theme)) + " · " + stringResource(schemeNameRes(schemeId)),
+            subtitle = stringResource(themeLabel(state.theme)) + " · " +
+                stringResource(schemeNameRes(schemeId)),
             onClick = { onOpen(SettingsPage.Appearance) },
             modifier = Modifier.testTag("settings.page.appearance"),
         )
         RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.Notifications,
+        SettingsLinkRow(
+            icon = Icons.Outlined.Notifications,
             title = stringResource(R.string.settings_notifications_page),
             subtitle = notificationsSummary(state),
             onClick = { onOpen(SettingsPage.Notifications) },
             modifier = Modifier.testTag("settings.page.notifications"),
         )
         RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.PrivacyTip,
+        SettingsLinkRow(
+            icon = Icons.Outlined.BackHand,
             title = stringResource(R.string.settings_section_privacy),
             subtitle = stringResource(R.string.settings_privacy_summary),
             onClick = { onOpen(SettingsPage.Privacy) },
             modifier = Modifier.testTag("settings.page.privacy"),
         )
         RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.Language,
+        SettingsLinkRow(
+            icon = Icons.Outlined.Language,
             title = stringResource(R.string.settings_section_language),
             subtitle = stringResource(languageSummary(state, info.currentLanguage)),
             onClick = { onOpen(SettingsPage.Language) },
@@ -476,87 +478,113 @@ private fun SettingsPages(state: SettingsUiState, info: SettingsInfo, onOpen: (S
     }
 }
 
-/** Privacy policy, imprint and accessibility, then the GDPR export and "delete all". */
+/**
+ * Privacy policy, imprint and accessibility, then the GDPR export, the
+ * hidden people (only when there are some) and "delete all".
+ */
 @Composable
 private fun LegalAndData(info: SettingsInfo, actions: SettingsActions, onDelete: () -> Unit) {
     SettingsGroup(
         title = stringResource(R.string.settings_legal_data_header),
         footer = stringResource(R.string.settings_delete_footer),
     ) {
-        SettingsActionRow(
-            icon = Icons.Default.Shield,
+        SettingsLinkRow(
+            icon = Icons.Outlined.Shield,
             title = stringResource(R.string.settings_privacy_policy),
             onClick = { actions.onOpenPage(SettingsPage.PrivacyPolicy) },
         )
         RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.Info,
+        // The imprint of the project website; like iOS a plain row that opens the browser.
+        SettingsLinkRow(
+            icon = Icons.Outlined.Info,
             title = stringResource(R.string.settings_imprint),
-            trailingExternal = true,
             onClick = { actions.onOpenUrl(IMPRINT_URL) },
         )
         RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.Accessibility,
+        SettingsLinkRow(
+            icon = Icons.Outlined.Accessible,
             title = stringResource(R.string.settings_report_a11y),
             subtitle = stringResource(R.string.settings_a11y_subtitle),
             onClick = { actions.onOpenPage(SettingsPage.Accessibility) },
         )
         RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.PictureAsPdf,
-            title = stringResource(R.string.settings_export_pdf),
-            subtitle = stringResource(R.string.settings_export_pdf_subtitle),
-            busy = info.exportInProgress,
-            enabled = !info.exportInProgress,
-            progress = info.exportProgress,
-            onClick = actions.data.onExportPdf,
-        )
-        RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.DataObject,
-            title = stringResource(R.string.settings_export_json),
-            subtitle = stringResource(R.string.settings_export_json_subtitle),
-            busy = info.exportInProgress,
-            enabled = !info.exportInProgress,
-            onClick = actions.data.onExportJson,
-        )
-        RowDivider()
-        SettingsActionRow(
-            icon = Icons.Default.DeleteForever,
-            title = stringResource(R.string.settings_delete_data),
-            danger = true,
-            onClick = onDelete,
-        )
+        DataRows(info, actions, onDelete)
     }
 }
 
-/** The people hidden on this device, each with a way to show them again. */
+/** The person's data in natural order: export first (Art. 15 + 20), then delete (Art. 17). */
 @Composable
-private fun HiddenPeople(people: List<HiddenAuthor>, onUnhide: (String) -> Unit) {
-    if (people.isEmpty()) return
+private fun DataRows(info: SettingsInfo, actions: SettingsActions, onDelete: () -> Unit) {
+    SettingsLinkRow(
+        icon = Icons.Outlined.Description,
+        title = stringResource(R.string.settings_export_pdf),
+        subtitle = stringResource(R.string.settings_export_pdf_subtitle),
+        trailing = RowTrailing.None,
+        busy = info.exportInProgress,
+        enabled = !info.exportInProgress,
+        progress = info.exportProgress,
+        onClick = actions.data.onExportPdf,
+    )
+    RowDivider()
+    SettingsLinkRow(
+        icon = Icons.Outlined.DataObject,
+        title = stringResource(R.string.settings_export_json),
+        subtitle = stringResource(R.string.settings_export_json_subtitle),
+        trailing = RowTrailing.None,
+        busy = info.exportInProgress,
+        enabled = !info.exportInProgress,
+        onClick = actions.data.onExportJson,
+    )
+    // Undo for "Hide person" in Blubber, the forum and messages; only there once someone is hidden.
+    if (info.hiddenPeople.isNotEmpty()) {
+        RowDivider()
+        SettingsLinkRow(
+            icon = Icons.Outlined.VisibilityOff,
+            title = stringResource(R.string.settings_hidden_people),
+            subtitle = info.hiddenPeople.size.toString(),
+            onClick = { actions.onOpenPage(SettingsPage.HiddenPeople) },
+            modifier = Modifier.testTag("settings.page.hidden_people"),
+        )
+    }
+    RowDivider()
+    SettingsDangerRow(
+        icon = Icons.Outlined.Delete,
+        title = stringResource(R.string.settings_delete_data),
+        onClick = onDelete,
+    )
+}
+
+/** Switch institution (with its logo) and sign out. */
+@Composable
+private fun AccountGroup(info: SettingsInfo, onSwitchOrg: () -> Unit, onLogout: () -> Unit) {
     val colors = studAppColors()
     SettingsGroup(
-        title = stringResource(R.string.settings_hidden_people),
-        footer = stringResource(R.string.settings_hidden_people_footer),
+        title = stringResource(R.string.settings_section_account),
+        footer = stringResource(R.string.settings_logout_footer),
     ) {
-        people.forEachIndexed { index, person ->
-            if (index > 0) RowDivider()
-            val name = person.name.ifBlank { stringResource(R.string.settings_hidden_people_unnamed) }
-            val showAgain = stringResource(R.string.settings_hidden_people_show_a11y, name)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onBackground,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { onUnhide(person.authorId) },
-                    modifier = Modifier.semantics { contentDescription = showAgain },
-                ) { Text(stringResource(R.string.settings_hidden_people_show)) }
-            }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onSwitchOrg)
+                .heightIn(min = HitTarget.minimum),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            StudAppInstitutionLogo(logoUrl = info.institutionLogoUrl, size = 22.dp, tint = colors.onBackground)
+            Text(
+                stringResource(R.string.settings_switch_org),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            TrailingMark(RowTrailing.Chevron)
         }
+        RowDivider()
+        SettingsDangerRow(
+            icon = Icons.AutoMirrored.Outlined.Logout,
+            title = stringResource(R.string.settings_logout),
+            onClick = onLogout,
+        )
     }
 }
 
@@ -661,12 +689,12 @@ private fun SettingsSubScreenContent(
     state: SettingsUiState,
     preferences: SettingsPreferenceActions,
     locationScheme: StudAppColorScheme?,
-    currentLanguage: String,
-    onSelectLanguage: (String) -> Unit,
     onReportAccessibility: (() -> Unit)?,
     institutionPrivacyUrl: String?,
     onOpenUrl: (String) -> Unit,
     helpOverview: (@Composable (onBack: () -> Unit) -> Unit)?,
+    hiddenPeople: List<HiddenAuthor>,
+    onUnhidePerson: (String) -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
@@ -691,18 +719,17 @@ private fun SettingsSubScreenContent(
         )
         SettingsSubScreen.Language -> LanguageSettingsScreen(
             state = state,
-            currentLanguage = currentLanguage,
-            onSelectLanguage = onSelectLanguage,
             actions = preferences,
             onBack = onBack,
             modifier = modifier,
         )
         SettingsSubScreen.Help -> helpOverview?.invoke(onBack)
         SettingsSubScreen.Licenses -> LicenseScreen(onBack = onBack, modifier = modifier)
-        SettingsSubScreen.ThirdPartyNotices -> LicenseScreen(
+        SettingsSubScreen.HiddenPeople -> HiddenPeopleScreen(
+            people = hiddenPeople,
+            onUnhide = onUnhidePerson,
             onBack = onBack,
             modifier = modifier,
-            initialDocument = LicenseDocument.ThirdPartyNotices,
         )
     }
 }

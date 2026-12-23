@@ -48,11 +48,11 @@ class PrivacyPolicyLinkTest {
         compose.onNodeWithText(INSTITUTION_LINK).performScrollTo().performClick()
         assertEquals(listOf("https://example.org/privacy"), opened)
 
-        compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Back to Settings").performScrollTo().performClick()
         // Back on the privacy page, which leads to the policy.
         compose.onNodeWithTag("settings.privacy.policy").assertIsDisplayed()
 
-        compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Back to Settings").performScrollTo().performClick()
         compose.onNodeWithTag("settings.page.privacy").assertExists()
     }
 

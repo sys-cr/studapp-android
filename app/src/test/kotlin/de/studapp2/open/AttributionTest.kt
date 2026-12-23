@@ -49,14 +49,12 @@ class AttributionTest {
     fun `the about section shows author, website and licence`() {
         val opened = mutableListOf<String>()
         var licensesOpened = 0
-        var noticesOpened = 0
         compose.setContent {
             StudAppTheme {
                 SettingsAboutSection(
                     appVersion = "1.0 (1)",
                     onOpenUrl = { opened += it },
                     onOpenLicenses = { licensesOpened++ },
-                    onOpenThirdPartyNotices = { noticesOpened++ },
                 )
             }
         }
@@ -66,11 +64,9 @@ class AttributionTest {
         compose.onNodeWithText("studapp2.de").assertIsDisplayed().performClick()
         compose.onNodeWithText("Source code").assertDoesNotExist()
         compose.onNodeWithText("License").performClick()
-        compose.onNodeWithText("Third-party components").assertIsDisplayed().performClick()
 
         assertEquals(listOf("https://studapp2.de?from=app&lang=en"), opened)
         assertEquals(1, licensesOpened)
-        assertEquals(1, noticesOpened)
     }
 
     @Test

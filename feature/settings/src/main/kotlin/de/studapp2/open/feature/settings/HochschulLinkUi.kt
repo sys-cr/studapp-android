@@ -6,28 +6,28 @@ package de.studapp2.open.feature.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.LocalLibrary
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LocalLibrary
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Support
 import androidx.compose.ui.graphics.vector.ImageVector
 import de.studapp2.open.core.domain.ExternalLinkType
 
 /**
- * UI mapping for the "Meine Hochschule" link rows: a Material icon and a
- * localized default label per link type. Platform-identical labels to iOS.
+ * UI mapping for the institution's quick-access tiles: a Material icon close
+ * to the iOS symbol and a localized default label per link type. Platform-identical labels to iOS.
  */
 internal fun ExternalLinkType.settingsIcon(): ImageVector = when (this) {
-    ExternalLinkType.CampusManagement -> Icons.Filled.School
-    ExternalLinkType.Homepage -> Icons.Filled.Public
-    ExternalLinkType.Mensa -> Icons.Filled.Restaurant
-    ExternalLinkType.Library -> Icons.Filled.LocalLibrary
-    ExternalLinkType.ItHelp -> Icons.AutoMirrored.Filled.HelpOutline
-    ExternalLinkType.PrivacyPolicy -> Icons.Filled.Shield
-    ExternalLinkType.Other -> Icons.Filled.Link
+    ExternalLinkType.CampusManagement -> Icons.Outlined.School
+    ExternalLinkType.Homepage -> Icons.Outlined.Language
+    ExternalLinkType.Mensa -> Icons.Outlined.Restaurant
+    ExternalLinkType.Library -> Icons.Outlined.LocalLibrary
+    ExternalLinkType.ItHelp -> Icons.Outlined.Support
+    ExternalLinkType.PrivacyPolicy -> Icons.Outlined.Shield
+    ExternalLinkType.Other -> Icons.Outlined.Link
 }
 
 @StringRes

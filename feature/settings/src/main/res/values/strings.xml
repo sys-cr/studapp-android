@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Einstellungen</string>
-    <string name="settings_back">Zurück</string>
     <string name="settings_cancel">Abbrechen</string>
 
     <!-- Section headers -->
-    <string name="settings_section_privacy">Datenschutz</string>
+    <string name="settings_section_privacy">Privatsphäre</string>
     <string name="settings_section_account">Konto</string>
-    <string name="settings_section_appearance">Darstellung</string>
+    <string name="settings_section_appearance">Erscheinungsbild</string>
     <string name="settings_low_barrier_title">Barrierearm-Modus</string>
-    <string name="settings_low_barrier_subtitle">Kräftigere Kontraste und deutlichere Ränder – zusätzlich zu den Systemeinstellungen.</string>
-    <string name="settings_section_language">Sprache</string>
-    <string name="settings_section_sync">Synchronisation</string>
+    <string name="settings_section_language">App-Sprache</string>
+    <string name="settings_section_sync">Aktualisierung</string>
     <string name="settings_section_about">Über</string>
 
     <!-- Account -->
@@ -29,23 +27,22 @@
     <string name="settings_theme_dark">Dunkel</string>
 
     <!-- Language -->
-    <string name="settings_follow_lang_title">Stud.IP-Sprache folgen</string>
-    <string name="settings_follow_lang_subtitle">Übernimmt die Spracheinstellung deiner Hochschule</string>
-    <string name="settings_lang_system">System</string>
+    <string name="settings_follow_lang_title">Sprache aus Stud.IP-Profil übernehmen</string>
+    <string name="settings_follow_lang_subtitle">Wenn aus, folgt die App deinem Gerät: Deutsch auf deutschsprachigen Geräten, sonst Englisch.</string>
     <string name="settings_lang_de">Deutsch</string>
     <string name="settings_lang_en">English</string>
 
     <!-- Sync -->
     <string name="settings_bg_sync_title">Hintergrund-Aktualisierung</string>
-    <string name="settings_bg_sync_subtitle">Lädt neue Inhalte automatisch</string>
+    <string name="settings_bg_sync_subtitle">Sucht regelmäßig nach Neuigkeiten und neuen Dateien deiner Veranstaltungen, auch wenn die App geschlossen ist.</string>
     <string name="settings_notifications_title">Benachrichtigungen</string>
-    <string name="settings_notifications_subtitle">Bei neuen Nachrichten und Ankündigungen</string>
+    <string name="settings_notifications_subtitle">Mitteilung, wenn es in deinen Veranstaltungen Neues gibt, nur mit Veranstaltungsnamen und ohne Inhalte auf dem Sperrbildschirm.</string>
 
     <!-- Data -->
-    <string name="settings_export_pdf">Als PDF exportieren</string>
-    <string name="settings_export_pdf_subtitle">Lesefreundliches Dokument im Layout der App – passend zu Art. 15 DSGVO (Auskunftsrecht).</string>
-    <string name="settings_export_json">Als JSON exportieren</string>
-    <string name="settings_export_json_subtitle">Maschinenlesbares Format – passend zu Art. 20 DSGVO (Datenübertragbarkeit).</string>
+    <string name="settings_export_pdf">Meine Daten als PDF herunterladen</string>
+    <string name="settings_export_pdf_subtitle">Lesefreundliches Dokument im Layout der App, passend zu Art. 15 DSGVO (Auskunftsrecht).</string>
+    <string name="settings_export_json">Meine Daten als JSON herunterladen</string>
+    <string name="settings_export_json_subtitle">Maschinenlesbares Format, passend zu Art. 20 DSGVO (Datenübertragbarkeit).</string>
     <string name="settings_delete_data">Alle lokalen Daten löschen</string>
     <string name="settings_delete_dialog_title">Alle Daten löschen?</string>
     <string name="settings_delete_dialog_body">Alle lokal gespeicherten Daten dieser Hochschule werden unwiderruflich gelöscht und du wirst abgemeldet.</string>
@@ -55,13 +52,11 @@
     <string name="settings_export_error_ok">OK</string>
 
     <!-- About -->
-    <string name="settings_version">Version</string>
-    <string name="settings_author">Autor</string>
+    <string name="settings_version">App-Version</string>
+    <string name="settings_author">Entwickelt von</string>
     <string name="settings_website">Website</string>
     <string name="settings_license">Lizenz</string>
     <string name="settings_license_value">%1$s mit Zusatzbedingungen</string>
-    <string name="settings_third_party">Komponenten von Dritten</string>
-    <string name="settings_third_party_value">Bibliotheken und ihre Lizenzen</string>
     <string name="settings_about_footer">Stud.App von %1$s (© %2$s) ist freie Software unter der GNU GPL 3.0 oder neuer mit Zusatzbedingungen nach Abschnitt 7. Du darfst sie unter diesen Bedingungen weitergeben und verändern; eine Gewährleistung gibt es nicht.</string>
 
     <!-- Legal -->
@@ -85,11 +80,11 @@
     <!-- Accessibility sub-screen -->
     <string name="settings_a11y_title">Barrierefreiheit</string>
     <string name="a11y_intro_title">Barrierefreiheits-Erklärung</string>
-    <string name="a11y_intro_body">Die App soll für möglichst alle Menschen nutzbar sein – unabhängig von Behinderung, Alter oder technischer Ausstattung. Diese Erklärung beschreibt den aktuellen Stand und wie du Barrieren melden kannst.</string>
+    <string name="a11y_intro_body">Die App soll für möglichst alle Menschen nutzbar sein, unabhängig von Behinderung, Alter oder technischer Ausstattung. Diese Erklärung beschreibt den aktuellen Stand und wie du Barrieren melden kannst.</string>
     <string name="a11y_status_title">Aktueller Stand</string>
     <string name="a11y_status_body">VoiceOver/TalkBack, dynamische Schriftgrößen, hoher Kontrast und reduzierte Bewegung werden unterstützt. Ein zusätzlicher Barrierearm-Modus geht über die Basis hinaus.</string>
     <string name="a11y_report_title">Barriere melden</string>
-    <string name="a11y_report_body">Beschreibe kurz, was nicht funktioniert oder nicht zugänglich ist – gerne mit Screenshot. Wir antworten innerhalb von zwei Wochen und versuchen, die Barriere zu beheben oder eine zugängliche Alternative anzubieten.</string>
+    <string name="a11y_report_body">Beschreibe kurz, was nicht funktioniert oder nicht zugänglich ist, gerne mit Screenshot. Wir antworten innerhalb von zwei Wochen und versuchen, die Barriere zu beheben oder eine zugängliche Alternative anzubieten.</string>
     <string name="a11y_report_button">Mail an den Stud.App-Support</string>
     <string name="a11y_enforcement_title">Durchsetzungsstelle</string>
     <string name="a11y_enforcement_body">Wenn deine Meldung nicht zu deiner Zufriedenheit beantwortet wird, kannst du dich an die Marktüberwachungsstelle der Länder für die Barrierefreiheit von Produkten und Dienstleistungen (MLBF) wenden.</string>
@@ -104,24 +99,23 @@
     <string name="support_mail_subject_app">Support-Anfrage Stud.App</string>
     <string name="support_mail_subject_org">Frage zu Stud.IP</string>
     <string name="settings_hidden_people">Ausgeblendete Personen</string>
-    <string name="settings_hidden_people_footer">Beiträge und Nachrichten dieser Personen zeigt die App auf diesem Gerät nicht an. Stud.IP und die Personen selbst erfahren davon nichts.</string>
-    <string name="settings_hidden_people_unnamed">Unbekannte Person</string>
-    <string name="settings_hidden_people_show">Wieder anzeigen</string>
+    <string name="settings_hidden_people_footer">Gilt nur auf diesem Gerät. Stud.IP und die Personen erfahren davon nichts. Beim Abmelden wird die Liste gelöscht.</string>
+    <string name="settings_hidden_people_unnamed">Person aus Nachrichten</string>
+    <string name="settings_hidden_people_show">Einblenden</string>
     <string name="settings_hidden_people_show_a11y">%1$s wieder anzeigen</string>
 
     <!-- License sub-screen -->
     <string name="license_texts_header">Lizenztexte</string>
-    <string name="license_doc_gpl">GNU General Public License, Version 3</string>
+    <string name="license_doc_gpl">GNU General Public License 3.0</string>
     <string name="license_doc_supplemental">Zusatzbedingungen (Abschnitt 7)</string>
     <string name="license_doc_store">Zusatzerlaubnis für App-Stores</string>
-    <string name="license_doc_third_party">Hinweise zu Komponenten von Dritten</string>
+    <string name="license_doc_third_party">Komponenten Dritter</string>
     <string name="license_text_unavailable">Der Lizenztext konnte nicht geladen werden. Du findest ihn im Quellcode-Repository.</string>
 
     <string name="settings_appearance_mode">App-Modus</string>
     <string name="settings_appearance_footer">Diese Einstellung überschreibt das System-Erscheinungsbild nur in Stud.App. Andere Apps bleiben unverändert.</string>
     <string name="settings_color_scheme_label">Farbschema</string>
     <string name="settings_color_scheme_footer">Das Schema färbt Schaltflächen, Rahmen und Hervorhebungen und gibt die Töne für deine Veranstaltungsfarben vor. Welche Farbe eine Veranstaltung trägt, kommt aus Stud.IP; ändern kannst du sie in der Veranstaltung.</string>
-    <string name="settings_section_accessibility">Barrierefreiheit</string>
     <string name="settings_color_scheme_aurora_name">Aurora</string>
     <string name="settings_color_scheme_aurora_detail">Das ganze Stud.App-Farbband</string>
     <string name="settings_color_scheme_location_name">Deine Hochschule</string>
@@ -158,7 +152,7 @@
     <string name="settings_legal_data_header">Rechtliches &amp; Daten</string>
     <string name="settings_delete_footer">Entfernt deinen Zugang, alle gespeicherten Veranstaltungen, Termine, Ordner, Dateien und dein Profil dieser Hochschule. Heruntergeladene Dateien werden vom Gerät gelöscht. Du musst dich danach erneut anmelden.</string>
     <string name="settings_logout_footer">Beim Abmelden werden dein Zugang und alle lokal gespeicherten Daten dieser Hochschule von diesem Gerät gelöscht. Beim nächsten Anmelden werden die Daten neu geladen.</string>
-    <string name="settings_sync_footer">Android entscheidet, wann genau die Aktualisierung läuft – abhängig von Akku, Netz und deinem Nutzungsmuster.</string>
+    <string name="settings_sync_footer">Android entscheidet, wann genau die Aktualisierung läuft: typisch alle paar Stunden, abhängig von Akku, Netz und deinem Nutzungsmuster.</string>
     <string name="settings_privacy_device_footer">In der Übersicht der zuletzt verwendeten Apps zeigt Stud.App ihre Inhalte nie.</string>
     <string name="settings_permissions_header">Berechtigungen</string>
     <string name="settings_permissions_footer">Die App fragt erst, wenn du die Funktion zum ersten Mal nutzt. Ändern kannst du das in den Android-Einstellungen.</string>
@@ -169,7 +163,7 @@
     <string name="settings_permission_camera_subtitle">Für „Dokument scannen“ beim Hochladen</string>
     <string name="settings_permission_allowed">erlaubt</string>
     <string name="settings_permission_not_allowed">nicht erlaubt</string>
-    <string name="settings_language_footer">Die App ist auf Deutsch und Englisch verfügbar – andere Sprachen fallen auf Englisch zurück.</string>
+    <string name="settings_language_footer">Die App ist auf Deutsch und Englisch verfügbar, andere Sprachen fallen automatisch auf Englisch zurück.</string>
     <string name="settings_a11y_subtitle">Erklärung &amp; Barriere melden</string>
     <string name="settings_reminders_header">Termine</string>
     <string name="settings_reminders_title">Vor Veranstaltungen erinnern</string>
@@ -180,4 +174,15 @@
     <string name="settings_reminders_lead_30">30 Minuten vorher</string>
     <string name="settings_reminders_lead_60">1 Stunde vorher</string>
     <string name="settings_reminders_refused">Mitteilungen sind für Stud.App nicht erlaubt. Du kannst sie in den Android-Einstellungen einschalten.</string>
+    <string name="settings_close">Schließen</string>
+    <string name="settings_close_a11y">Einstellungen schließen</string>
+    <string name="settings_language_current">Aktuelle Sprache</string>
+    <string name="settings_language_open_system">Sprache in den Android-Einstellungen ändern</string>
+    <string name="settings_language_footer_follow">Solange die Sprache aus deinem Stud.IP-Profil übernommen wird, gilt sie statt der Auswahl in den Android-Einstellungen.</string>
+    <string name="settings_hidden_people_since">Ausgeblendet seit %1$s</string>
+    <string name="settings_hidden_people_empty_title">Niemand ausgeblendet</string>
+    <string name="settings_hidden_people_empty_body">Personen, die du in Blubber, im Forum oder bei Nachrichten ausblendest, erscheinen hier.</string>
+    <string name="license_footer">Stud.App von %1$s ist freie Software unter der GNU GPL, Version 3 oder später, mit Zusatzbedingungen nach Abschnitt 7 und einer zusätzlichen Erlaubnis für die App-Stores.</string>
+    <string name="privacy_open_full">Vollständige Fassung öffnen</string>
+    <string name="settings_back_to">Zurück zu %1$s</string>
 </resources>

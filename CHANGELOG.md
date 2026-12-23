@@ -77,9 +77,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Gerät enthält der Link nicht.
 - Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
   iOS-App: Startseite, Anmeldung, Veranstaltungen und Katalog, Dateien,
-  Nachrichten, Ankündigungen, Blubber sowie Termine und Stundenplan. Lade-,
-  Leer- und Fehlerzustände sagen überall, was gerade geschieht und was du tun
-  kannst.
+  Nachrichten, Ankündigungen, Blubber, Termine und Stundenplan sowie die
+  Einstellungen. Lade-, Leer- und Fehlerzustände sagen überall, was gerade
+  geschieht und was du tun kannst.
 - Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
   ein Code abgelaufen, führt der Knopf zur Anmeldung im Browser. Fehlt dem
   QR-Scanner die Kamera, sagt er das; hast du den Zugriff abgelehnt, führt ein
@@ -92,6 +92,7 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Die Suche in den Veranstaltungen findet neben Titel und Nummer auch das
   Semester.
 - Die Terminliste zeigt alle kommenden Termine, den nächsten zuerst.
+- Ausgeblendete Personen haben in den Einstellungen eine eigene Seite.
 
 ### Behoben
 
@@ -388,8 +389,8 @@ project follows [Semantic Versioning](https://semver.org/).
   device.
 - The app has a new design that follows the iOS app in layout, spacing and
   wording: home, signing in, courses and catalogue, files, messages,
-  announcements, Blubber, and events and timetable. Loading, empty and error
-  states say what is happening and what you can do.
+  announcements, Blubber, events and timetable, and the settings. Loading, empty
+  and error states say what is happening and what you can do.
 - While connecting, errors appear right above the button instead of in a
   dialog. Once a code has expired, the button leads to signing in with the
   browser. The QR scanner says when there is no camera; if you refused access,
@@ -400,6 +401,7 @@ project follows [Semantic Versioning](https://semver.org/).
   and forwards share one form; sending now needs a subject too.
 - The course search finds the semester as well as the title and the number.
 - The event list shows all upcoming events, the next one first.
+- Hidden people have a page of their own in the settings.
 
 #### Fixed
 

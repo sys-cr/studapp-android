@@ -12,22 +12,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.CollectionsBookmark
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,13 +44,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import de.studapp2.open.ui.components.StudAppBackButton
+import androidx.compose.ui.unit.dp
+import de.studapp2.open.feature.settings.SettingsNavBar
 import de.studapp2.open.ui.components.StudAppHelpSheet
 import de.studapp2.open.ui.components.StudAppIconTile
 import de.studapp2.open.ui.components.StudAppIconTileSource
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppRimSurface
 import de.studapp2.open.ui.components.bottomBarInset
+import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import de.studapp2.open.feature.announcements.R as AnnouncementsR
@@ -65,30 +68,35 @@ private data class HelpTopic(val id: String, val title: Int, val body: Int, val 
 
 /** In the order a newcomer meets the screens, as on iOS. */
 private val HELP_TOPICS = listOf(
-    HelpTopic("home", R.string.home_help_title, R.string.home_help_body, Icons.Default.GridView),
-    HelpTopic("events", EventsR.string.events_help_title, EventsR.string.events_help_body, Icons.Default.CalendarMonth),
-    HelpTopic("files", FilesR.string.files_help_title, FilesR.string.files_help_body, Icons.Default.Folder),
+    HelpTopic("home", R.string.home_help_title, R.string.home_help_body, Icons.Outlined.GridView),
+    HelpTopic(
+        "events",
+        EventsR.string.events_help_title,
+        EventsR.string.events_help_body,
+        Icons.Outlined.CalendarMonth,
+    ),
+    HelpTopic("files", FilesR.string.files_help_title, FilesR.string.files_help_body, Icons.Outlined.Folder),
     HelpTopic(
         "messages",
         MessagesR.string.messages_help_title,
         MessagesR.string.messages_help_body,
-        Icons.Default.Email,
+        Icons.Outlined.Email,
     ),
-    HelpTopic("courses", R.string.courses_help_title, R.string.courses_help_body, Icons.Default.School),
+    HelpTopic("courses", R.string.courses_help_title, R.string.courses_help_body, Icons.Outlined.School),
     HelpTopic(
         "course_detail",
         R.string.course_detail_help_title,
         R.string.course_detail_help_body,
-        Icons.Default.CollectionsBookmark,
+        Icons.Outlined.CollectionsBookmark,
     ),
     HelpTopic(
         "announcements",
         AnnouncementsR.string.announcements_help_title,
         AnnouncementsR.string.announcements_help_body,
-        Icons.Default.Campaign,
+        Icons.Outlined.Campaign,
     ),
-    HelpTopic("chat", BlubberR.string.blubber_help_title, BlubberR.string.blubber_help_body, Icons.Filled.Forum),
-    HelpTopic("profile", R.string.profile_help_title, R.string.profile_help_body, Icons.Default.AccountCircle),
+    HelpTopic("chat", BlubberR.string.blubber_help_title, BlubberR.string.blubber_help_body, Icons.Outlined.Forum),
+    HelpTopic("profile", R.string.profile_help_title, R.string.profile_help_body, Icons.Outlined.AccountCircle),
 )
 
 /** The topics as (id, title, text) in the order the overview lists them; for tests. */
@@ -102,22 +110,19 @@ internal fun HelpOverviewScreen(onBack: () -> Unit, modifier: Modifier = Modifie
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     StudAppPageBackground(modifier) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomBarInset())) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.s, vertical = Spacing.xs)) {
-                StudAppBackButton(
-                    title = stringResource(SettingsR.string.settings_quick_help),
-                    contentDescription = stringResource(SettingsR.string.settings_back),
-                    onClick = onBack,
-                )
-            }
-            StudAppRimSurface(Modifier.padding(horizontal = Spacing.l).fillMaxWidth()) {
+            SettingsNavBar(title = stringResource(SettingsR.string.settings_quick_help), onBack = onBack)
+            StudAppRimSurface(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m).fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs)) {
                     val openLabel = stringResource(UiR.string.ui_a11y_open)
                     HELP_TOPICS.forEachIndexed { index, topic ->
-                        if (index > 0) HorizontalDivider()
+                        if (index > 0) {
+                            HorizontalDivider(Modifier.padding(vertical = Spacing.xxs), 0.5.dp, colors.separator)
+                        }
                         Row(
                             Modifier.fillMaxWidth()
                                 .clickable(onClickLabel = openLabel, role = Role.Button) { selected = topic.id }
-                                .padding(vertical = Spacing.m)
+                                .heightIn(min = HitTarget.minimum)
+                                .padding(vertical = Spacing.xs)
                                 .testTag("settings.help.${topic.id}"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -133,6 +138,7 @@ internal fun HelpOverviewScreen(onBack: () -> Unit, modifier: Modifier = Modifie
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
