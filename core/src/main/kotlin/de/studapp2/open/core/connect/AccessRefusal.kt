@@ -16,11 +16,27 @@ enum class AccessRefusal(val code: String) {
 
     /** The operator keeps accounts with the admin or root role out of the app. */
     PRIVILEGED("app-connect-access-privileged"),
+
+    /**
+     * The site requires the app check and the request carried no proof: the
+     * app is too old, or the device could not attest. Named only by the token
+     * endpoint, as the OAuth `error`.
+     */
+    ATTESTATION_REQUIRED("app_connect_attestation_required"),
+
+    /** The proof of the app or the device did not hold: not the store app, or a key the site refuses. */
+    ATTESTATION_INVALID("app_connect_attestation_invalid"),
     ;
 
     companion object {
-        /** The refusal behind [code], `null` for any other value or none. */
-        fun fromCode(code: String?): AccessRefusal? = entries.firstOrNull { it.code == code }
+        private val APP_ACCESS = setOf(BLOCKED, PRIVILEGED)
+        private val ATTESTATION = setOf(ATTESTATION_REQUIRED, ATTESTATION_INVALID)
+
+        /** The refusal behind the plugin code [code] (`app_connect_code`, `errors[0].code`), `null` for any other. */
+        fun fromCode(code: String?): AccessRefusal? = APP_ACCESS.firstOrNull { it.code == code }
+
+        /** The refused app check behind the OAuth `error` of a token answer, `null` for any other. */
+        fun fromTokenError(error: String?): AccessRefusal? = ATTESTATION.firstOrNull { it.code == error }
     }
 }
 

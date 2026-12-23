@@ -51,6 +51,21 @@ class PairingTest {
     }
 
     @Test
+    fun `the app's attestation follows the device fields`() {
+        val extra = listOf("attestation_format" to "android-key", "attestation" to "a.b")
+        val form = PairingClient.form("7", CODE, device, extra)
+        assertTrue(form.endsWith("&attestation_format=android-key&attestation=a.b"))
+    }
+
+    @Test
+    fun `a refused app check names its reason`() {
+        val required = PairingClient.interpret(400, """{"error":"app_connect_attestation_required"}""", nowMs = 0)
+        assertEquals(PairingResult.Refused(AccessRefusal.ATTESTATION_REQUIRED), required)
+        val invalid = PairingClient.interpret(400, """{"error":"app_connect_attestation_invalid"}""", nowMs = 0)
+        assertEquals(PairingResult.Refused(AccessRefusal.ATTESTATION_INVALID), invalid)
+    }
+
+    @Test
     fun `a token response is read, errors are told apart`() {
         val ok = PairingClient.interpret(
             200,
@@ -104,8 +119,8 @@ class PairingTest {
         val service = AuthService(
             context = mockk<Context>(relaxed = true),
             tokenStorage = storage,
-            refreshCall = { _, _, _ -> RefreshResult.Transient },
-            pairingCall = { _, _, _, _ -> PairingResult.Refused(AccessRefusal.BLOCKED) },
+            refreshCall = { _, _, _, _ -> RefreshResult.Transient },
+            pairingCall = { _, _, _, _, _ -> PairingResult.Refused(AccessRefusal.BLOCKED) },
             deviceName = { "Pixel 8" },
         )
 
@@ -132,8 +147,8 @@ class PairingTest {
         val service = AuthService(
             context = mockk<Context>(relaxed = true),
             tokenStorage = storage,
-            refreshCall = { _, _, _ -> RefreshResult.Transient },
-            pairingCall = { url, client, code, identity ->
+            refreshCall = { _, _, _, _ -> RefreshResult.Transient },
+            pairingCall = { url, client, code, identity, _ ->
                 calls += listOf(url, client, code, identity)
                 PairingResult.Success("a", "r", 42L, confirmedNotice = "v1")
             },
@@ -156,8 +171,8 @@ class PairingTest {
         val service = AuthService(
             context = mockk<Context>(relaxed = true),
             tokenStorage = storage,
-            refreshCall = { _, _, _ -> RefreshResult.Transient },
-            pairingCall = { _, _, _, _ -> PairingResult.Failure(PairingFailure.CodeRejected) },
+            refreshCall = { _, _, _, _ -> RefreshResult.Transient },
+            pairingCall = { _, _, _, _, _ -> PairingResult.Failure(PairingFailure.CodeRejected) },
             deviceName = { "Pixel 8" },
         )
 

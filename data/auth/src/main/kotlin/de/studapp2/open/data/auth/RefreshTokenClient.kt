@@ -34,10 +34,16 @@ internal sealed interface RefreshResult {
  */
 internal class RefreshTokenClient(private val endpoint: TokenEndpoint) {
 
-    suspend fun refresh(url: String, clientId: String, token: String): RefreshResult = withContext(Dispatchers.IO) {
+    /** [extra] are the fields of the device's proof, when the site asks for one. */
+    suspend fun refresh(
+        url: String,
+        clientId: String,
+        token: String,
+        extra: List<Pair<String, String>> = emptyList(),
+    ): RefreshResult = withContext(Dispatchers.IO) {
         try {
             val form = formBody(
-                listOf("grant_type" to "refresh_token", "refresh_token" to token, "client_id" to clientId),
+                listOf("grant_type" to "refresh_token", "refresh_token" to token, "client_id" to clientId) + extra,
             )
             interpret(endpoint.post(url, form), System.currentTimeMillis())
         } catch (_: IOException) {

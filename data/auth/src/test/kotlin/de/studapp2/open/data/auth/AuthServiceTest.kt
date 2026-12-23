@@ -106,7 +106,7 @@ class AuthServiceTest {
         tokens[ORG] = "refresh-1"
         val requestSent = CompletableDeferred<Unit>()
         val answer = CompletableDeferred<RefreshResult>()
-        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _ ->
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ ->
             requestSent.complete(Unit)
             answer.await()
         }
@@ -128,7 +128,7 @@ class AuthServiceTest {
         tokens[ORG] = "refresh-old"
         val requestSent = CompletableDeferred<Unit>()
         val answer = CompletableDeferred<RefreshResult>()
-        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _ ->
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ ->
             requestSent.complete(Unit)
             answer.await()
         }
@@ -149,7 +149,7 @@ class AuthServiceTest {
         tokens[ORG] = "refresh-old"
         val requestSent = CompletableDeferred<Unit>()
         val answer = CompletableDeferred<RefreshResult>()
-        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _ ->
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ ->
             requestSent.complete(Unit)
             answer.await()
         }
@@ -185,7 +185,7 @@ class AuthServiceTest {
         }
         val answer = CompletableDeferred<RefreshResult>()
         var calls = 0
-        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _ ->
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ ->
             calls++
             answer.await()
         }
@@ -217,7 +217,7 @@ class AuthServiceTest {
         tokens[ORG] = "refresh-1"
         every { storage.getTokenUrl(ORG) } returns TOKEN_URL
         every { storage.getClientId(ORG) } returns CLIENT_ID
-        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _ -> RefreshResult.Dead(401) }
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ -> RefreshResult.Dead(401) }
         val revoked = async(UnconfinedTestDispatcher(testScheduler)) { service.sessionRevoked.first() }
         var expired = false
         val watcher = launch(UnconfinedTestDispatcher(testScheduler)) {

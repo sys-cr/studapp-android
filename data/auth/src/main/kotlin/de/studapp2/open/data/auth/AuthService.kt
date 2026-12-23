@@ -17,7 +17,12 @@ import de.studapp2.open.core.connect.DeviceIdentity
 import de.studapp2.open.core.connect.OauthIssuer
 import de.studapp2.open.core.connect.PairingException
 import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.OrganizationAttestation
 import de.studapp2.open.core.util.suspendCatching
+import de.studapp2.open.data.auth.attestation.AndroidDeviceKeyProvider
+import de.studapp2.open.data.auth.attestation.AttestationChallengeClient
+import de.studapp2.open.data.auth.attestation.AttestationFields
+import de.studapp2.open.data.auth.attestation.DeviceAttestor
 import de.studapp2.open.data.net.openTransportConnection
 import de.studapp2.open.data.net.platformPermitsCleartext
 import de.studapp2.open.data.net.tlsFloorSocketFactory
@@ -63,14 +68,30 @@ class AuthService internal constructor(
         RevocationClient(endpoint)::revoke,
     private val codeExchangeCall: suspend (tokenUrl: String, fields: Map<String, String>) -> CodeExchangeResult =
         CodeExchangeClient(endpoint)::exchange,
-    private val refreshCall: suspend (tokenUrl: String, clientId: String, refreshToken: String) -> RefreshResult,
+    private val attestor: DeviceAttestor? = null,
+    private val attestationOf: suspend (orgId: String) -> OrganizationAttestation? = { null },
+    private val refreshCall: RefreshCall,
 ) : AuthGateway {
-    /** [appVersion] is announced to the site's OAuth endpoints; blank leaves it off. */
-    constructor(context: Context, tokenStorage: TokenStorage, appVersion: String = "") : this(
+    /**
+     * [appVersion] is announced to the site's OAuth endpoints; blank leaves it off.
+     * [attestationOf] names the app check of a connected site (from its stored
+     * discovery), for the refresh.
+     */
+    constructor(
+        context: Context,
+        tokenStorage: TokenStorage,
+        appVersion: String = "",
+        attestationOf: suspend (orgId: String) -> OrganizationAttestation? = { null },
+    ) : this(
         context,
         tokenStorage,
         endpoint = TokenEndpoint(appVersion),
         refreshCall = RefreshTokenClient(TokenEndpoint(appVersion))::refresh,
+        attestor = DeviceAttestor(
+            AndroidDeviceKeyProvider(),
+            AttestationChallengeClient(TokenEndpoint(appVersion))::fetch,
+        ),
+        attestationOf = attestationOf,
     )
 
     // Mutex prevents parallel token-refresh races
@@ -128,6 +149,19 @@ class AuthService internal constructor(
      * its own message.
      */
     val accessPrivileged: Flow<String> = sessionEnds.privileged.signals
+
+    /**
+     * Emits the orgId once the site's app check refused a refresh because it
+     * carried no proof (`app_connect_attestation_required`): the session ends,
+     * and the person is told to update the app.
+     */
+    val attestationRequired: Flow<String> = sessionEnds.attestationRequired.signals
+
+    /**
+     * Emits the orgId once the site's app check refused the proof of a refresh
+     * (`app_connect_attestation_invalid`). Handled like [attestationRequired].
+     */
+    val attestationInvalid: Flow<String> = sessionEnds.attestationInvalid.signals
 
     /**
      * Names the session of the moment: another value after every sign-in and
@@ -221,6 +255,7 @@ class AuthService internal constructor(
         tokenUrl: String,
         clientId: String,
         intent: Intent,
+        org: Organization? = null,
     ): String {
         val authResponse = AuthorizationResponse.fromIntent(intent)
         val authException = AuthorizationException.fromIntent(intent)
@@ -234,7 +269,20 @@ class AuthService internal constructor(
         // AppAuth reports an answer without code (and without error) as a success.
         check(!authResponse.authorizationCode.isNullOrEmpty()) { "No authorization code in response" }
 
-        val tokens = exchangeCode(authResponse.createTokenExchangeRequest())
+        // Made now, after the browser returned: the challenge must not age
+        // while the person signs in.
+        val proof = org?.let { attestor?.attestationFields(it.id, it.attestation) } ?: AttestationFields.NONE
+        val device = org?.takeIf { it.oauth2TokenUrl.endsWith(APP_CONNECT_TOKEN_PATH) }?.let { deviceIdentity(it) }
+        val extra = proof.fields + device?.let {
+            listOf("device_id" to it.deviceId, "device_name" to it.name, "platform" to it.platform)
+        }.orEmpty()
+        var exchanged = false
+        val tokens = try {
+            exchangeCode(authResponse.createTokenExchangeRequest(), extra).also { exchanged = true }
+        } finally {
+            // A refused or failed exchange keeps no attested key.
+            if (!exchanged) attestor?.rejected(proof, orgId)
+        }
         Log.d(TAG, "authorize done: tokens received for org=$orgId")
 
         storeNewSession {
@@ -267,7 +315,16 @@ class AuthService internal constructor(
      */
     override suspend fun redeemPairingCode(org: Organization, code: String): String? {
         val device = deviceIdentity(org)
-        return when (val result = pairingCall(org.oauth2TokenUrl, org.oauth2ClientId, code, device)) {
+        val proof = attestor?.attestationFields(org.id, org.attestation) ?: AttestationFields.NONE
+        var paired = false
+        val result = try {
+            pairingCall(org.oauth2TokenUrl, org.oauth2ClientId, code, device, proof.fields)
+                .also { paired = it is PairingResult.Success }
+        } finally {
+            // A refused or failed pairing keeps no attested key.
+            if (!paired) attestor?.rejected(proof, org.id)
+        }
+        return when (result) {
             is PairingResult.Success -> {
                 storeNewSession {
                     tokenStorage.saveTokens(org.id, result.accessToken, result.refreshToken, result.expiresAtMs)
@@ -330,6 +387,8 @@ class AuthService internal constructor(
         sessionGeneration++
         freshSignIn.require()
         tokenStorage.clearTokens(orgId)
+        // Connecting again attests a new key; none outlives the connection.
+        attestor?.forget(orgId)
         sessionEnds.discardAll()
     }
 
@@ -364,7 +423,7 @@ class AuthService internal constructor(
      * A rejected grant surfaces as [InvalidGrantException].
      */
     override suspend fun completeAuthorization(org: Organization, resultIntent: Intent): String = try {
-        handleAuthResponse(org.id, org.oauth2TokenUrl, org.oauth2ClientId, resultIntent)
+        handleAuthResponse(org.id, org.oauth2TokenUrl, org.oauth2ClientId, resultIntent, org)
     } catch (e: AuthorizationException) {
         throw if (isInvalidGrant(e.type, e.code)) InvalidGrantException(e) else e
     }
@@ -433,8 +492,11 @@ class AuthService internal constructor(
 
     // ── Private helpers ──────────────────────────────────────────────────────
 
-    private suspend fun exchangeCode(request: TokenRequest): CodeExchangeResult.Success {
-        val fields = request.requestParameters + ("client_id" to request.clientId)
+    private suspend fun exchangeCode(
+        request: TokenRequest,
+        extra: List<Pair<String, String>> = emptyList(),
+    ): CodeExchangeResult.Success {
+        val fields = request.requestParameters + ("client_id" to request.clientId) + extra
         return when (val result = codeExchangeCall(request.configuration.tokenEndpoint.toString(), fields)) {
             is CodeExchangeResult.Success -> result
             is CodeExchangeResult.Refused -> {
@@ -453,6 +515,8 @@ class AuthService internal constructor(
     private fun signalAccessRefused(orgId: String, refusal: AccessRefusal) = when (refusal) {
         AccessRefusal.BLOCKED -> sessionEnds.blocked.raise(orgId)
         AccessRefusal.PRIVILEGED -> sessionEnds.privileged.raise(orgId)
+        AccessRefusal.ATTESTATION_REQUIRED -> sessionEnds.attestationRequired.raise(orgId)
+        AccessRefusal.ATTESTATION_INVALID -> sessionEnds.attestationInvalid.raise(orgId)
     }
 
     private suspend fun refreshToken(
@@ -462,7 +526,12 @@ class AuthService internal constructor(
         refreshToken: String,
     ): String? {
         val generation = storeMutex.withLock { sessionGeneration }
-        val result = refreshCall(tokenUrl, clientId, refreshToken)
+        // The site's proof of the device: a signature with its key, or a key
+        // added under `observe`.
+        val attestation = suspendCatching { attestationOf(orgId) }.getOrNull()
+        val proof = attestor?.refreshFields(orgId, clientId, refreshToken, attestation) ?: AttestationFields.NONE
+        val result = refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
+        if (result !is RefreshResult.Success) attestor?.rejected(proof, orgId)
         // The generation check and the write share [storeMutex] with sign-out, so
         // a result is either stored before the wipe or dropped after it.
         return storeMutex.withLock {
@@ -499,9 +568,25 @@ class AuthService internal constructor(
     }
 }
 
-/** The pairing grant request, replaceable in tests. */
-internal typealias PairingCall =
-    suspend (tokenUrl: String, clientId: String, code: String, device: DeviceIdentity) -> PairingResult
+/** The pairing grant request, replaceable in tests; [extra] are the fields of the app's attestation. */
+internal typealias PairingCall = suspend (
+    tokenUrl: String,
+    clientId: String,
+    code: String,
+    device: DeviceIdentity,
+    extra: List<Pair<String, String>>,
+) -> PairingResult
+
+/** The refresh grant request, replaceable in tests; [extra] are the fields of the device's proof. */
+internal typealias RefreshCall = suspend (
+    tokenUrl: String,
+    clientId: String,
+    refreshToken: String,
+    extra: List<Pair<String, String>>,
+) -> RefreshResult
+
+/** Path of app-connect's token endpoint, which takes the device fields at the code exchange. */
+private const val APP_CONNECT_TOKEN_PATH = "/jsonapi.php/v1/app-connect/token"
 
 /**
  * Opens AppAuth's token-endpoint connections with the TLS rule of

@@ -31,13 +31,25 @@ enum class TeardownReason {
     /** The operator keeps admin and root out of the app; the web stays usable. */
     AccessPrivileged,
 
+    /** The site requires the app check and the app sent no proof: update the app. */
+    AttestationRequired,
+
+    /** The app or the device could not prove to the site that it is the Stud.App. */
+    AttestationInvalid,
+
     /** The privacy action "delete all local data": the user asked, so they get an answer. */
     EraseAll,
 }
 
 /** Reasons whose dialog names the affected site. */
 private val SITE_NAMING_REASONS =
-    setOf(TeardownReason.DeviceRemoved, TeardownReason.AccessBlocked, TeardownReason.AccessPrivileged)
+    setOf(
+        TeardownReason.DeviceRemoved,
+        TeardownReason.AccessBlocked,
+        TeardownReason.AccessPrivileged,
+        TeardownReason.AttestationRequired,
+        TeardownReason.AttestationInvalid,
+    )
 
 /**
  * How the last teardown ended.

@@ -27,6 +27,8 @@ internal class SessionEndSignals(context: Context) {
     val revoked = PendingSignal({ prefs }, KEY_REVOKED)
     val blocked = PendingSignal({ prefs }, KEY_BLOCKED)
     val privileged = PendingSignal({ prefs }, KEY_PRIVILEGED)
+    val attestationRequired = PendingSignal({ prefs }, KEY_ATTESTATION_REQUIRED)
+    val attestationInvalid = PendingSignal({ prefs }, KEY_ATTESTATION_INVALID)
 
     /** Drops every pending signal: a new session supersedes them, a sign-out handles them. */
     fun discardAll() {
@@ -34,6 +36,8 @@ internal class SessionEndSignals(context: Context) {
         revoked.discard()
         blocked.discard()
         privileged.discard()
+        attestationRequired.discard()
+        attestationInvalid.discard()
     }
 
     internal companion object {
@@ -42,6 +46,8 @@ internal class SessionEndSignals(context: Context) {
         const val KEY_REVOKED = "revoked"
         const val KEY_BLOCKED = "blocked"
         const val KEY_PRIVILEGED = "privileged"
+        const val KEY_ATTESTATION_REQUIRED = "attestation_required"
+        const val KEY_ATTESTATION_INVALID = "attestation_invalid"
     }
 }
 

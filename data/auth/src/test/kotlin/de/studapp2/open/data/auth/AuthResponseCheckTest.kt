@@ -156,7 +156,7 @@ class AuthResponseCheckTest {
             onCall(url, fields)
             result
         },
-        refreshCall = { _, _, _ -> RefreshResult.Transient },
+        refreshCall = { _, _, _, _ -> RefreshResult.Transient },
     )
 
     private fun answer(code: String?, issuer: String?): Intent {

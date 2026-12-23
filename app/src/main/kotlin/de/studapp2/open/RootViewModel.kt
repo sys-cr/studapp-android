@@ -105,6 +105,14 @@ class RootViewModel(
         viewModelScope.launch {
             authService.accessPrivileged.collect { accessRefused(it, TeardownReason.AccessPrivileged) }
         }
+        // The site's app check refused the refresh: the app is too old, or it
+        // or the device could not prove to be the Stud.App.
+        viewModelScope.launch {
+            authService.attestationRequired.collect { accessRefused(it, TeardownReason.AttestationRequired) }
+        }
+        viewModelScope.launch {
+            authService.attestationInvalid.collect { accessRefused(it, TeardownReason.AttestationInvalid) }
+        }
         viewModelScope.launch {
             val session = suspendCatching { sessionRepository.currentSession() }.getOrNull()
             when {

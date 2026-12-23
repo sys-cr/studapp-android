@@ -123,6 +123,11 @@ data class Organization(
      * older org records. Additive, optional.
      */
     val studipVersion: String? = null,
+    /**
+     * The app check the site announced (discovery `attestation`); `null` when
+     * it is off, and for older org records. Additive, optional.
+     */
+    val attestation: OrganizationAttestation? = null,
 )
 
 /**

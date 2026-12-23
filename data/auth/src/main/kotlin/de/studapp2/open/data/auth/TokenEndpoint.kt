@@ -71,8 +71,12 @@ internal class TokenDocument private constructor(private val json: JsonObject?) 
     fun expiresAtMs(nowMs: Long): Long? =
         (json?.get("expires_in") as? JsonPrimitive)?.longOrNull?.let { nowMs + it * MILLIS_PER_SECOND }
 
-    /** The plugin's reason when the refusal is about the person's app access; unknown values count as none. */
-    val accessRefusal: AccessRefusal? get() = AccessRefusal.fromCode(text("app_connect_code"))
+    /**
+     * The plugin's reason when the refusal is about the person's app access or
+     * the app check; unknown values count as none.
+     */
+    val accessRefusal: AccessRefusal?
+        get() = AccessRefusal.fromCode(text("app_connect_code")) ?: AccessRefusal.fromTokenError(text("error"))
 
     companion object {
         private const val MILLIS_PER_SECOND = 1_000L

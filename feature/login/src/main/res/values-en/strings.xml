@@ -51,6 +51,10 @@
     <string name="connect_access_blocked_body">Your university has blocked your access to the app. You can still use Stud.IP in the browser.</string>
     <string name="connect_access_privileged_title">App not available for this account</string>
     <string name="connect_access_privileged_body">Admin and root accounts cannot use the app at this university. You can still use Stud.IP in the browser.</string>
+    <string name="connect_attestation_required_title">Up-to-date Stud.App needed</string>
+    <string name="connect_attestation_required_body">Your university requires an up-to-date Stud.App. Please update the app through Google Play.</string>
+    <string name="connect_attestation_invalid_title">App not confirmed</string>
+    <string name="connect_attestation_invalid_body">This app or device cannot prove that it is Stud.App. Install Stud.App through Google Play.</string>
     <string name="connect_pairing_off_title">Connecting with a code is not possible</string>
     <string name="connect_pairing_off_body">Your university does not accept codes from the profile page. Please sign in with your browser.</string>
     <string name="connect_camera_title">Camera for the QR code</string>

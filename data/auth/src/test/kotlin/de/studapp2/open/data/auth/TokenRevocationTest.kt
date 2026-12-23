@@ -31,7 +31,7 @@ class TokenRevocationTest {
             calls += Triple(url, clientId, token)
             revoke(url, clientId, token)
         },
-        refreshCall = { _, _, _ -> RefreshResult.Transient },
+        refreshCall = { _, _, _, _ -> RefreshResult.Transient },
     )
 
     private fun organization(revocationUrl: String?) = Organization(

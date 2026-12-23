@@ -137,7 +137,7 @@ private fun TeardownOutcomeDialog(outcome: TeardownOutcome, onDismiss: () -> Uni
         DeviceRemovedDialog(outcome, onDismiss)
         return
     }
-    if (outcome.reason == TeardownReason.AccessBlocked || outcome.reason == TeardownReason.AccessPrivileged) {
+    if (outcome.reason in ACCESS_REFUSALS) {
         AccessRefusedDialog(outcome, onDismiss)
         return
     }
@@ -163,6 +163,14 @@ private fun TeardownOutcomeDialog(outcome: TeardownOutcome, onDismiss: () -> Uni
     )
 }
 
+/** Session ends the site caused by refusing the app; each has its own message. */
+private val ACCESS_REFUSALS = setOf(
+    TeardownReason.AccessBlocked,
+    TeardownReason.AccessPrivileged,
+    TeardownReason.AttestationRequired,
+    TeardownReason.AttestationInvalid,
+)
+
 /**
  * The site ended the session: said plainly, with the host, since the user did
  * not sign out. The connect screen behind it already offers the host again.
@@ -186,24 +194,24 @@ private fun DeviceRemovedDialog(outcome: TeardownOutcome, onDismiss: () -> Unit)
 }
 
 /**
- * The plugin refused the person's app access: root blocked them, or the
- * operator keeps admin and root out. Said plainly, with the host, and that
- * Stud.IP in the browser stays usable. The connect screen behind it offers the
+ * The plugin refused the person's app access: root blocked them, the
+ * operator keeps admin and root out, or the app check refused the app. Said
+ * plainly, with the host, and what the person can do. The connect screen behind it offers the
  * host again.
  */
 @Composable
 private fun AccessRefusedDialog(outcome: TeardownOutcome, onDismiss: () -> Unit) {
-    val blocked = outcome.reason == TeardownReason.AccessBlocked
+    val (title, bodyRes) = when (outcome.reason) {
+        TeardownReason.AccessBlocked -> R.string.access_blocked_title to R.string.access_blocked_body
+        TeardownReason.AttestationRequired -> R.string.attestation_required_title to R.string.attestation_required_body
+        TeardownReason.AttestationInvalid -> R.string.attestation_invalid_title to R.string.attestation_invalid_body
+        else -> R.string.access_privileged_title to R.string.access_privileged_body
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(if (blocked) R.string.access_blocked_title else R.string.access_privileged_title))
-        },
+        title = { Text(stringResource(title)) },
         text = {
-            val body = stringResource(
-                if (blocked) R.string.access_blocked_body else R.string.access_privileged_body,
-                outcome.siteId.orEmpty(),
-            )
+            val body = stringResource(bodyRes, outcome.siteId.orEmpty())
             val incomplete = if (outcome.failedSteps.isEmpty()) {
                 ""
             } else {
