@@ -32,13 +32,25 @@ class DeviceContractTest {
 
     @Test
     fun `an access refusal is read from the plugin's code, anything else is none`() {
-        for (refusal in AccessRefusal.entries) {
+        for (refusal in listOf(AccessRefusal.BLOCKED, AccessRefusal.PRIVILEGED)) {
             assertEquals(refusal, AccessRefusal.fromCode(refusal.code))
+            assertNull(AccessRefusal.fromTokenError(refusal.code))
+        }
+        for (refusal in AccessRefusal.entries) {
             assertTrue(AccessRefusedException(refusal).message.orEmpty().contains(refusal.name))
         }
         for (other in listOf(null, "", "app-connect-wrong-client", "APP-CONNECT-ACCESS-BLOCKED")) {
             assertNull(AccessRefusal.fromCode(other))
         }
+    }
+
+    @Test
+    fun `a refused app check is read from the OAuth error of a token answer`() {
+        val required = AccessRefusal.fromTokenError("app_connect_attestation_required")
+        assertEquals(AccessRefusal.ATTESTATION_REQUIRED, required)
+        assertEquals(AccessRefusal.ATTESTATION_INVALID, AccessRefusal.fromTokenError("app_connect_attestation_invalid"))
+        assertNull(AccessRefusal.fromCode("app_connect_attestation_required"))
+        assertNull(AccessRefusal.fromTokenError("invalid_grant"))
     }
 
     @Test

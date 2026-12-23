@@ -69,7 +69,10 @@ class DeviceRegistrationClient(
         when (AppConnectErrors.accessRefusal(rejected.httpStatus, AppConnectErrors.code(rejected))) {
             AccessRefusal.BLOCKED -> RegistrationOutcome.AccessBlocked
             AccessRefusal.PRIVILEGED -> RegistrationOutcome.AccessPrivileged
-            null -> outcomeOf(rejected.httpStatus)
+            AccessRefusal.ATTESTATION_REQUIRED,
+            AccessRefusal.ATTESTATION_INVALID,
+            null,
+            -> outcomeOf(rejected.httpStatus)
         }
     } catch (unreachable: IOException) {
         log("device registration unreachable: ${unreachable::class.simpleName}")

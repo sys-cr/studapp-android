@@ -306,6 +306,10 @@ class ConnectViewModel(
                 ConnectMessage(R.string.connect_access_blocked_title, R.string.connect_access_blocked_body)
             AccessRefusal.PRIVILEGED ->
                 ConnectMessage(R.string.connect_access_privileged_title, R.string.connect_access_privileged_body)
+            AccessRefusal.ATTESTATION_REQUIRED ->
+                ConnectMessage(R.string.connect_attestation_required_title, R.string.connect_attestation_required_body)
+            AccessRefusal.ATTESTATION_INVALID ->
+                ConnectMessage(R.string.connect_attestation_invalid_title, R.string.connect_attestation_invalid_body)
         }
     }
 

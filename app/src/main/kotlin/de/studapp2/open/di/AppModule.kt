@@ -172,7 +172,17 @@ val appModule = module {
 
     // ── Auth + session ───────────────────────────────────────────────────────
     single { TokenStorage(androidContext()) }
-    single { AuthService(androidContext(), get(), appVersion = BuildConfig.VERSION_NAME) } bind AuthGateway::class
+    single {
+        val scope = this
+        AuthService(
+            androidContext(),
+            get(),
+            appVersion = BuildConfig.VERSION_NAME,
+            // Looked up at each refresh, so the app check follows the site's
+            // stored discovery; resolved late, the repository is built later.
+            attestationOf = { orgId -> scope.get<OrganizationRepository>().getOrganizationById(orgId)?.attestation },
+        )
+    } bind AuthGateway::class
     single<SessionStateRepository> { DataStoreSessionRepository(androidContext()) }
     single<IcalKeyStore> {
         EncryptedIcalKeyStore(androidContext())

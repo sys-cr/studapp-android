@@ -255,6 +255,10 @@
     <string name="access_blocked_body">Your access to the app at %1$s has been blocked. The data of this university on this device has been deleted. You can still use Stud.IP in the browser.</string>
     <string name="access_privileged_title">App not available for this account</string>
     <string name="access_privileged_body">Admin and root accounts cannot use the app at %1$s. The data of this university on this device has been deleted. You can still use Stud.IP in the browser.</string>
+    <string name="attestation_required_title">Up-to-date Stud.App needed</string>
+    <string name="attestation_required_body">%1$s requires an up-to-date Stud.App. Please update the app through Google Play and connect it again. The data of this university on this device has been deleted.</string>
+    <string name="attestation_invalid_title">App not confirmed</string>
+    <string name="attestation_invalid_body">This app or device cannot prove to %1$s that it is Stud.App. Install Stud.App through Google Play and connect it again. The data of this university on this device has been deleted.</string>
     <string name="disclaimer_title">Notice from your university</string>
     <string name="disclaimer_confirm">Got it</string>
     <!-- Reportable-problem dialog -->

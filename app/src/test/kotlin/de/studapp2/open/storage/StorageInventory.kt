@@ -36,6 +36,9 @@ internal enum class StorageApi(pattern: String) {
     NOTIFICATION("""\.notify\("""),
     MEDIA_STORE("""MediaStore\.[A-Za-z.]*EXTERNAL_CONTENT_URI"""),
     WORK_INPUT("""setInputData\("""),
+
+    // A Keystore key attested for a site (Key Attestation): it names the app to the site.
+    ATTESTED_KEY("""setAttestationChallenge\("""),
     ;
 
     val regex = Regex(pattern)
@@ -104,6 +107,12 @@ internal object StorageInventory {
                 // Lists shared_prefs to find the token files of every org.
                 Declaration("$AUTH/TokenStorage.kt", StorageApi.FILES_DIR),
             ),
+        ),
+        StorageLocation(
+            name = "AndroidKeyStore studapp_attest_<hash of org> (the device key a site attested, app check)",
+            retention = Retention.WIPED,
+            reason = "device credential bound to the connection",
+            declaredAt = listOf(Declaration("$AUTH/attestation/DeviceKeyProvider.kt", StorageApi.ATTESTED_KEY)),
         ),
         StorageLocation(
             name = "shared_prefs/studapp_ical_keys (personal iCal keys, values sealed by a Keystore key)",

@@ -40,9 +40,10 @@ internal class PairingClient(private val endpoint: TokenEndpoint) {
         clientId: String,
         code: String,
         device: DeviceIdentity,
+        extra: List<Pair<String, String>> = emptyList(),
     ): PairingResult = withContext(Dispatchers.IO) {
         try {
-            val answer = endpoint.post(tokenUrl, form(clientId, code, device))
+            val answer = endpoint.post(tokenUrl, form(clientId, code, device, extra))
             interpret(answer.status, answer.body, System.currentTimeMillis())
         } catch (_: IOException) {
             PairingResult.Failure(PairingFailure.Unreachable)
@@ -63,7 +64,13 @@ internal class PairingClient(private val endpoint: TokenEndpoint) {
             "invalid_client" to PairingFailure.ClientRejected,
         )
 
-        fun form(clientId: String, code: String, device: DeviceIdentity): String = formBody(
+        /** The grant's fields; [extra] are those of the app's attestation, when the site asks for one. */
+        fun form(
+            clientId: String,
+            code: String,
+            device: DeviceIdentity,
+            extra: List<Pair<String, String>> = emptyList(),
+        ): String = formBody(
             listOf(
                 "grant_type" to GRANT_TYPE,
                 "client_id" to clientId,
@@ -71,7 +78,7 @@ internal class PairingClient(private val endpoint: TokenEndpoint) {
                 "device_id" to device.deviceId,
                 "device_name" to device.name,
                 "platform" to device.platform,
-            ),
+            ) + extra,
         )
 
         /** Maps the token endpoint's answer (RFC 6749 §§ 5.1, 5.2) to a result. */

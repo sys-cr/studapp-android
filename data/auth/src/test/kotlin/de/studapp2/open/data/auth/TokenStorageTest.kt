@@ -150,7 +150,7 @@ class TokenStorageTest {
     fun `an old token file the keystore lost ends the session`() = runTest {
         seedLegacy(ORG, content = null)
         val storage = storage()
-        val service = AuthService(context, storage) { _, _, _ -> RefreshResult.Transient }
+        val service = AuthService(context, storage) { _, _, _, _ -> RefreshResult.Transient }
         val expired = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             service.sessionExpired.collect { expired += it }

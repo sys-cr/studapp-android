@@ -47,7 +47,7 @@ class SessionEndSignalsTest {
 
     /** An AuthService whose refresh request always answers [answer]. */
     private fun service(answer: RefreshResult = RefreshResult.Transient) =
-        AuthService(context, storage) { _, _, _ -> answer }
+        AuthService(context, storage) { _, _, _, _ -> answer }
 
     /** Ends the session as "expired": a 401 with no refresh possible. */
     private suspend fun AuthService.expire() {
@@ -143,9 +143,11 @@ class SessionEndSignalsTest {
             service(RefreshResult.Dead(401, refusal)).revoke()
 
             val next = service()
-            val blocked = refusal == AccessRefusal.BLOCKED
-            assertEquals(if (blocked) listOf(ORG) else emptyList(), collect(next.accessBlocked), "$refusal")
-            assertEquals(if (blocked) emptyList() else listOf(ORG), collect(next.accessPrivileged), "$refusal")
+            val expected = { reason: AccessRefusal -> if (refusal == reason) listOf(ORG) else emptyList() }
+            assertEquals(expected(AccessRefusal.BLOCKED), collect(next.accessBlocked), "$refusal")
+            assertEquals(expected(AccessRefusal.PRIVILEGED), collect(next.accessPrivileged), "$refusal")
+            assertEquals(expected(AccessRefusal.ATTESTATION_REQUIRED), collect(next.attestationRequired), "$refusal")
+            assertEquals(expected(AccessRefusal.ATTESTATION_INVALID), collect(next.attestationInvalid), "$refusal")
             assertEquals(emptyList<String>(), collect(next.sessionRevoked), "$refusal")
             assertEquals(emptyList<String>(), collect(next.sessionExpired), "$refusal")
         }
@@ -192,7 +194,7 @@ class SessionEndSignalsTest {
             onReset()
             InMemoryPreferences()
         }
-        val service = AuthService(context, tokens) { _, _, _ -> RefreshResult.Transient }
+        val service = AuthService(context, tokens) { _, _, _, _ -> RefreshResult.Transient }
 
         tokens.getAccessToken(ORG)
 

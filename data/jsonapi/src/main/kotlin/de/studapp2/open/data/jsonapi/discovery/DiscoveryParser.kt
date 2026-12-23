@@ -12,6 +12,7 @@ import de.studapp2.open.core.domain.ExternalLinkType
 import de.studapp2.open.core.domain.MensaProvider
 import de.studapp2.open.core.domain.MensaProviderKind
 import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.OrganizationAttestation
 import de.studapp2.open.core.domain.OrganizationDisclaimer
 import de.studapp2.open.core.domain.OrganizationPollIntervals
 import de.studapp2.open.core.domain.SupportEmailSanitizer
@@ -149,7 +150,7 @@ object DiscoveryParser {
             // Checked by [required]: absent, or on the discovery's origin.
             revocationEndpoint = oauth.text("revocationEndpoint"),
         )
-        return DiscoveryVerdict.Valid(organization(root, instance, core, request))
+        return DiscoveryVerdict.Valid(organization(root, instance, core, request, origin))
     }
 
     /** The required values, once [required] has found them all valid. */
@@ -189,6 +190,7 @@ object DiscoveryParser {
         instance: JsonObject,
         core: Required,
         request: ConnectRequest,
+        origin: DiscoveryOrigin,
     ): Organization {
         val branding = root["branding"] as? JsonObject
         val links = root["links"] as? JsonObject
@@ -222,7 +224,20 @@ object DiscoveryParser {
             oauth2RevocationUrl = core.revocationEndpoint,
             disclaimer = disclaimer(instance["disclaimer"]),
             studipVersion = instance.text("studipVersion"),
+            attestation = attestation(root["attestation"], origin),
         )
+    }
+
+    /**
+     * The app check (`attestation`): version 1, a known mode and a challenge
+     * endpoint on the discovery's own origin. Anything else drops the block,
+     * so the app sends no proof and never a challenge request elsewhere.
+     */
+    private fun attestation(element: JsonElement?, origin: DiscoveryOrigin): OrganizationAttestation? {
+        val block = element as? JsonObject ?: return null
+        val mode = block.text("mode")?.takeIf { it in OrganizationAttestation.MODES } ?: return null
+        val url = block.text("challengeEndpoint")?.takeIf { sameOrigin(it, origin) } ?: return null
+        return OrganizationAttestation(mode, url).takeIf { version(block) == 1 }
     }
 
     /**

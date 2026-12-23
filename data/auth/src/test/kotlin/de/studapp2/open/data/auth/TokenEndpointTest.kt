@@ -63,6 +63,19 @@ class TokenEndpointTest {
     }
 
     @Test
+    fun `a refresh carries the device's proof after the grant`() = runTest {
+        body = """{"access_token":"a"}"""
+        RefreshTokenClient(endpoint()).refresh(url, "7", "r", listOf("device_proof_format" to "android-key"))
+        assertEquals("grant_type=refresh_token&refresh_token=r&client_id=7&device_proof_format=android-key", sentBody)
+    }
+
+    @Test
+    fun `a refused app check ends the session with its reason`() = runTest {
+        val refused = refreshed(400, """{"error":"app_connect_attestation_invalid"}""")
+        assertEquals(RefreshResult.Dead(400, AccessRefusal.ATTESTATION_INVALID), refused)
+    }
+
+    @Test
     fun `a blank app version is left out`() = runTest {
         body = "{}"
         endpoint(version = "").post(url, "a=b")

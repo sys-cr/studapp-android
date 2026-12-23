@@ -361,6 +361,23 @@ reduzierten Effekten.
 
 ---
 
+## Schutz vor nachgebauten Apps
+
+Die Stud.App ist freie Software: Jede Person darf sie verändern und weitergeben. Damit sich
+eine veränderte oder nachgebaute App nicht als Stud.App ausgeben kann, kann deine Hochschule
+verlangen, dass die App ihre Echtheit nachweist. Die App erzeugt dann beim Verbinden einen
+Schlüssel in der Sicherheits-Hardware deines Geräts, den das Gerät selbst bestätigt (Key
+Attestation, ohne Verbindung zu Google), und unterschreibt damit jede Erneuerung ihres
+Zugangs. Dieser Schutz setzt die App von Google Play und ein unverändertes Betriebssystem
+voraus. Für Apps aus anderen Quellen, etwa F-Droid oder selbst gebaut, und auf Geräten mit
+verändertem Betriebssystem, etwa mit Custom-ROM, entsperrtem Bootloader oder Root-Zugriff,
+kann er nicht gewährleistet werden. Je nach Einstellung deiner Hochschule kann sich eine
+solche App nicht verbinden. Installiere die Stud.App nur von Google Play, und gib deine
+Zugangsdaten nur auf der Anmeldeseite deiner Hochschule ein.
+
+Meldet die App, dass deine Hochschule eine aktuelle Stud.App verlangt, aktualisiere sie über
+Google Play und verbinde sie neu.
+
 ## Datenschutz
 
 - Du meldest dich direkt bei deiner Hochschule an – Stud.App sieht dein Passwort
@@ -715,6 +732,22 @@ contrast and reduced motion. **Settings** also has a dedicated accessibility
 toggle for an extra-clear, reduced-effects mode.
 
 ---
+
+### Protection against copied apps
+
+Stud.App is free software: anyone may modify and share it. So that a modified or copied app
+cannot pass itself off as Stud.App, your university can require the app to prove that it is
+genuine. The app then creates a key in your device's security hardware when connecting, which
+the device confirms itself (Key Attestation, without contacting Google), and signs every
+renewal of its access with it. This protection requires the app from Google Play and an
+unmodified operating system. It cannot be guaranteed for apps from other sources, such as
+F-Droid or self-built, or on devices with a modified operating system, such as a custom ROM,
+an unlocked bootloader or root access. Depending on your university's settings, such an app
+may not be able to connect. Install Stud.App only from Google Play, and enter your login
+details only on your university's sign-in page.
+
+If the app says that your university requires an up-to-date Stud.App, update it through
+Google Play and connect it again.
 
 ### Privacy
 

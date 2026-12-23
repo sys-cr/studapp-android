@@ -65,6 +65,15 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - „Widget hinzufügen“ auf der Startseite zeigt alle Widgets mit einem Schalter
   und setzt sie auf Wunsch auf den Standard zurück. Beim Anordnen ziehst du die
   Widgets an ihren Platz; mit TalkBack verschiebst du sie nach oben oder unten.
+- Echtheitsnachweis der App: Verlangt eine Hochschule den App-Nachweis von
+  app-connect, weist die App beim Verbinden per QR-Code und im Browser mit Key
+  Attestation nach, dass sie die Stud.App von Google Play ist, und unterschreibt
+  jede Erneuerung ihres Zugangs mit diesem Schlüssel. Der Schlüssel liegt im
+  Android Keystore und wird beim Abmelden gelöscht. Bei der Anmeldung im Browser
+  nennt die App ihr Gerät gleich beim Code-Tausch. Hochschulen ohne den Nachweis
+  merken davon nichts. Lehnt eine Hochschule die App ab, sagt die App, ob sie
+  aktualisiert werden muss oder sich nicht ausweisen kann. Hinweis „Schutz vor
+  nachgebauten Apps“ in der Anleitung und Absatz in der Datenschutzerklärung.
 
 ### Geändert
 
@@ -378,6 +387,15 @@ project follows [Semantic Versioning](https://semver.org/).
 - Adding widgets on the home screen lists every widget with a switch and can
   return to the defaults. To arrange them, drag the widgets into place; with
   TalkBack you move them up or down.
+- App authenticity check: when a university requires the app check of
+  app-connect, the app proves with Key Attestation, when connecting by QR code
+  and in the browser, that it is Stud.App from Google Play, and signs every
+  renewal of its access with that key. The key lives in the Android Keystore
+  and is deleted at sign-out. At the browser sign-in the app names its device
+  right at the code exchange. Universities without the check notice nothing.
+  When a university refuses the app, the app says whether it needs an update or
+  cannot prove itself. Notice "Protection against copied apps" in the guide and
+  a paragraph in the privacy policy.
 
 #### Changed
 

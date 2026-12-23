@@ -8,6 +8,7 @@ import de.studapp2.open.core.connect.ConnectRequest
 import de.studapp2.open.core.domain.ExternalLinkType
 import de.studapp2.open.core.domain.MensaProviderKind
 import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.OrganizationAttestation
 import de.studapp2.open.core.domain.OrganizationDisclaimer
 import de.studapp2.open.core.domain.isSwitchedOff
 import de.studapp2.open.core.domain.supportsFeature
@@ -50,8 +51,27 @@ class DiscoveryParserTest {
                     DiscoveryVerdict.UpdateRequired -> "updateRequired"
                 }
                 assertEquals(expected, actual, "verdict for $file: $verdict")
+                case["attestation"]?.jsonPrimitive?.content?.let { attestation ->
+                    val mode = (verdict as? DiscoveryVerdict.Valid)?.organization?.attestation?.mode ?: "ignored"
+                    assertEquals(attestation, mode, "attestation for $file")
+                }
             }
         }
+    }
+
+    @Test
+    fun `the app check keeps its mode and challenge endpoint`() {
+        val verdict = DiscoveryParser.parse(fixture("attestation-observe.json"), site)
+        val org = (verdict as DiscoveryVerdict.Valid).organization
+        assertEquals(
+            OrganizationAttestation(
+                OrganizationAttestation.OBSERVE,
+                "https://studip.example.org/jsonapi.php/v1/app-connect/attestation/challenge",
+            ),
+            org.attestation,
+        )
+        val minimal = (DiscoveryParser.parse(fixture("minimal.json"), site) as DiscoveryVerdict.Valid).organization
+        assertNull(minimal.attestation)
     }
 
     @Test

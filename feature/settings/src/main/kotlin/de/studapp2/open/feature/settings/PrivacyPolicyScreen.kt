@@ -39,7 +39,7 @@ private const val CANONICAL_POLICY_URL = "https://studapp2.de/datenschutz.html"
 private const val CARD_TINT_ALPHA = 0.05f
 
 /**
- * Short in-app summary of the privacy policy, as on iOS: five tinted cards,
+ * Short in-app summary of the privacy policy, as on iOS: six tinted cards,
  * then the institution's own policy when app-connect provides one
  * ([institutionPrivacyUrl]) and the canonical, legally binding version at
  * studapp2.de/datenschutz.html.
@@ -55,6 +55,7 @@ fun PrivacyPolicyScreen(
     SettingsSubpage(stringResource(R.string.settings_privacy_policy), onBack, modifier) {
         PolicyCard(R.string.privacy_responsible_title, R.string.privacy_responsible_body)
         PolicyCard(R.string.privacy_notdoing_title, R.string.privacy_notdoing_body)
+        PolicyCard(R.string.privacy_attestation_title, R.string.privacy_attestation_body)
         PolicyCard(R.string.privacy_local_title, R.string.privacy_local_body)
         PolicyCard(R.string.privacy_rights_title, R.string.privacy_rights_body)
         PolicyCard(R.string.privacy_canonical_title, R.string.privacy_canonical_body)

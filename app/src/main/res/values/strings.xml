@@ -259,6 +259,10 @@
     <string name="access_blocked_body">Dein Zugang zur App bei %1$s wurde gesperrt. Die Daten dieser Hochschule auf diesem Gerät sind gelöscht. Stud.IP im Browser kannst du weiter nutzen.</string>
     <string name="access_privileged_title">App für dieses Konto nicht verfügbar</string>
     <string name="access_privileged_body">Konten mit Admin- oder Root-Rolle können die App bei %1$s nicht nutzen. Die Daten dieser Hochschule auf diesem Gerät sind gelöscht. Stud.IP im Browser kannst du weiter nutzen.</string>
+    <string name="attestation_required_title">Aktuelle Stud.App nötig</string>
+    <string name="attestation_required_body">%1$s verlangt eine aktuelle Stud.App. Bitte aktualisiere die App über Google Play und verbinde sie neu. Die Daten dieser Hochschule auf diesem Gerät sind gelöscht.</string>
+    <string name="attestation_invalid_title">App nicht bestätigt</string>
+    <string name="attestation_invalid_body">Diese App oder dieses Gerät kann sich bei %1$s nicht als Stud.App ausweisen. Installiere die Stud.App über Google Play und verbinde sie neu. Die Daten dieser Hochschule auf diesem Gerät sind gelöscht.</string>
     <string name="disclaimer_title">Hinweis deiner Hochschule</string>
     <string name="disclaimer_confirm">Verstanden</string>
     <!-- Reportable-problem dialog -->
