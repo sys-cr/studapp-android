@@ -33,4 +33,10 @@
     <string name="ui_place_a11y_open">Show place</string>
     <string name="ui_place_open_map">Open in maps</string>
     <string name="ui_place_open_finder">Open in the room finder</string>
+    <!-- Announcement detail (shared by the announcement feed and a course's announcements). -->
+    <string name="ui_announcement_title">Announcement</string>
+    <string name="ui_announcement_back">Back to announcements</string>
+    <string name="ui_announcement_expired">Expired</string>
+    <string name="ui_announcement_visible_until">Visible until %1$s</string>
+    <string name="ui_announcement_visible_until_hint">After that it disappears automatically.</string>
 </resources>
