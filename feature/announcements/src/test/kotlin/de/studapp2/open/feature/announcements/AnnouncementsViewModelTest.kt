@@ -13,6 +13,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
@@ -87,6 +88,35 @@ class AnnouncementsViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { repository.syncAnnouncements(ORG) }
+    }
+
+    @Test
+    fun `a refresh shows the indicator until the sync ends`() = runTest {
+        every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
+        val gate = CompletableDeferred<Unit>()
+        coEvery { repository.syncAnnouncements(ORG) } coAnswers { gate.await() }
+        val vm = AnnouncementsViewModel(repository, courses, ORG)
+
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(true, vm.refreshing.value)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(false, vm.refreshing.value)
+    }
+
+    @Test
+    fun `the selection is marked read in one write`() = runTest {
+        every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
+        val vm = AnnouncementsViewModel(repository, courses, ORG)
+
+        vm.markRead(listOf("a1", "a3"))
+        vm.markRead(emptyList())
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.markRead(listOf("a1", "a3"), ORG) }
+        coVerify(exactly = 1) { repository.markRead(any<Collection<String>>(), ORG) }
     }
 
     @Test

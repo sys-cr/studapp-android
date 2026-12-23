@@ -1,29 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="announcements_title">Ankündigungen</string>
-    <string name="announcements_error_title">Ankündigungen nicht geladen</string>
-    <string name="announcements_error_message">Bitte prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="announcements_back_home">Aktuelles</string>
+    <string name="announcements_back_home_desc">Zurück zu Aktuelles</string>
+    <string name="announcements_loading">Ankündigungen werden geladen …</string>
+    <string name="announcements_loading_desc">Ankündigungen werden geladen</string>
+    <string name="announcements_error_title">Ankündigungen konnten nicht geladen werden</string>
+    <string name="announcements_error_message">Die Ankündigungen konnten nicht geladen werden. Bitte prüfe deine Internetverbindung.</string>
     <string name="announcements_retry">Erneut versuchen</string>
-    <string name="announcements_empty_title">Keine Ankündigungen</string>
-    <string name="announcements_empty_desc">Hier erscheinen Neuigkeiten deiner Hochschule und Kurse.</string>
-    <string name="announcements_back">Zurück zu Ankündigungen</string>
+    <string name="announcements_empty_title">Noch keine Ankündigungen</string>
+    <string name="announcements_empty_desc">Sobald deine Hochschule oder eine Veranstaltung neue Ankündigungen veröffentlicht, erscheinen sie hier.</string>
+    <string name="announcements_empty_retry">Erneut laden</string>
     <string name="announcements_mark_all_read">Alle als gelesen markieren</string>
     <string name="announcements_search_hint">Ankündigungen durchsuchen</string>
-    <string name="announcements_search_clear">Suche löschen</string>
-    <string name="announcements_expires">Sichtbar bis %1$s</string>
-    <string name="announcements_expired">Abgelaufen am %1$s</string>
+    <string name="announcements_search_clear">Suche zurücksetzen</string>
     <string name="announcements_cluster_global">Hochschulweit</string>
     <string name="announcements_cluster_unknown_course">Veranstaltung</string>
-    <string name="announcements_menu">Optionen</string>
+    <string name="announcements_menu">Aktionen</string>
     <string name="announcements_select">Auswählen</string>
+    <string name="announcements_cancel_selection">Auswahl beenden</string>
     <string name="announcements_select_done">Fertig</string>
-    <string name="announcements_mark_selected_read">Als gelesen markieren</string>
+    <string name="announcements_mark_selected_read">Auswahl als gelesen markieren</string>
     <string name="announcements_help">Hilfe</string>
     <string name="announcements_help_title">Ankündigungen</string>
-    <string name="announcements_help_body">Hier siehst du Neuigkeiten deiner Hochschule und Veranstaltungen. Tippe auf „Auswählen", um mehrere zu markieren, oder „Alle als gelesen markieren".</string>
+    <string name="announcements_help_body">Hier siehst du Neuigkeiten deiner Hochschule und Veranstaltungen. Tippe auf „Auswählen“, um mehrere zu markieren, oder „Alle als gelesen markieren“.</string>
+    <string name="announcement_read">Gelesen</string>
     <string name="announcement_unread">Ungelesen</string>
     <string name="announcements_load_more">Mehr laden</string>
     <string name="announcements_search_empty_title">Keine Treffer</string>
     <string name="announcements_search_empty_desc">Keine Ankündigung passt zu deiner Suche.</string>
-    <string name="announcements_expiry_hint">Danach wird sie automatisch ausgeblendet.</string>
 </resources>

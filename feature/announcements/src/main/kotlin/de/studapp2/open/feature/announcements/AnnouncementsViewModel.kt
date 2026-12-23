@@ -11,8 +11,10 @@ import de.studapp2.open.core.repository.AnnouncementRepository
 import de.studapp2.open.core.repository.CourseRepository
 import de.studapp2.open.core.repository.ListWindow
 import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -45,14 +47,30 @@ class AnnouncementsViewModel(
     /** Single announcement by id (for the detail screen), reactive to read-state changes. */
     fun announcement(id: String) = repository.getAnnouncement(id, orgId)
 
+    private val _refreshing = MutableStateFlow(false)
+
+    /** True while a pull-to-refresh sync runs; the list shows the indicator until it ends. */
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     fun refresh() {
         viewModelScope.launch {
-            suspendCatching { repository.syncAnnouncements(orgId) }
+            _refreshing.value = true
+            try {
+                suspendCatching { repository.syncAnnouncements(orgId) }
+            } finally {
+                _refreshing.value = false
+            }
         }
     }
 
     fun markRead(id: String) {
         viewModelScope.launch { repository.markRead(id) }
+    }
+
+    /** Marks the announcements [ids] read in one write (the selection's "Auswahl als gelesen markieren"). */
+    fun markRead(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch { suspendCatching { repository.markRead(ids, orgId) } }
     }
 
     /**

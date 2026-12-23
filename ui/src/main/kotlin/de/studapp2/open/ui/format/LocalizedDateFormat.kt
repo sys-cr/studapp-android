@@ -38,6 +38,12 @@ class LocalizedDateFormat private constructor(private val format: DateFormat) {
         /** "16.09.2026" / "Sep 16, 2026" */
         DATE({ DateFormat.getDateInstance(DateFormat.MEDIUM, it) }),
 
+        /** "16. Sept. 2026" / "Sep 16, 2026" (the iOS `.abbreviated` date) */
+        ABBREVIATED_DATE({ DateFormat.getInstanceForSkeleton("yMMMd", it) }),
+
+        /** "16. September 2026" / "September 16, 2026" (the iOS `.date` text style) */
+        LONG_DATE({ DateFormat.getDateInstance(DateFormat.LONG, it) }),
+
         /** "08:15" / "8:15 AM" */
         TIME({ DateFormat.getInstanceForSkeleton("jmm", it) }),
 

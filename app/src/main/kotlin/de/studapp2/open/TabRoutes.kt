@@ -83,6 +83,7 @@ internal fun AnnouncementsRoute(
             viewModel = vm,
             onItemClick = { selectedId = it.id },
             modifier = modifier,
+            onBack = onBack,
         )
     }
 }

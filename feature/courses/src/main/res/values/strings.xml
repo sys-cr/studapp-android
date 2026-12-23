@@ -31,8 +31,6 @@
     <string name="course_schedule_plan_title">Ablaufplan</string>
     <string name="courses_menu">Optionen</string>
     <string name="courses_settings">Einstellungen</string>
-    <string name="course_announcement_expires">Sichtbar bis %1$s</string>
-    <string name="course_announcement_expired">Abgelaufen am %1$s</string>
     <string name="course_write_announcement">Ankündigung schreiben</string>
     <string name="course_announcement_title_label">Titel</string>
     <string name="course_announcement_body_label">Nachricht</string>

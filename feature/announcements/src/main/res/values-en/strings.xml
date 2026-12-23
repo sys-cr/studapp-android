@@ -1,29 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="announcements_title">Announcements</string>
-    <string name="announcements_error_title">Could not load announcements</string>
-    <string name="announcements_error_message">Check your connection and try again.</string>
+    <string name="announcements_back_home">Latest</string>
+    <string name="announcements_back_home_desc">Back to Latest</string>
+    <string name="announcements_loading">Loading announcements …</string>
+    <string name="announcements_loading_desc">Loading announcements</string>
+    <string name="announcements_error_title">Failed to load announcements</string>
+    <string name="announcements_error_message">Could not load announcements. Please check your internet connection.</string>
     <string name="announcements_retry">Try again</string>
-    <string name="announcements_empty_title">No announcements</string>
-    <string name="announcements_empty_desc">News from your university and courses appears here.</string>
-    <string name="announcements_back">Back to Announcements</string>
+    <string name="announcements_empty_title">No announcements yet</string>
+    <string name="announcements_empty_desc">When your university or a course posts new announcements, they will appear here.</string>
+    <string name="announcements_empty_retry">Reload</string>
     <string name="announcements_mark_all_read">Mark all as read</string>
     <string name="announcements_search_hint">Search announcements</string>
     <string name="announcements_search_clear">Clear search</string>
-    <string name="announcements_expires">Visible until %1$s</string>
-    <string name="announcements_expired">Expired on %1$s</string>
     <string name="announcements_cluster_global">University-wide</string>
     <string name="announcements_cluster_unknown_course">Course</string>
-    <string name="announcements_menu">Options</string>
+    <string name="announcements_menu">Actions</string>
     <string name="announcements_select">Select</string>
+    <string name="announcements_cancel_selection">Cancel selection</string>
     <string name="announcements_select_done">Done</string>
-    <string name="announcements_mark_selected_read">Mark as read</string>
+    <string name="announcements_mark_selected_read">Mark selected as read</string>
     <string name="announcements_help">Help</string>
     <string name="announcements_help_title">Announcements</string>
     <string name="announcements_help_body">News from your university and courses appears here. Tap "Select" to mark several at once, or "Mark all as read".</string>
+    <string name="announcement_read">Read</string>
     <string name="announcement_unread">Unread</string>
     <string name="announcements_load_more">Load more</string>
     <string name="announcements_search_empty_title">No results</string>
     <string name="announcements_search_empty_desc">No announcement matches your search.</string>
-    <string name="announcements_expiry_hint">After that it disappears automatically.</string>
 </resources>

@@ -33,4 +33,10 @@
     <string name="ui_place_a11y_open">Ort anzeigen</string>
     <string name="ui_place_open_map">In Karten öffnen</string>
     <string name="ui_place_open_finder">Im Raumfinder öffnen</string>
+    <!-- Announcement detail (shared by the announcement feed and a course's announcements). -->
+    <string name="ui_announcement_title">Ankündigung</string>
+    <string name="ui_announcement_back">Zurück zu den Ankündigungen</string>
+    <string name="ui_announcement_expired">Abgelaufen</string>
+    <string name="ui_announcement_visible_until">Sichtbar bis %1$s</string>
+    <string name="ui_announcement_visible_until_hint">Danach wird sie automatisch ausgeblendet.</string>
 </resources>
