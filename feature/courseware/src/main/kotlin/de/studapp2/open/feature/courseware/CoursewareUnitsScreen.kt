@@ -6,8 +6,8 @@ package de.studapp2.open.feature.courseware
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,42 +15,39 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import de.studapp2.open.core.domain.courseware.CoursewareFailure
 import de.studapp2.open.core.domain.courseware.CoursewareUnit
-import de.studapp2.open.ui.components.LoadingView
-import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppEmptyState
-import de.studapp2.open.ui.components.StudAppErrorState
+import de.studapp2.open.ui.components.StudAppIconTile
+import de.studapp2.open.ui.components.StudAppIconTileSource
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppRimSurface
+import de.studapp2.open.ui.components.StudAppSymbol
 import de.studapp2.open.ui.components.bottomBarPadding
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import de.studapp2.open.ui.R as UiR
 
-/** The learning units of a course, in the order the lecturers set. */
+/**
+ * The learning units of a course, in the order the lecturers set: the title
+ * "Learning units" first, then the list, the empty note or the error.
+ */
 @Composable
 fun CoursewareUnitsScreen(
     state: CoursewareUnitsState,
@@ -61,45 +58,57 @@ fun CoursewareUnitsScreen(
 ) {
     StudAppPageBackground(modifier = modifier) {
         Column(Modifier.fillMaxSize()) {
-            CoursewareTopBar(title = stringResource(R.string.courseware_title), onBack = onBack)
-            when (state) {
-                CoursewareUnitsState.Loading -> LoadingView()
-                is CoursewareUnitsState.Failed -> CoursewareError(state.failure, onRetry)
-                is CoursewareUnitsState.Loaded -> if (state.units.isEmpty()) {
-                    StudAppEmptyState(
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
-                        title = stringResource(R.string.courseware_units_empty_title),
-                        description = stringResource(R.string.courseware_units_empty_desc),
+            CoursewareTopBar(
+                backTitle = stringResource(R.string.courseware_units_back),
+                title = stringResource(R.string.courseware_title),
+                onBack = onBack,
+            )
+            LazyColumn(
+                Modifier.fillMaxSize().testTag("courseware.units"),
+                contentPadding = bottomBarPadding(PaddingValues(Spacing.l)),
+                verticalArrangement = Arrangement.spacedBy(Spacing.l),
+            ) {
+                item(key = "heading") {
+                    Text(
+                        stringResource(R.string.courseware_units_title),
+                        style = CoursewareType.title2,
+                        color = studAppColors().onBackground,
+                        modifier = Modifier.fillMaxWidth().semantics { heading() },
                     )
-                } else {
-                    UnitList(state, onOpenUnit)
                 }
+                unitsContent(state, onOpenUnit, onRetry)
+                item(key = "end") { Spacer(Modifier.height(Spacing.xl)) }
             }
         }
     }
 }
 
-@Composable
-private fun UnitList(state: CoursewareUnitsState.Loaded, onOpenUnit: (CoursewareUnit) -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize().testTag("courseware.units"),
-        contentPadding = bottomBarPadding(
-            androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.l, vertical = Spacing.s),
-        ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.m),
-    ) {
-        if (state.stale) item(key = "stale") { CoursewareStaleBanner() }
-        item(key = "heading") {
-            Text(
-                stringResource(R.string.courseware_units_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = studAppColors().onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Spacing.xs).semantics { heading() },
-            )
+private fun LazyListScope.unitsContent(
+    state: CoursewareUnitsState,
+    onOpenUnit: (CoursewareUnit) -> Unit,
+    onRetry: () -> Unit,
+) {
+    when (state) {
+        CoursewareUnitsState.Loading -> item(key = "loading") { CoursewareLoadingIndicator() }
+        is CoursewareUnitsState.Failed -> item(key = "failed") { CoursewareError(state.failure, onRetry) }
+        is CoursewareUnitsState.Loaded -> {
+            if (state.stale) item(key = "stale") { CoursewareStaleBanner() }
+            if (state.units.isEmpty()) {
+                item(key = "empty") {
+                    StudAppEmptyState(
+                        icon = Icons.Outlined.Book,
+                        title = stringResource(R.string.courseware_units_empty_title),
+                        description = stringResource(R.string.courseware_units_empty_desc),
+                    )
+                }
+            } else {
+                item(key = "units") {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                        state.units.forEach { unit -> UnitRow(unit, onOpenUnit) }
+                    }
+                }
+            }
         }
-        items(state.units, key = { it.id }) { unit -> UnitRow(unit, onOpenUnit) }
-        item(key = "end") { Spacer(Modifier.height(Spacing.xl)) }
     }
 }
 
@@ -111,102 +120,64 @@ private fun UnitRow(unit: CoursewareUnit, onOpenUnit: (CoursewareUnit) -> Unit) 
         onClickLabel = stringResource(UiR.string.ui_a11y_open),
         role = Role.Button,
     ) { onOpenUnit(unit) }
-    StudAppRimSurface(Modifier.fillMaxWidth().then(open).testTag("courseware.unit.${unit.id}")) {
-        Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                unit.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground,
-            )
-            unit.description?.let {
-                Text(
-                    it.take(DESCRIPTION_CHARS),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    maxLines = DESCRIPTION_LINES,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    StudAppRimSurface(
+        Modifier
+            .fillMaxWidth()
+            .then(open)
+            .semantics(mergeDescendants = true) {}
+            .testTag("courseware.unit.${unit.id}"),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            // At accessibility sizes the text needs the width more than the symbol.
+            if (!isAccessibilitySize()) StudAppIconTile(StudAppIconTileSource.StudApp(StudAppSymbol.Courseware))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(unit.title, style = CoursewareType.headline, color = colors.onBackground)
+                unit.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it.take(DESCRIPTION_CHARS),
+                        style = CoursewareType.subheadline,
+                        color = colors.onSurfaceVariant,
+                        maxLines = DESCRIPTION_LINES,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!unit.rootCanVisit) LockedLine()
+                if (unit.sequentialProgression) SequentialNote()
             }
-            if (!unit.rootCanVisit) LockedLine()
-            if (unit.sequentialProgression) {
-                HintLine(stringResource(R.string.courseware_sequential_hint))
-            }
+            if (unit.rootCanVisit) RowChevron()
         }
     }
 }
 
-/** "Not released yet" with a lock; the text carries the meaning, not the symbol. */
+/** The note that progress in a sequential unit counts only in the browser. */
 @Composable
-internal fun LockedLine(modifier: Modifier = Modifier) {
+private fun SequentialNote() {
     val colors = studAppColors()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Icon(
-            Icons.Outlined.Lock,
+            Icons.Outlined.Info,
             contentDescription = null,
             tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.padding(top = 2.dp).size(symbolSize(14.dp)),
         )
-        Spacer(Modifier.width(Spacing.xs))
         Text(
-            stringResource(R.string.courseware_locked),
-            style = MaterialTheme.typography.bodySmall,
+            stringResource(R.string.courseware_sequential_hint),
+            style = CoursewareType.footnote,
             color = colors.onSurfaceVariant,
         )
     }
 }
 
+/** The small chevron at the end of a row that opens something. */
 @Composable
-private fun HintLine(text: String) {
-    val colors = studAppColors()
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(
-            Icons.Outlined.Info,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(Spacing.xs))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-    }
-}
-
-/** Back button with a title, as on the other pages of a course. */
-@Composable
-internal fun CoursewareTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.s, vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The back title takes all room the actions leave; it shortens only when that is not enough.
-        Box(Modifier.weight(1f)) {
-            StudAppBackButton(
-                title = title,
-                contentDescription = stringResource(R.string.courseware_back),
-                onClick = onBack,
-            )
-        }
-        actions()
-    }
-}
-
-/** An error with retry; a signed-out session says so instead of blaming the connection. */
-@Composable
-internal fun CoursewareError(failure: CoursewareFailure, onRetry: () -> Unit) {
-    StudAppErrorState(
-        title = stringResource(R.string.courseware_error_title),
-        message = stringResource(
-            if (failure == CoursewareFailure.Unauthorized) {
-                R.string.courseware_error_signed_out
-            } else {
-                R.string.courseware_error_message
-            },
-        ),
-        retryLabel = stringResource(R.string.courseware_retry),
-        onRetry = onRetry,
-        modifier = Modifier.testTag("courseware.error"),
+internal fun RowChevron(modifier: Modifier = Modifier) {
+    Icon(
+        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = studAppColors().onSurfaceVariant,
+        modifier = modifier.size(symbolSize(20.dp)),
     )
 }
 
 private const val DESCRIPTION_CHARS = 300
-private const val DESCRIPTION_LINES = 3
+private const val DESCRIPTION_LINES = 4

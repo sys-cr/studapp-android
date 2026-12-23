@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.core.domain.courseware.CoursewareBlock
 import de.studapp2.open.core.domain.courseware.CoursewareFileKind
@@ -77,7 +76,7 @@ internal fun CoursewareTextBlock(block: CoursewareBlock.Text, handlers: BlockHan
                 onOpenAppLink = { address -> openFileLink(address, openFile) },
             )
         }
-        if (rich.truncated) FallbackRow(stringResource(R.string.courseware_truncated), onOpen = handlers.openWeb)
+        if (rich.truncated) TruncatedNote(handlers.openWeb)
     }
 }
 

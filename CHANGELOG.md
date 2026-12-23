@@ -77,8 +77,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Gerät enthält der Link nicht.
 - Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
   iOS-App: Startseite, Anmeldung, Veranstaltungen und Katalog, Dateien,
-  Nachrichten, Ankündigungen, Blubber, Termine und Stundenplan sowie die
-  Einstellungen. Lade-, Leer- und Fehlerzustände sagen überall, was gerade
+  Nachrichten, Ankündigungen, Blubber, Termine und Stundenplan, Courseware sowie
+  die Einstellungen. Lade-, Leer- und Fehlerzustände sagen überall, was gerade
   geschieht und was du tun kannst.
 - Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
   ein Code abgelaufen, führt der Knopf zur Anmeldung im Browser. Fehlt dem
@@ -389,8 +389,8 @@ project follows [Semantic Versioning](https://semver.org/).
   device.
 - The app has a new design that follows the iOS app in layout, spacing and
   wording: home, signing in, courses and catalogue, files, messages,
-  announcements, Blubber, events and timetable, and the settings. Loading, empty
-  and error states say what is happening and what you can do.
+  announcements, Blubber, events and timetable, Courseware, and the settings.
+  Loading, empty and error states say what is happening and what you can do.
 - While connecting, errors appear right above the button instead of in a
   dialog. Once a code has expired, the button leads to signing in with the
   browser. The QR scanner says when there is no camera; if you refused access,

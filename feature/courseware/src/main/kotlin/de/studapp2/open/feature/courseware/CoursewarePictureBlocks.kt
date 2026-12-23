@@ -598,6 +598,6 @@ internal fun CanvasBlock(block: CoursewareBlock.Canvas, handlers: BlockHandlers)
                 ContentScale.FillWidth,
             )
         }
-        FallbackRow(block.title.ifEmpty { block.type }, onOpen = handlers.openWeb)
+        FallbackRow(blockName(block), onOpen = handlers.openWeb)
     }
 }

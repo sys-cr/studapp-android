@@ -36,8 +36,15 @@ sealed interface CoursewareCardState {
 
     data object Hidden : CoursewareCardState
 
-    /** [singleUnitId]: the course's only unit, opened directly by the card. */
-    data class Visible(val unitCount: Int, val singleUnitId: String?) : CoursewareCardState
+    /**
+     * [singleUnitId]: the course's only unit, opened directly by the card;
+     * [singleTitle] its title, shown under the card title in place of the count.
+     */
+    data class Visible(
+        val unitCount: Int,
+        val singleUnitId: String?,
+        val singleTitle: String? = null,
+    ) : CoursewareCardState
 }
 
 /**
@@ -67,7 +74,7 @@ class CoursewareCardViewModel(
         if (!repository.routesPresent()) return CoursewareCardState.Hidden
         val units = repository.units(courseId).valueOrNull.orEmpty()
         if (units.none { it.rootCanVisit }) return CoursewareCardState.Hidden
-        return CoursewareCardState.Visible(units.size, units.singleOrNull()?.id)
+        return CoursewareCardState.Visible(units.size, units.singleOrNull()?.id, units.singleOrNull()?.title)
     }
 }
 
@@ -84,7 +91,8 @@ fun CoursewareCourseCard(viewModel: CoursewareCardViewModel, onOpen: (singleUnit
     StudAppTargetTile(
         title = stringResource(R.string.courseware_title),
         symbol = StudAppIconTileSource.StudApp(StudAppSymbol.Courseware),
-        detail = pluralStringResource(R.plurals.courseware_card_units, visible.unitCount, visible.unitCount),
+        detail = visible.singleTitle
+            ?: pluralStringResource(R.plurals.courseware_card_units, visible.unitCount, visible.unitCount),
         modifier = Modifier
             .clickable(
                 onClickLabel = stringResource(UiR.string.ui_a11y_open),
