@@ -40,8 +40,8 @@ import de.studapp2.open.ui.theme.studAppColors
  * magnifier glyph, and a clear button shown only while there is text. The text
  * value is owned by the caller.
  *
- * [shape] defaults to the 10 dp rounded track; the course list passes a capsule,
- * like its SwiftUI counterpart.
+ * [shape] defaults to the 10 dp rounded track; sub-bar searches pass a capsule,
+ * like their SwiftUI counterparts.
  */
 @Composable
 fun StudAppSearchField(

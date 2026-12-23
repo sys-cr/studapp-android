@@ -57,6 +57,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Die Veranstaltungsliste zeigt das Bild, das eine Veranstaltung in Stud.IP
   hat. Ohne eigenes Bild stehen dort wie bisher die Initialen auf der
   Kursfarbe.
+- Eine Datei öffnet zuerst eine Vorschau mit Name und Größe. Von dort öffnest
+  du sie in einer anderen App, teilst sie oder sicherst sie unter „Downloads“.
+  Scheitert das Laden, kannst du es gleich noch einmal versuchen.
 - „Widget hinzufügen“ auf der Startseite zeigt alle Widgets mit einem Schalter
   und setzt sie auf Wunsch auf den Standard zurück. Beim Anordnen ziehst du die
   Widgets an ihren Platz; mit TalkBack verschiebst du sie nach oben oder unten.
@@ -71,12 +74,15 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   zeigt dann einen freiwilligen Spendenaufruf. Angaben zu dir oder deinem
   Gerät enthält der Link nicht.
 - Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
-  iOS-App: Startseite, Anmeldung sowie Veranstaltungen und Katalog. Lade-, Leer-
-  und Fehlerzustände sagen überall, was gerade geschieht und was du tun kannst.
+  iOS-App: Startseite, Anmeldung, Veranstaltungen und Katalog sowie Dateien.
+  Lade-, Leer- und Fehlerzustände sagen überall, was gerade geschieht und was du
+  tun kannst.
 - Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
   ein Code abgelaufen, führt der Knopf zur Anmeldung im Browser. Fehlt dem
   QR-Scanner die Kamera, sagt er das; hast du den Zugriff abgelehnt, führt ein
   Knopf zu den Einstellungen der App.
+- Die Dateien sind nach Veranstaltung gruppiert, die Veranstaltung mit der
+  neuesten Datei steht oben. Die Suche findet Dateien auch nach ihrem Namen.
 - Die Suche in den Veranstaltungen findet neben Titel und Nummer auch das
   Semester.
 
@@ -353,6 +359,9 @@ project follows [Semantic Versioning](https://semver.org/).
   (sys-cr/app-connect#65).
 - The course list shows the picture a course has in Stud.IP. Without a picture
   of its own, a course keeps its initials on the course colour.
+- A file first opens a preview with its name and size. From there you open it
+  in another app, share it or save it to Downloads. If loading fails, you can
+  try again right away.
 - Adding widgets on the home screen lists every widget with a switch and can
   return to the defaults. To arrange them, drag the widgets into place; with
   TalkBack you move them up or down.
@@ -367,12 +376,14 @@ project follows [Semantic Versioning](https://semver.org/).
   a voluntary donation prompt. The link carries nothing about you or your
   device.
 - The app has a new design that follows the iOS app in layout, spacing and
-  wording: home, signing in, and courses and catalogue. Loading, empty and error
-  states say what is happening and what you can do.
+  wording: home, signing in, courses and catalogue, and files. Loading, empty
+  and error states say what is happening and what you can do.
 - While connecting, errors appear right above the button instead of in a
   dialog. Once a code has expired, the button leads to signing in with the
   browser. The QR scanner says when there is no camera; if you refused access,
   a button leads to the app's system settings.
+- Files are grouped by course, the course with the newest file first. The
+  search finds files by name as well.
 - The course search finds the semester as well as the title and the number.
 
 #### Fixed

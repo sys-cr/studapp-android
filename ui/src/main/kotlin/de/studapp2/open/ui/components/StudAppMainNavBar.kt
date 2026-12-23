@@ -44,6 +44,8 @@ import de.studapp2.open.ui.theme.studAppColors
  * @param leading when non-null, shown on the leading edge instead of the brand mark.
  * @param onSettings when non-null, a settings gear is shown on the trailing edge
  *   (mirrors the iOS per-tab action menu's "Einstellungen" entry).
+ * @param titleWeight bold for a main view; a sub-view (iOS `.sub`, such as a
+ *   folder level) passes a regular weight.
  */
 @Composable
 fun StudAppMainNavBar(
@@ -53,6 +55,7 @@ fun StudAppMainNavBar(
     onSettings: (() -> Unit)? = null,
     leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
+    titleWeight: FontWeight = FontWeight.Bold,
 ) {
     val colors = studAppColors()
     Column(modifier = modifier.fillMaxWidth().statusBarsPadding()) {
@@ -72,7 +75,7 @@ fun StudAppMainNavBar(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = titleWeight,
                     color = colors.onBackground,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() },

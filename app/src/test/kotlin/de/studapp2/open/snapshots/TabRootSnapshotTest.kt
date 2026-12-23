@@ -35,7 +35,7 @@ import de.studapp2.open.feature.events.EventsActions
 import de.studapp2.open.feature.events.EventsContent
 import de.studapp2.open.feature.events.EventsSchedule
 import de.studapp2.open.feature.events.EventsUiState
-import de.studapp2.open.feature.files.CourseFilePreviews
+import de.studapp2.open.feature.files.CourseFileGroup
 import de.studapp2.open.feature.files.FilesActions
 import de.studapp2.open.feature.files.FilesContent
 import de.studapp2.open.feature.files.FilesState
@@ -47,7 +47,6 @@ import de.studapp2.open.feature.settings.SettingsActions
 import de.studapp2.open.feature.settings.SettingsContent
 import de.studapp2.open.feature.settings.SettingsInfo
 import de.studapp2.open.feature.settings.SettingsUiState
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -130,7 +129,7 @@ class TabRootSnapshotTest {
     fun files() = snapshotMatrix("files") {
         FilesContent(
             state = FilesState(
-                courses = SnapshotFixtures.courses,
+                groups = SnapshotFixtures.courses.map { CourseFileGroup(it, SnapshotFixtures.files) },
                 semesters = listOf(SnapshotFixtures.semester),
                 selectedSemester = SnapshotFixtures.semester,
             ),
@@ -138,12 +137,11 @@ class TabRootSnapshotTest {
                 onCourseClick = {},
                 onPersonalClick = {},
                 onOpenFile = {},
-                onDownloadFile = {},
+                onSaveFile = {},
                 onRetry = {},
                 onRefresh = {},
                 onSemesterSelect = {},
                 onOpenSettings = {},
-                previews = CourseFilePreviews(files = { flowOf(SnapshotFixtures.files) }, onShown = {}),
             ),
         )
     }

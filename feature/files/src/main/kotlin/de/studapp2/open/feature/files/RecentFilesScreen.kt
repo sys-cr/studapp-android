@@ -4,8 +4,6 @@
 
 package de.studapp2.open.feature.files
 
-import android.content.Context
-import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -32,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,21 +79,22 @@ fun RecentFilesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var selected by rememberSaveable { mutableStateOf<RecentSection?>(null) }
-
-    val onFile = rememberFileDownloader(viewModel, snackbarHostState)
+    val handler = rememberFileHandler(viewModel, snackbarHostState)
+    var preview by remember { mutableStateOf<FileRef?>(null) }
+    preview?.let { FilePreviewSheet(file = it, handler = handler, onDismiss = { preview = null }) }
+    val onFile = FileCallbacks(onOpen = { preview = it }, onSave = { handler.save(it) })
 
     val section = selected
     StudAppPageBackground(modifier = modifier) {
         Box(Modifier.fillMaxSize()) {
             if (section == null) {
                 BackHandler(onBack = onBack)
-                RecentOverview(viewModel, context, onBack, { selected = it }, onFile)
+                RecentOverview(viewModel, onBack, { selected = it }, onFile)
             } else {
                 BackHandler { selected = null }
-                RecentSectionList(viewModel, section, context, { selected = null }, onFile)
+                RecentSectionList(viewModel, section, { selected = null }, onFile)
             }
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -110,10 +108,9 @@ fun RecentFilesScreen(
 @Composable
 private fun RecentOverview(
     viewModel: FilesViewModel,
-    context: Context,
     onBack: () -> Unit,
     onOpenSection: (RecentSection) -> Unit,
-    onFile: (FileRef, FileAction) -> Unit,
+    onFile: FileCallbacks,
 ) {
     // The flows are remembered per section – rebuilding them on every
     // recomposition would restart the underlying queries each time.
@@ -152,12 +149,7 @@ private fun RecentOverview(
                         SectionHeader(title = stringResource(sec.titleRes), onClick = { onOpenSection(sec) })
                     }
                     items(files, key = { "${sec.name}-${it.id}" }) { file ->
-                        FileRow(
-                            file = file,
-                            sizeText = Formatter.formatShortFileSize(context, file.size),
-                            relativeDate = true,
-                            onAction = { onFile(file, it) },
-                        )
+                        RecentFileCard(file, onFile)
                     }
                 }
             }
@@ -170,9 +162,8 @@ private fun RecentOverview(
 private fun RecentSectionList(
     viewModel: FilesViewModel,
     section: RecentSection,
-    context: Context,
     onBack: () -> Unit,
-    onFile: (FileRef, FileAction) -> Unit,
+    onFile: FileCallbacks,
 ) {
     val files by remember(viewModel, section) { section.files(viewModel, FULL_SECTION_LIMIT) }
         .collectAsStateWithLifecycle(emptyList())
@@ -192,12 +183,7 @@ private fun RecentSectionList(
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = bottomBarPadding()) {
                 items(files, key = { it.id }) { file ->
-                    FileRow(
-                        file = file,
-                        sizeText = Formatter.formatShortFileSize(context, file.size),
-                        relativeDate = true,
-                        onAction = { onFile(file, it) },
-                    )
+                    RecentFileCard(file, onFile)
                 }
             }
         }
@@ -227,4 +213,19 @@ private fun SectionHeader(title: String, onClick: () -> Unit) {
             tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
         )
     }
+}
+
+/** What a tap and the save action on a recent file do. */
+private data class FileCallbacks(val onOpen: (FileRef) -> Unit, val onSave: (FileRef) -> Unit)
+
+/** A recent file as the same card the folder browser shows, with its upload time. */
+@Composable
+private fun RecentFileCard(file: FileRef, callbacks: FileCallbacks) {
+    FileCard(
+        file = file,
+        showDate = true,
+        onOpen = { callbacks.onOpen(file) },
+        onSave = { callbacks.onSave(file) },
+        modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs),
+    )
 }

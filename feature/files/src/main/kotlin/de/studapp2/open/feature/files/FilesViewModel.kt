@@ -28,7 +28,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -142,8 +144,33 @@ class FilesViewModel(
     /** The folder itself (for its server-authority `isWritable` flag). */
     suspend fun folder(folderId: String): Folder? = fileRepository.getFolder(folderId, orgId)
 
-    /** A course's cached files (for the Files-root per-course preview). */
-    fun courseFiles(courseId: String): Flow<List<FileRef>> = fileRepository.getCourseFiles(courseId, orgId)
+    /**
+     * The course blocks of the Files root: the selected semester's courses with
+     * their cached files, only courses that have files, newest block first.
+     */
+    val courseGroups: StateFlow<List<CourseFileGroup>> = courses
+        .flatMapLatest { list ->
+            if (list.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                combine(list.map { course -> fileRepository.getCourseFiles(course.id, orgId).map { course to it } }) {
+                    groupCourseFiles(it.toList())
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val previewSyncs = MutableStateFlow(0)
+
+    /** True while the files of the Files root's courses are being fetched. */
+    val loadingFiles: StateFlow<Boolean> = previewSyncs
+        .map { it > 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Fetches the files of [courseIds] for the Files root, once per session each. */
+    fun syncCoursePreviews(courseIds: List<String>) {
+        courseIds.forEach { syncCoursePreview(it) }
+    }
 
     /** Most recently changed cached files for the recent-files overview screen. */
     fun recentFiles(limit: Int): Flow<List<FileRef>> = fileRepository.getRecentFiles(orgId, limit)
@@ -152,10 +179,15 @@ class FilesViewModel(
      *  Skipped when this session already crawled the course; [force] (pull-to-
      *  refresh) crawls again. */
     fun syncCoursePreview(courseId: String, force: Boolean = false) {
+        previewSyncs.update { it + 1 }
         viewModelScope.launch {
-            // Bounded: a refresh over many courses must not fan out unbounded crawls.
-            crawlGate.withPermit {
-                suspendCatching { fileRepository.syncCourseFilesPreview(courseId, orgId, force) }
+            try {
+                // Bounded: a refresh over many courses must not fan out unbounded crawls.
+                crawlGate.withPermit {
+                    suspendCatching { fileRepository.syncCourseFilesPreview(courseId, orgId, force) }
+                }
+            } finally {
+                previewSyncs.update { it - 1 }
             }
         }
     }
@@ -165,21 +197,17 @@ class FilesViewModel(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    fun syncCourseRoot(courseId: String) {
-        viewModelScope.launch {
-            suspendCatching {
-                if (courseId == PERSONAL_FILES_COURSE_ID) {
-                    fileRepository.syncUserRoot(orgId)
-                } else {
-                    fileRepository.syncCourseRoot(courseId, orgId)
-                }
-            }
+    /**
+     * Fetches one folder level from the server: the course's (or the personal
+     * area's) top folders when [folderId] is null. False when that failed.
+     */
+    suspend fun syncLevel(courseId: String, folderId: String?): Boolean = suspendCatching {
+        when {
+            folderId != null -> fileRepository.syncFolder(folderId, courseId, orgId)
+            courseId == PERSONAL_FILES_COURSE_ID -> fileRepository.syncUserRoot(orgId)
+            else -> fileRepository.syncCourseRoot(courseId, orgId)
         }
-    }
-
-    fun syncFolder(folderId: String, courseId: String?) {
-        viewModelScope.launch { suspendCatching { fileRepository.syncFolder(folderId, courseId, orgId) } }
-    }
+    }.isSuccess
 
     /** Streams [file] into the stream [sink] opens; false on any failure. */
     suspend fun download(file: FileRef, sink: (String) -> OutputStream) = fileRepository.downloadContent(file, sink)
@@ -219,13 +247,7 @@ class FilesViewModel(
     fun refresh(courseId: String, folderId: String?) {
         viewModelScope.launch {
             _refreshing.value = true
-            suspendCatching {
-                if (folderId == null) {
-                    fileRepository.syncCourseRoot(courseId, orgId)
-                } else {
-                    fileRepository.syncFolder(folderId, courseId, orgId)
-                }
-            }
+            syncLevel(courseId, folderId)
             _refreshing.value = false
         }
     }

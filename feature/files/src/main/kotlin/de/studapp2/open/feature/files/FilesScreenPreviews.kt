@@ -11,7 +11,6 @@ import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.Semester
 import de.studapp2.open.ui.theme.StudAppTheme
-import kotlinx.coroutines.flow.flowOf
 
 private val previewSemesters = listOf(
     previewSemester("sem-1", "Summer term 2026", isCurrent = true),
@@ -66,16 +65,17 @@ private fun previewFile(id: String, name: String, mimeType: String?, downloadabl
     orgId = "org-1",
 )
 
+private val previewGroups = previewCourses.map { CourseFileGroup(it, previewFiles) }
+
 private val previewActions = FilesActions(
     onCourseClick = {},
     onPersonalClick = {},
     onOpenFile = {},
-    onDownloadFile = {},
+    onSaveFile = {},
     onRetry = {},
     onRefresh = {},
     onSemesterSelect = {},
     onOpenSettings = {},
-    previews = CourseFilePreviews(files = { flowOf(previewFiles) }, onShown = {}),
 )
 
 @Composable
@@ -92,7 +92,7 @@ private fun FilesPreview(state: FilesState) {
 private fun FilesLoadedPreview() {
     FilesPreview(
         FilesState(
-            courses = previewCourses,
+            groups = previewGroups,
             semesters = previewSemesters,
             selectedSemester = previewSemesters.first(),
         ),
@@ -102,17 +102,17 @@ private fun FilesLoadedPreview() {
 @Preview(name = "Refreshing", showBackground = true)
 @Composable
 private fun FilesRefreshingPreview() {
-    FilesPreview(FilesState(courses = previewCourses, refreshing = true))
+    FilesPreview(FilesState(groups = previewGroups, refreshing = true))
 }
 
 @Preview(name = "Empty", showBackground = true)
 @Composable
 private fun FilesEmptyPreview() {
-    FilesPreview(FilesState(courses = emptyList()))
+    FilesPreview(FilesState(groups = emptyList()))
 }
 
 @Preview(name = "Error", showBackground = true)
 @Composable
 private fun FilesErrorPreview() {
-    FilesPreview(FilesState(courses = emptyList(), loadError = true))
+    FilesPreview(FilesState(groups = emptyList(), loadError = true))
 }

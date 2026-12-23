@@ -177,7 +177,7 @@ internal object StorageInventory {
             retention = Retention.WIPED,
             reason = "course files, also those opened from Courseware blocks",
             declaredAt = listOf(
-                Declaration(feature("files", "FileDownload.kt"), StorageApi.CACHE_DIR),
+                Declaration(feature("files", "FileHandler.kt"), StorageApi.CACHE_DIR),
                 Declaration(feature("courseware", "CoursewareFileOpener.kt"), StorageApi.CACHE_DIR),
             ),
         ),
@@ -226,7 +226,7 @@ internal object StorageInventory {
             name = "public Downloads (MediaStore)",
             retention = Retention.KEPT,
             reason = "a file the user explicitly saved is the user's, not the app's cache",
-            declaredAt = listOf(Declaration(feature("files", "FileDownload.kt"), StorageApi.MEDIA_STORE)),
+            declaredAt = listOf(Declaration(feature("files", "FileHandler.kt"), StorageApi.MEDIA_STORE)),
         ),
         StorageLocation(
             name = "Room table hidden_authors (people hidden on this device, per org)",
