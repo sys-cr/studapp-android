@@ -32,7 +32,7 @@ import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 
 /** Room between a section heading and the block or tiles below it. */
-val SectionHeadingGap = Spacing.s
+val SectionHeadingGap = Spacing.xs
 
 /**
  * A content block: a quiet heading above, the content in a surface with the
@@ -42,6 +42,8 @@ val SectionHeadingGap = Spacing.s
  * @param title Heading above the surface.
  * @param badge A count beside the heading.
  * @param emphasized A fuller rim for the one block that leads the screen.
+ * @param onHeaderClick Opens the destination from the heading alone, for a
+ *   block whose rows open items of their own; ignored when [onClick] is set.
  */
 @Composable
 fun StudAppBlock(
@@ -50,13 +52,24 @@ fun StudAppBlock(
     badge: String? = null,
     emphasized: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onHeaderClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val openLabel = stringResource(R.string.ui_a11y_open)
     val clickable = onClick?.let {
-        Modifier.clickable(onClickLabel = stringResource(R.string.ui_a11y_open), role = Role.Button, onClick = it)
+        Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = it)
+    } ?: Modifier
+    val headerClick = onHeaderClick?.takeIf { onClick == null }
+    val headerClickable = headerClick?.let {
+        Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = it)
     } ?: Modifier
     Column(modifier.fillMaxWidth().then(clickable), verticalArrangement = Arrangement.spacedBy(SectionHeadingGap)) {
-        StudAppSectionHeading(title, badge = badge, showsChevron = onClick != null)
+        StudAppSectionHeading(
+            title,
+            modifier = headerClickable,
+            badge = badge,
+            showsChevron = onClick != null || headerClick != null,
+        )
         StudAppRimSurface(Modifier.fillMaxWidth(), strong = emphasized) {
             Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.m)) { content() }
         }
@@ -88,13 +101,7 @@ fun StudAppSectionHeading(
             modifier = Modifier.weight(1f),
         )
         if (badge != null) {
-            Text(
-                badge,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(start = Spacing.s),
-            )
+            StudAppCountBadge(badge, Modifier.padding(start = Spacing.s))
         }
         if (showsChevron) {
             Icon(

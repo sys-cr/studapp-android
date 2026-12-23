@@ -55,7 +55,7 @@ class HomeWidgetCatalogTest {
     @Test
     fun `every widget stays in the editor, visible or not`() {
         assertEquals(
-            listOf("schedule", "announcements", "courses", "messages", "files", "pinned", "mensa", "blubber"),
+            listOf("schedule", "announcements", "courses", "files", "messages", "pinned", "mensa", "blubber"),
             DEFAULT_HOME_WIDGETS.map { it.key },
         )
     }
@@ -90,15 +90,27 @@ class HomeWidgetCatalogTest {
     }
 
     @Test
-    fun `reordering around a hidden mensa entry keeps it in the stored config`() {
+    fun `arranging puts the visible widgets in the new order and keeps the hidden ones after them`() {
         val config = listOf(
             HomeWidgetSetting("files", true),
             HomeWidgetSetting("mensa", true),
             HomeWidgetSetting("blubber", false),
+            HomeWidgetSetting("schedule", true),
         )
-        // In the editor without mensa, "blubber" sits directly below "files".
-        val moved = config.swappedKeys("files", "blubber")
-        assertEquals(listOf("blubber", "mensa", "files"), moved.map { it.key })
-        assertTrue(moved.single { it.key == "mensa" }.visible)
+        // Without a mensa at the site, only files and schedule are arranged.
+        val arranged = config.arranged(listOf("schedule", "files"))
+        assertEquals(listOf("schedule", "files", "mensa", "blubber"), arranged.map { it.key })
+        assertTrue(arranged.single { it.key == "mensa" }.visible)
+        assertFalse(arranged.single { it.key == "blubber" }.visible)
+    }
+
+    @Test
+    fun `switching a widget changes only that widget`() {
+        val switched = DEFAULT_HOME_WIDGETS.withVisibility("messages", true)
+        assertEquals(DEFAULT_HOME_WIDGETS.map { it.key }, switched.map { it.key })
+        assertEquals(
+            listOf("schedule", "announcements", "files", "messages", "pinned"),
+            switched.filter { it.visible }.map { it.key },
+        )
     }
 }

@@ -5,17 +5,27 @@
 package de.studapp2.open.snapshots
 
 import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import de.studapp2.open.DEFAULT_HOME_WIDGETS
 import de.studapp2.open.HomeActions
 import de.studapp2.open.HomeContent
 import de.studapp2.open.HomeContentState
+import de.studapp2.open.HomeMode
 import de.studapp2.open.HomeUiState
 import de.studapp2.open.HomeWidgetCallbacks
+import de.studapp2.open.LoadedProfileCard
 import de.studapp2.open.ShellBottomBar
 import de.studapp2.open.ShellState
+import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.ExternalLink
 import de.studapp2.open.core.domain.ExternalLinkType
+import de.studapp2.open.core.domain.HomeWidgetSetting
+import de.studapp2.open.core.domain.UserProfile
 import de.studapp2.open.feature.courses.CourseDetailContent
 import de.studapp2.open.feature.courses.CourseDetailData
 import de.studapp2.open.feature.courses.CourseDetailNavigation
@@ -157,39 +167,50 @@ class TabRootSnapshotTest {
     }
 
     @Test
-    fun home() = snapshotMatrix("home") {
-        HomeContent(
-            state = HomeContentState(
-                ui = HomeUiState(
-                    upcomingEvents = SnapshotFixtures.homeEvents,
-                    courseColorGroups = SnapshotFixtures.courses.associate { it.id to it.colorGroup },
-                    topAnnouncements = listOf(SnapshotFixtures.announcement),
-                    courses = SnapshotFixtures.courses,
-                    topMessages = SnapshotFixtures.messages.take(1),
-                    recentFiles = SnapshotFixtures.files.take(1),
-                    totalUnreadAnnouncements = 1,
-                    totalUnreadMessages = 1,
+    fun home() = snapshotMatrix("home") { HomeFixture() }
+
+    /** Every widget switched on: the current course and the messages too. */
+    @Test
+    fun homeAllWidgets() = snapshotMatrix("home_all_widgets") {
+        HomeFixture(widgets = DEFAULT_HOME_WIDGETS.map { it.copy(visible = it.key != "blubber") })
+    }
+
+    /** Nothing cached yet: each block says so, and pinned courses stay away. */
+    @Test
+    fun homeEmpty() = snapshotMatrix("home_empty") {
+        HomeFixture(ui = HomeUiState(), pinned = emptyList())
+    }
+
+    /** "Arrange Latest": dashed frames, handles, the hint and "Done" at the bottom. */
+    @Test
+    fun homeReordering() = snapshotMatrix("home_reordering") {
+        HomeFixture(initialMode = HomeMode.Reordering)
+    }
+
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.MediumTablet)
+    fun homeTablet() = snapshotMatrix("home_tablet") { HomeFixture() }
+
+    /** The profile card at the top of the settings, initials standing in for the picture. */
+    @Test
+    fun profileCard() = snapshotMatrix("profile_card") {
+        Box(Modifier.padding(16.dp)) {
+            LoadedProfileCard(
+                profile = UserProfile(
+                    id = "u1",
+                    username = "a.sample",
+                    fullName = "Alex Sample",
+                    firstName = "Alex",
+                    lastName = "Sample",
+                    email = "alex.sample@example.org",
+                    avatarUrl = null,
+                    roles = setOf("autor"),
+                    orgId = "studip.example.org",
                 ),
-                profileInitials = "SU",
-                widgets = DEFAULT_HOME_WIDGETS,
-                pinned = SnapshotFixtures.courses.take(1),
-            ),
-            actions = HomeActions(
-                onRefresh = {},
-                onOpenSettings = {},
-                onPersistWidgets = {},
-                onOpenCourse = {},
-                onCourseAction = { _, _ -> },
-                widgets = HomeWidgetCallbacks(
-                    onNavigateToEvents = {},
-                    onNavigateToCourses = {},
-                    onNavigateToAnnouncements = {},
-                    onNavigateToMessages = {},
-                    onNavigateToRecentFiles = {},
-                    onOpenMessage = {},
-                ),
-            ),
-        )
+                orgName = "Sample University",
+                pictureUrl = null,
+            )
+        }
     }
 
     @Test
@@ -240,3 +261,62 @@ class TabRootSnapshotTest {
         ShellBottomBar(ShellState().apply { selected = 2 })
     }
 }
+
+/** The home cover with data like the iOS reference: two unread announcements, two new PDFs. */
+@Composable
+private fun HomeFixture(
+    ui: HomeUiState = homeUi,
+    widgets: List<HomeWidgetSetting> = DEFAULT_HOME_WIDGETS,
+    pinned: List<Course> = SnapshotFixtures.courses.take(1),
+    initialMode: HomeMode = HomeMode.Display,
+) {
+    HomeContent(
+        state = HomeContentState(ui = ui, profileInitials = "SU", widgets = widgets, pinned = pinned),
+        actions = HomeActions(
+            onRefresh = {},
+            onOpenSettings = {},
+            onPersistWidgets = {},
+            onOpenCourse = {},
+            onCourseAction = { _, _ -> },
+            widgets = HomeWidgetCallbacks(
+                onNavigateToEvents = {},
+                onNavigateToCourses = {},
+                onNavigateToAnnouncements = {},
+                onNavigateToMessages = {},
+                onNavigateToRecentFiles = {},
+                onOpenMessage = {},
+            ),
+        ),
+        initialMode = initialMode,
+    )
+}
+
+private const val DAY = 86_400L
+
+private val homeUi = HomeUiState(
+    upcomingEvents = SnapshotFixtures.homeEvents,
+    courseColorGroups = SnapshotFixtures.courses.associate { it.id to it.colorGroup },
+    topAnnouncements = listOf(
+        SnapshotFixtures.announcement,
+        SnapshotFixtures.announcement.copy(
+            id = "a2",
+            title = "Re-registration for the summer term",
+            mkdate = SnapshotFixtures.START - 2 * DAY,
+        ),
+    ),
+    courses = SnapshotFixtures.courses,
+    topMessages = SnapshotFixtures.messages.take(2).mapIndexed { i, m ->
+        val html = "<!--HTML--><p>The lecture moves to <b>room 204</b> this week.</p>"
+        m.copy(body = if (i == 0) html else "Register by Friday.")
+    },
+    recentFiles = listOf(
+        SnapshotFixtures.files.first(),
+        SnapshotFixtures.files.first().copy(
+            id = "f3",
+            name = "Exercise sheet 03.pdf",
+            mkdate = SnapshotFixtures.START - 2 * DAY,
+        ),
+    ),
+    totalUnreadAnnouncements = 3,
+    totalUnreadMessages = 2,
+)

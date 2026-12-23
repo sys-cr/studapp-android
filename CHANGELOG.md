@@ -54,6 +54,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   App beim Verbinden, beim Anmelden und beim Abruf von Daten ihre
   Versionsnummer an deine Hochschule, nicht beim Laden von Dateien und Bildern
   und keine Angaben zu dir oder deinem Gerät (sys-cr/app-connect#65).
+- „Widget hinzufügen“ auf der Startseite zeigt alle Widgets mit einem Schalter
+  und setzt sie auf Wunsch auf den Standard zurück. Beim Anordnen ziehst du die
+  Widgets an ihren Platz; mit TalkBack verschiebst du sie nach oben oder unten.
 
 ### Geändert
 
@@ -64,6 +67,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   der App kommt, und bei englischer App-Sprache auch die Sprache. Die Website
   zeigt dann einen freiwilligen Spendenaufruf. Angaben zu dir oder deinem
   Gerät enthält der Link nicht.
+- Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
+  iOS-App: Startseite. Lade-, Leer- und Fehlerzustände sagen überall, was gerade
+  geschieht und was du tun kannst.
 
 ### Behoben
 
@@ -334,6 +340,9 @@ project follows [Semantic Versioning](https://semver.org/).
   institution when connecting, signing in and fetching data, not when loading
   files and pictures, and nothing about you or your device
   (sys-cr/app-connect#65).
+- Adding widgets on the home screen lists every widget with a switch and can
+  return to the defaults. To arrange them, drag the widgets into place; with
+  TalkBack you move them up or down.
 
 #### Changed
 
@@ -344,6 +353,9 @@ project follows [Semantic Versioning](https://semver.org/).
   the app and, when the app runs in English, the language. The site then shows
   a voluntary donation prompt. The link carries nothing about you or your
   device.
+- The app has a new design that follows the iOS app in layout, spacing and
+  wording: home. Loading, empty and error states say what is happening and what
+  you can do.
 
 #### Fixed
 
