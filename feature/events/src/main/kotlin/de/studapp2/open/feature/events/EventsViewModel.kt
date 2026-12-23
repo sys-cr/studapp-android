@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -41,6 +42,9 @@ sealed interface EventsUiState {
     /** Load failure. Carries no detail: an exception message is not a user-facing text. */
     data object Error : EventsUiState
 }
+
+/** Load state of the timetable, shown while the selected semester has no slots yet. */
+enum class ScheduleStatus { READY, LOADING, FAILED }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EventsViewModel(
@@ -76,7 +80,10 @@ class EventsViewModel(
     // window tracks wall-clock after the app has been backgrounded.
     private fun nowSec() = clock.millis() / 1000
 
-    /** Whether past events are included in the list (menu toggle). */
+    /**
+     * Whether the past sessions are unfolded below the upcoming ones. Shared by
+     * the menu entry and the row at the end of the list, so both say the same.
+     */
     private val _showPast = MutableStateFlow(false)
     val showPast: StateFlow<Boolean> = _showPast.asStateFlow()
     fun toggleShowPast() {
@@ -90,14 +97,17 @@ class EventsViewModel(
         _jumpToday.value++
     }
 
-    val uiState: StateFlow<EventsUiState> = _showPast
-        .flatMapLatest { past ->
-            // Overlap window: an event that has started but not ended is listed.
-            val window = eventListWindow(nowSec(), past)
-            repository.getEventsInRange(window.from, window.until, orgId)
-                .map<List<Event>, EventsUiState> { EventsUiState.Loaded(it) }
-                .catch { emit(EventsUiState.Error) }
+    /** True while the events sync runs; an empty store then means "not there yet", not "none". */
+    private val eventsSyncing = MutableStateFlow(true)
+
+    // Cache first, like iOS: stored sessions show at once, and only an empty
+    // store waits for the sync with the loading state.
+    val uiState: StateFlow<EventsUiState> = flow { emit(eventListWindow(nowSec())) }
+        .flatMapLatest { window -> repository.getEventsInRange(window.from, window.until, orgId) }
+        .combine(eventsSyncing) { events, syncing ->
+            if (events.isEmpty() && syncing) EventsUiState.Loading else EventsUiState.Loaded(events)
         }
+        .catch { emit(EventsUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventsUiState.Loading)
 
     /** Visible semesters for the timetable picker. */
@@ -116,8 +126,13 @@ class EventsViewModel(
         .flatMapLatest { sem -> sem?.let { scheduleRepository.getSlots(orgId, it.id) } ?: flowOf(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _scheduleStatus = MutableStateFlow(ScheduleStatus.READY)
+
+    /** Whether the selected semester's timetable is still loading or failed to load. */
+    val scheduleStatus: StateFlow<ScheduleStatus> = _scheduleStatus.asStateFlow()
+
     init {
-        viewModelScope.launch { suspendCatching { repository.syncEvents(orgId) } }
+        viewModelScope.launch { syncEvents() }
         viewModelScope.launch {
             // Semesters normally arrive with the first sync after login; fetch them if that has not happened.
             if (semesterRepository.getVisibleSemesters(orgId).first().isEmpty()) {
@@ -135,11 +150,19 @@ class EventsViewModel(
     }
 
     private suspend fun syncSchedule(semester: Semester) {
-        suspendCatching { scheduleRepository.syncSchedule(orgId, semester) }
+        _scheduleStatus.value = ScheduleStatus.LOADING
+        val result = suspendCatching { scheduleRepository.syncSchedule(orgId, semester) }
+        _scheduleStatus.value = if (result.isSuccess) ScheduleStatus.READY else ScheduleStatus.FAILED
+    }
+
+    private suspend fun syncEvents() {
+        eventsSyncing.value = true
+        suspendCatching { repository.syncEvents(orgId) }
+        eventsSyncing.value = false
     }
 
     fun refresh() {
-        viewModelScope.launch { suspendCatching { repository.syncEvents(orgId) } }
+        viewModelScope.launch { syncEvents() }
         selectedSemester.value?.let { viewModelScope.launch { syncSchedule(it) } }
     }
 }

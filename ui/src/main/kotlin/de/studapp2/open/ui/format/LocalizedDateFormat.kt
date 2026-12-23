@@ -58,6 +58,12 @@ class LocalizedDateFormat private constructor(private val format: DateFormat) {
 
         /** "Mittwoch, 16.09.2026, 08:15" / "Wednesday, 09/16/2026, 8:15 AM" */
         WEEKDAY_DATE_TIME({ DateFormat.getInstanceForSkeleton("EEEEyMMddjmm", it) }),
+
+        /**
+         * "Mittwoch, 16. September 2026 um 08:15" / "Wednesday, September 16, 2026 at 8:15 AM"
+         * (the iOS full date with a short time)
+         */
+        FULL_DATE_TIME({ DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT, it) }),
     }
 
     companion object {

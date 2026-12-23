@@ -18,15 +18,14 @@ import kotlin.random.Random
 class EventTimelineTest {
 
     @Test
-    fun `the list window starts now and reaches two weeks ahead`() {
-        assertEquals(EventListWindow(NOON, NOON + 14 * DAY), eventListWindow(NOON, showPast = false))
-        assertEquals(EventListWindow(NOON - 30 * DAY, NOON + 14 * DAY), eventListWindow(NOON, showPast = true))
+    fun `the list window reaches thirty days back and has no end ahead`() {
+        assertEquals(EventListWindow(NOON - 30 * DAY, Long.MAX_VALUE), eventListWindow(NOON))
     }
 
     @Test
     fun `a lecture 10 15 to 11 45 is in the window opened at 10 30`() {
         val lecture = event("l", start = at(10, 15), end = at(11, 45))
-        val window = eventListWindow(at(10, 30), showPast = false)
+        val window = eventListWindow(at(10, 30))
 
         assertTrue(lecture.overlaps(window.from, window.until))
         assertTrue(lecture.isOngoing(at(10, 30)))
@@ -74,21 +73,51 @@ class EventTimelineTest {
     }
 
     @Test
-    fun `jump to today lands on the first day that is not over`() {
+    fun `the split keeps upcoming days ascending and puts past days newest first`() {
         val sections = groupEventsByDay(
             listOf(
-                event("y1", start = at(9, 0) - DAY, end = at(10, 0) - DAY),
-                event("y2", start = at(11, 0) - DAY, end = at(12, 0) - DAY),
+                event("y", start = at(9, 0) - DAY, end = at(10, 0) - DAY),
+                event("over", start = at(8, 0), end = at(9, 0)),
                 event("running", start = at(10, 15), end = at(11, 45)),
+                event("tomorrow", start = at(9, 0) + DAY, end = at(10, 0) + DAY),
             ),
             LocalDate.of(2026, 5, 28),
             UTC,
         )
-        // Yesterday's header + two rows precede today's header.
-        assertEquals(3, jumpTargetIndex(sections, at(10, 30)))
-        // Everything over: the top of the list.
-        assertEquals(0, jumpTargetIndex(sections, at(23, 0)))
-        assertEquals(0, jumpTargetIndex(emptyList(), at(10, 30)))
+
+        val split = splitByTime(sections, at(10, 30))
+
+        assertEquals(listOf(listOf("running"), listOf("tomorrow")), split.future.map { s -> s.events.map { it.id } })
+        assertEquals(listOf(listOf("over"), listOf("y")), split.past.map { s -> s.events.map { it.id } })
+        assertEquals(listOf(DayBucket.TODAY, DayBucket.YESTERDAY), split.past.map { it.bucket })
+    }
+
+    @Test
+    fun `a repeated occurrence is listed once, other dates of the same id stay`() {
+        val first = event("cycle", start = at(9, 0), end = at(10, 0))
+        val nextWeek = event("cycle", start = at(9, 0) + 7 * DAY, end = at(10, 0) + 7 * DAY)
+
+        assertEquals(listOf(first, nextWeek), distinctOccurrences(listOf(first, first, nextWeek)))
+    }
+
+    @Test
+    fun `jump to today lands on today, else on the first day shown`() {
+        val zone = UTC
+        val today = LocalDate.of(2026, 5, 28)
+        val withToday = groupEventsByDay(
+            listOf(
+                event("y", start = at(9, 0) - DAY, end = at(10, 0) - DAY),
+                event("running", start = at(10, 15), end = at(11, 45)),
+            ),
+            today,
+            zone,
+        )
+        val tomorrow = event("t", start = at(9, 0) + DAY, end = at(10, 0) + DAY)
+        val withoutToday = groupEventsByDay(listOf(tomorrow), today, zone)
+
+        assertEquals(1, jumpTargetSection(withToday))
+        assertEquals(0, jumpTargetSection(withoutToday))
+        assertNull(jumpTargetSection(emptyList()))
     }
 
     /**
@@ -111,9 +140,9 @@ class EventTimelineTest {
     }
 
     /**
-     * Property: an event running at "now" is always listed, whatever its
-     * length, and an event that ended before now is only listed with past
-     * events shown and within thirty days.
+     * Property: an event running at "now" is always in the list window,
+     * whatever its length, and an event that ended before now is in it exactly
+     * when it ended within the last thirty days.
      */
     @Test
     fun `running events are always in the list window`() {
@@ -124,12 +153,9 @@ class EventTimelineTest {
             val end = now + random.nextLong(0, 3 * DAY)
             val running = event("r", start = start, end = end)
             val ended = event("x", start = start - 1, end = now - 1 - random.nextLong(0, 40 * DAY))
-            for (showPast in listOf(false, true)) {
-                val window = eventListWindow(now, showPast)
-                assertTrue(running.overlaps(window.from, window.until), "running $running at $now")
-                val endedListed = ended.overlaps(window.from, window.until)
-                assertEquals(showPast && ended.end >= now - 30 * DAY, endedListed, "ended $ended at $now")
-            }
+            val window = eventListWindow(now)
+            assertTrue(running.overlaps(window.from, window.until), "running $running at $now")
+            assertEquals(ended.end >= now - 30 * DAY, ended.overlaps(window.from, window.until), "ended $ended at $now")
         }
     }
 
