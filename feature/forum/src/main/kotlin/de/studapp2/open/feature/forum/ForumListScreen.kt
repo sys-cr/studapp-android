@@ -209,7 +209,7 @@ private fun EmptyList(empty: ForumListEmpty) {
 /** One thread; screen readers get the whole card as one sentence with its counts. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThreadRow(item: ForumThreadItem, onOpen: (ForumDiscussion) -> Unit) {
+internal fun ThreadRow(item: ForumThreadItem, onOpen: (ForumDiscussion) -> Unit) {
     val colors = studAppColors()
     val thread = item.thread
     val spoken = spokenThread(item)
@@ -233,6 +233,9 @@ private fun ThreadRow(item: ForumThreadItem, onOpen: (ForumDiscussion) -> Unit) 
                     if (thread.isClosed) MarkerLabel(Icons.Outlined.Lock, stringResource(R.string.forum_closed))
                     thread.typeName?.let { TypeLabel(it) }
                 }
+            }
+            item.courseTitle?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
             Text(
                 thread.title,
@@ -311,6 +314,7 @@ private fun TypeLabel(name: String) {
 @Composable
 private fun spokenThread(item: ForumThreadItem): String = listOfNotNull(
     item.thread.title,
+    item.courseTitle,
     item.thread.typeName,
     item.thread.authorName,
     stringResource(R.string.forum_sticky).takeIf { item.thread.isSticky },

@@ -52,6 +52,20 @@
     <string name="forum_reply_arrived_message">It did arrive on the last attempt. Your new text has not been sent yet and is still in the field.</string>
     <string name="forum_reaction_failed_title">Reaction not saved</string>
     <string name="forum_reaction_failed_message">Your reaction could not be saved.</string>
+    <string name="forum_overview_card_detail">What is new in all your courses</string>
+    <string name="forum_overview_search">Title, person or course</string>
+    <string name="forum_scope_all">All</string>
+    <string name="forum_scope_mine">Mine</string>
+    <string name="forum_scope_subscribed">Subscribed</string>
+    <string name="forum_overview_empty_desc">Nobody has posted in the forums of your current courses yet.</string>
+    <string name="forum_overview_mine_title">Nothing from you yet</string>
+    <string name="forum_overview_mine_desc">Discussions you have posted in appear here.</string>
+    <string name="forum_overview_subscribed_title">No subscriptions</string>
+    <string name="forum_overview_subscribed_desc">Discussions and topics you have subscribed to in Stud.IP appear here.</string>
+    <string name="forum_overview_no_matches_desc">The search covers titles, courses, and people whose discussion you have already opened here.</string>
+    <string name="forum_overview_nothing_unread_desc">There are no unread posts here.</string>
+    <string name="forum_overview_web_only_title">Forum on the web only</string>
+    <string name="forum_overview_web_only_desc">Your Stud.IP does not offer your courses\' forums to the app. The \"Forum\" tile of each course takes you there.</string>
     <plurals name="forum_postings_a11y">
         <item quantity="one">%d post</item>
         <item quantity="other">%d posts</item>
@@ -63,5 +77,9 @@
     <plurals name="forum_reactions_a11y">
         <item quantity="one">%1$s, %2$d reaction</item>
         <item quantity="other">%1$s, %2$d reactions</item>
+    </plurals>
+    <plurals name="forum_overview_web_only_courses">
+        <item quantity="one">%d course offers its forum on the web only.</item>
+        <item quantity="other">%d courses offer their forum on the web only.</item>
     </plurals>
 </resources>

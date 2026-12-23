@@ -79,6 +79,8 @@ fun MyCoursesContent(
     viewModel: CoursesViewModel,
     onCourseClick: (Course) -> Unit,
     modifier: Modifier = Modifier,
+    /** Stands above the courses and scrolls with them; gone while searching. */
+    header: (@Composable () -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val semesters by viewModel.semesters.collectAsStateWithLifecycle()
@@ -95,6 +97,7 @@ fun MyCoursesContent(
         onChangeColor = { colorCourseId = it.id },
         lecturerNames = lecturerNames,
         onSearch = viewModel::searchLecturers,
+        header = header,
         modifier = modifier,
     )
     val colorCourse = (state as? CoursesUiState.Loaded)?.courses?.firstOrNull { it.id == colorCourseId }
@@ -132,6 +135,8 @@ fun MyCoursesContent(
     lecturerNames: CourseLecturerNames = CourseLecturerNames(),
     /** Tells which text is searched in which courses. */
     onSearch: (String, List<Course>) -> Unit = { _, _ -> },
+    /** Stands above the courses and scrolls with them; gone while searching. */
+    header: (@Composable () -> Unit)? = null,
 ) {
     // Local, always-visible search + a soft 5-row crop (matching iOS CoursesView):
     // searching disables the crop so every match is shown.
@@ -185,6 +190,7 @@ fun MyCoursesContent(
                     semesterTitles = semesterTitles,
                     lecturerNames = lecturerNames,
                     expanded = expanded,
+                    header = header.takeIf { query.isBlank() },
                     actions = CourseListActions(
                         onExpand = { expanded = true },
                         onReload = onRefresh,
@@ -232,6 +238,7 @@ private fun CoursesLoaded(
     semesterTitles: Map<String, String>,
     lecturerNames: CourseLecturerNames,
     expanded: Boolean,
+    header: (@Composable () -> Unit)?,
     actions: CourseListActions,
 ) {
     val trimmed = query.trim()
@@ -251,7 +258,7 @@ private fun CoursesLoaded(
             title = stringResource(R.string.courses_search_empty_title),
             description = stringResource(R.string.courses_search_empty_desc),
         )
-        else -> CourseList(filtered, semesterTitles, trimmed.isNotEmpty() || expanded, actions)
+        else -> CourseList(filtered, semesterTitles, trimmed.isNotEmpty() || expanded, header, actions)
     }
 }
 
@@ -265,6 +272,7 @@ private fun CourseList(
     filtered: List<Course>,
     semesterTitles: Map<String, String>,
     showAll: Boolean,
+    header: (@Composable () -> Unit)?,
     actions: CourseListActions,
 ) {
     val sections = filtered.toCourseSections()
@@ -277,6 +285,7 @@ private fun CourseList(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = Spacing.xs, bottom = bottomBarPadding().calculateBottomPadding()),
     ) {
+        if (header != null) item(key = "header") { header() }
         if (sections.hasStudyGroups && visibleCourses.isNotEmpty()) {
             item(key = "header-courses") {
                 CourseSectionHeader(stringResource(R.string.courses_section_courses))

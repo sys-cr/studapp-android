@@ -173,6 +173,11 @@ sind gekennzeichnet und nur lesbar.
 Klappt das Absenden nicht, bleibt dein Text stehen. Ist unklar, ob er angekommen ist, sagt
 die App das und prüft beim erneuten Senden zuerst nach, damit nichts doppelt erscheint.
 
+Die Kachel **„Forum“** über deiner Veranstaltungsliste sammelt die Diskussionen des laufenden Semesters
+und deiner Studiengruppen, die mit der letzten Aktivität zuerst. **„Meine“** zeigt nur Diskussionen, in denen du
+geschrieben hast, auch anonym; **„Abonniert“** die, die du in Stud.IP selbst oder über ihr Thema abonniert hast.
+Bietet eine Veranstaltung ihr Forum nur im Web an, sagt die App das unter der Liste.
+
 Das Forum in der App braucht Stud.IP 6.1 oder neuer, und dein Stud.IP muss es für die App
 freigeben. Sonst führt die App zum Forum im Browser. Neue Diskussionen, Bilder und Anhänge findest du ebenfalls dort.
 
@@ -550,6 +555,11 @@ posts and quotes by others stay visible. Closed discussions are marked and read-
 
 If sending fails, your text stays. If it is unclear whether it arrived, the app says so and
 checks first when you send it again, so nothing appears twice.
+
+The **"Forum"** tile above your course list gathers the discussions of the current semester and of your
+study groups, the latest activity first. **"Mine"** shows only discussions you have posted in, also
+anonymously; **"Subscribed"** those you subscribed to in Stud.IP, directly or through their topic. Where a
+course offers its forum on the web only, the app says so below the list.
 
 The forum in the app needs Stud.IP 6.1 or later, and your Stud.IP has to offer it to the app.
 Otherwise the app leads to the forum in the browser. New discussions, pictures and attachments are found there as well.

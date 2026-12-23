@@ -120,7 +120,9 @@ import de.studapp2.open.feature.courseware.isActiveNetworkMetered
 import de.studapp2.open.feature.events.CalendarSubscribeViewModel
 import de.studapp2.open.feature.events.EventsViewModel
 import de.studapp2.open.feature.files.FilesViewModel
+import de.studapp2.open.feature.forum.ForumCourses
 import de.studapp2.open.feature.forum.ForumListViewModel
+import de.studapp2.open.feature.forum.ForumOverviewViewModel
 import de.studapp2.open.feature.forum.ForumStores
 import de.studapp2.open.feature.forum.ForumThreadViewModel
 import de.studapp2.open.feature.login.ConnectViewModel
@@ -655,6 +657,19 @@ val appModule = module {
             hiddenAuthors = get(),
             orgId = orgId,
             courseId = courseId,
+        )
+    }
+
+    viewModel { (orgId: String, baseUrl: String) ->
+        ForumOverviewViewModel(
+            syncService = get(parameters = { parametersOf(baseUrl, orgId) }),
+            stores = ForumStores(discussions = get(), postings = get()),
+            forumCourses = ForumCourses(
+                courses = get(parameters = { parametersOf(baseUrl, orgId) }),
+                semesters = get(parameters = { parametersOf(baseUrl, orgId) }),
+            ),
+            hiddenAuthors = get(),
+            orgId = orgId,
         )
     }
 

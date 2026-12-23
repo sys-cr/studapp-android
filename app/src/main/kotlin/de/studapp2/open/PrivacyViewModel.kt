@@ -156,6 +156,8 @@ class PrivacyViewModel(
                     put("title", thread.title)
                     put("courseId", thread.courseId)
                     thread.authorName?.let { put("author", it) }
+                    if (thread.isMine) put("postedIn", true)
+                    if (thread.isSubscribed) put("subscribed", true)
                     put("createdAt", formatStamp(thread.mkdate))
                     putJsonArray("postings") { postings.forEach { add(forumPosting(it, ownId)) } }
                 },

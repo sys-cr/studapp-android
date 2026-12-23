@@ -18,6 +18,9 @@ import kotlinx.serialization.Serializable
  * @property authorName The name to [authorId].
  * @property typeName Name of the discussion type (e.g. "Fragen"), if it has one.
  * @property recentActivity Epoch seconds of the newest posting, null without one.
+ * @property isMine The signed-in person wrote in it, also anonymously. Known
+ *   once the overview of all forums was read.
+ * @property isSubscribed The person subscribed to it or to its topic. Known like [isMine].
  */
 data class ForumDiscussion(
     val id: String,
@@ -34,6 +37,8 @@ data class ForumDiscussion(
     val recentActivity: Long?,
     val mkdate: Long,
     val chdate: Long,
+    val isMine: Boolean = false,
+    val isSubscribed: Boolean = false,
 ) {
     /** What the list sorts by and shows: the last activity, else the last change. */
     val activityAt: Long get() = recentActivity ?: chdate
