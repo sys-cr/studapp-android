@@ -7,17 +7,7 @@ package de.studapp2.open.feature.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,11 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import de.studapp2.open.core.domain.AppAttribution
 import de.studapp2.open.core.domain.LicenseDocument
-import de.studapp2.open.ui.components.StudAppPageBackground
-import de.studapp2.open.ui.components.WidgetCard
-import de.studapp2.open.ui.components.bottomBarInset
-import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -131,32 +118,28 @@ private fun LicenseList(
     onSelect: (LicenseDocument) -> Unit,
     modifier: Modifier,
 ) {
-    StudAppPageBackground(modifier = modifier) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = bottomBarInset()),
+    SettingsSubpage(stringResource(R.string.license_texts_header), onBack, modifier) {
+        SettingsGroup(
+            title = null,
+            footer = stringResource(R.string.license_footer, AppAttribution.AUTHOR),
         ) {
-            BackNavStrip(title = stringResource(R.string.settings_license), onBack = onBack)
-            Box(Modifier.padding(horizontal = Spacing.l)) {
-                SettingsGroup(title = stringResource(R.string.license_texts_header)) {
-                    LicenseDocument.entries.forEachIndexed { index, document ->
-                        if (index > 0) RowDivider()
-                        SettingsActionRow(
-                            icon = Icons.AutoMirrored.Filled.Article,
-                            title = stringResource(document.titleRes()),
-                            subtitle = document.fileName,
-                            onClick = { onSelect(document) },
-                        )
-                    }
-                }
+            LicenseDocument.entries.forEachIndexed { index, document ->
+                if (index > 0) RowDivider()
+                SettingsLinkRow(
+                    icon = null,
+                    title = stringResource(document.titleRes()),
+                    subtitle = document.fileName,
+                    onClick = { onSelect(document) },
+                )
             }
-            Spacer(Modifier.height(Spacing.xxl))
         }
     }
 }
 
+/**
+ * One licence text in footnote size, as on iOS; a [LicenseDocument.tabular]
+ * text keeps a monospaced face so its columns stay aligned.
+ */
 @Composable
 private fun LicenseText(
     document: LicenseDocument,
@@ -169,35 +152,21 @@ private fun LicenseText(
     val text by produceState<String?>(initialValue = "", document) {
         value = withContext(Dispatchers.IO) { readLicenseText(document, open) }
     }
-    StudAppPageBackground(modifier = modifier) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = bottomBarInset()),
-        ) {
-            BackNavStrip(title = stringResource(document.titleRes()), onBack = onBack)
-            WidgetCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.l, vertical = Spacing.xs),
-            ) {
-                // Columns stay aligned: a table scrolls sideways instead of wrapping.
-                val sideways = if (document.tabular && text != null) {
-                    Modifier.horizontalScroll(rememberScrollState())
-                } else {
-                    Modifier
-                }
-                Text(
-                    text = text ?: stringResource(R.string.license_text_unavailable),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = colors.onBackground,
-                    softWrap = !document.tabular,
-                    modifier = sideways,
-                )
-            }
-            Spacer(Modifier.height(Spacing.xxl))
-        }
+    // Columns stay aligned: a table scrolls sideways instead of wrapping.
+    val tabular = document.tabular && text != null
+    SettingsSubpage(
+        title = stringResource(document.titleRes()),
+        onBack = onBack,
+        modifier = modifier,
+        backTitle = stringResource(R.string.license_texts_header),
+    ) {
+        Text(
+            text = text ?: stringResource(R.string.license_text_unavailable),
+            style = MaterialTheme.typography.labelMedium,
+            fontFamily = if (tabular) FontFamily.Monospace else null,
+            color = colors.onBackground,
+            softWrap = !tabular,
+            modifier = if (tabular) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
+        )
     }
 }

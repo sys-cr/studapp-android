@@ -135,8 +135,6 @@ internal fun SettingsRoute(
         appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         viewModel = settingsVm,
         currentLanguage = currentLanguage,
-        // A language picked by hand ends following the Stud.IP profile.
-        onSelectLanguage = { tag -> scope.launch { languageFollower.select(tag.takeUnless { it == "system" }) } },
         studIpLanguageAvailable = orgInfo.userLanguageAvailable,
         onFollowLanguageChange = { enabled ->
             scope.launch {

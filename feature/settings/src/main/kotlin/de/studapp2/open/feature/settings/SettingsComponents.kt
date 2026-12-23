@@ -11,24 +11,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -36,76 +36,161 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import de.studapp2.open.core.domain.ThemePreference
+import androidx.compose.ui.unit.sp
+import de.studapp2.open.ui.components.StudAppBackButton
+import de.studapp2.open.ui.components.StudAppIconTile
+import de.studapp2.open.ui.components.StudAppIconTileSource
 import de.studapp2.open.ui.components.StudAppRimSurface
 import de.studapp2.open.ui.components.StudAppSectionHeading
 import de.studapp2.open.ui.theme.HitTarget
-import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.isLargeTextScale
 import de.studapp2.open.ui.theme.studAppColors
 import de.studapp2.open.ui.R as UiR
 
-/** Back-nav strip used by the settings root and its sub-screens. */
+/** Minimum height of the header of a settings page, as on iOS. */
+private val NAV_BAR_MIN_HEIGHT = 64.dp
+
+/** Size of the small trailing glyphs (chevron, "opens elsewhere"), iOS 13 pt. */
+private val TRAILING_GLYPH = 16.dp
+
+/** Gap between a row's title and its summary, iOS 2 pt. */
+private val TITLE_SUMMARY_GAP = 2.dp
+
+/**
+ * Header of a page pushed from the settings, as the iOS pushed header: a back
+ * button named after the screen it returns to on the leading edge and the
+ * title centred in 20 sp regular.
+ */
 @Composable
-internal fun BackNavStrip(title: String, onBack: () -> Unit) {
+fun SettingsNavBar(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    backTitle: String = stringResource(R.string.settings_title),
+) {
     val colors = studAppColors()
-    Row(
-        modifier = Modifier
+    val large = isLargeTextScale()
+    CenteredBar(
+        modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
+            .defaultMinSize(minHeight = NAV_BAR_MIN_HEIGHT)
             .padding(horizontal = Spacing.s, vertical = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.settings_back),
-                tint = colors.onBackground,
+        leading = {
+            StudAppBackButton(
+                title = backTitle,
+                contentDescription = stringResource(R.string.settings_back_to, backTitle),
+                onClick = onBack,
             )
+        },
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 20.sp,
+                color = colors.onBackground,
+                textAlign = TextAlign.Center,
+                maxLines = if (large) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        },
+    )
+}
+
+/**
+ * Leading view at the edge and the title centred on the whole width; a title
+ * too long for that takes the room beside the leading view instead.
+ */
+@Composable
+private fun CenteredBar(
+    leading: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Layout(contents = listOf(leading, title), modifier = modifier) { (leadingM, titleM), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = constraints.maxWidth
+        val leadingP = leadingM.map { it.measure(loose.copy(maxWidth = width / 2)) }
+        val leadingWidth = leadingP.sumOf { it.width }
+        val centred = (width - 2 * leadingWidth).coerceAtLeast(0)
+        val fits = titleM.all { it.maxIntrinsicWidth(constraints.maxHeight) <= centred }
+        val titleWidth = if (fits) centred else (width - leadingWidth).coerceAtLeast(0)
+        val titleP = titleM.map { it.measure(loose.copy(maxWidth = titleWidth)) }
+        val height = maxOf((leadingP + titleP).maxOfOrNull { it.height } ?: 0, constraints.minHeight)
+        layout(width, height) {
+            leadingP.forEach { it.placeRelative(0, (height - it.height) / 2) }
+            titleP.forEach {
+                val x = if (fits) (width - it.width) / 2 else leadingWidth
+                it.placeRelative(x, (height - it.height) / 2)
+            }
         }
-        Spacer(Modifier.size(Spacing.xs))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = colors.onBackground,
-        )
     }
 }
 
 /**
  * A settings group: quiet heading (left out when [title] is `null`), rows in
- * a surface with the scheme's rim, an optional footnote below.
+ * a surface with the scheme's rim, an optional note below in caption size.
  */
 @Composable
 internal fun SettingsGroup(
     title: String?,
     footer: String? = null,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         title?.let { StudAppSectionHeading(it) }
         StudAppRimSurface(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs)) { content() }
         }
-        footer?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = studAppColors().onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Spacing.xs),
-            )
+        footer?.let { SettingsNote(it) }
+    }
+}
+
+/** Note under a group or a block, iOS caption in the secondary colour. */
+@Composable
+internal fun SettingsNote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = studAppColors().onSurfaceVariant,
+        modifier = modifier.padding(horizontal = Spacing.xs),
+    )
+}
+
+/** Title in body size with an optional summary in footnote size below it. */
+@Composable
+private fun TitleAndSummary(
+    title: String,
+    summary: String?,
+    modifier: Modifier = Modifier,
+    titleColor: Color = studAppColors().onBackground,
+    summaryColor: Color = studAppColors().onSurfaceVariant,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(TITLE_SUMMARY_GAP)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
+        if (summary != null) {
+            Text(summary, style = MaterialTheme.typography.labelMedium, color = summaryColor)
         }
     }
 }
@@ -126,21 +211,17 @@ internal fun ToggleRow(
         modifier
             .fillMaxWidth()
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = Spacing.s),
+            .heightIn(min = HitTarget.minimum)
+            .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = Spacing.s)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onBackground.copy(alpha = alpha),
-            )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant.copy(alpha = alpha),
-            )
-        }
+        TitleAndSummary(
+            title = title,
+            summary = subtitle,
+            titleColor = colors.onBackground.copy(alpha = alpha),
+            summaryColor = colors.onSurfaceVariant.copy(alpha = alpha),
+            modifier = Modifier.weight(1f).padding(end = Spacing.s),
+        )
         Switch(
             checked = checked,
             onCheckedChange = null,
@@ -150,56 +231,60 @@ internal fun ToggleRow(
     }
 }
 
+/** What a [SettingsLinkRow] shows on its trailing edge. */
+internal enum class RowTrailing {
+    /** Leads to another page. */
+    Chevron,
+
+    /** Opens outside the app (browser, system settings). */
+    External,
+
+    /** Runs an action in place. */
+    None,
+}
+
+/**
+ * A row of a settings group, as iOS `StudAppSettingsLinkLabel`: the symbol in
+ * a tinted tile (none when [icon] is `null`), title and summary, the trailing mark. While [busy] a spinner
+ * stands in for the tile; [progress] adds a bar under the summary.
+ */
 @Composable
-internal fun SettingsActionRow(
-    icon: ImageVector,
+internal fun SettingsLinkRow(
+    icon: ImageVector?,
     title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
-    danger: Boolean = false,
-    trailingExternal: Boolean = false,
+    trailing: RowTrailing = RowTrailing.Chevron,
     busy: Boolean = false,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier,
     /** Determinate progress shown as a bar under the subtitle, from 0 to 1; `null` shows none. */
     progress: Float? = null,
-    /** Drawn in place of [icon] (e.g. the institution's logo); gets the glyph's tint. */
-    leading: (@Composable (tint: Color) -> Unit)? = null,
-    onClick: () -> Unit,
 ) {
     val colors = studAppColors()
-    val tint = if (danger) colors.danger else colors.accent
-    val titleColor = if (danger) colors.dangerOnSurface else colors.onBackground
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.button))
             .clickable(
                 enabled = enabled,
                 onClickLabel = stringResource(UiR.string.ui_a11y_open),
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(vertical = Spacing.s),
+            .heightIn(min = HitTarget.minimum)
+            .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (icon == null) Spacing.s else Spacing.m),
     ) {
-        // Bare tinted glyph (no filled circle), matching the iOS settings rows.
-        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            if (leading != null) {
-                leading(tint)
-            } else {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        if (busy) {
+            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.accent)
             }
+        } else if (icon != null) {
+            StudAppIconTile(StudAppIconTileSource.Vector(icon))
         }
-        Spacer(Modifier.size(Spacing.m))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
+            TitleAndSummary(title, subtitle)
             if (progress != null) {
                 LinearProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
@@ -208,127 +293,185 @@ internal fun SettingsActionRow(
                 )
             }
         }
-        when {
-            busy -> CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = colors.accent,
-            )
-            trailingExternal -> Icon(
-                Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
-                modifier = Modifier.size(18.dp),
-            )
-            else -> Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
-            )
-        }
+        TrailingMark(trailing)
     }
 }
 
 @Composable
-internal fun InfoRow(icon: ImageVector, title: String, value: String) {
-    val colors = studAppColors()
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Bare brand-tinted glyph (no filled circle), matching the iOS settings rows.
-        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.size(Spacing.m))
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onBackground,
-            modifier = Modifier.weight(1f),
+internal fun TrailingMark(trailing: RowTrailing) {
+    val tint = studAppColors().onSurfaceVariant
+    when (trailing) {
+        RowTrailing.Chevron -> Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(TRAILING_GLYPH + 4.dp),
         )
-        Text(value, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        RowTrailing.External -> Icon(
+            Icons.AutoMirrored.Outlined.OpenInNew,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(TRAILING_GLYPH),
+        )
+        RowTrailing.None -> Unit
     }
-}
-
-@Composable
-internal fun ThemeSelector(selected: ThemePreference, onSelect: (ThemePreference) -> Unit) {
-    ChipRow(
-        options = listOf(
-            ThemePreference.System to stringResource(R.string.settings_theme_system),
-            ThemePreference.Light to stringResource(R.string.settings_theme_light),
-            ThemePreference.Dark to stringResource(R.string.settings_theme_dark),
-        ),
-        selected = selected,
-        onSelect = onSelect,
-    )
-}
-
-@Composable
-internal fun LanguageSelector(selected: String, onSelect: (String) -> Unit) {
-    ChipRow(
-        options = listOf(
-            "system" to stringResource(R.string.settings_lang_system),
-            "de" to stringResource(R.string.settings_lang_de),
-            "en" to stringResource(R.string.settings_lang_en),
-        ),
-        selected = selected,
-        onSelect = onSelect,
-    )
 }
 
 /**
- * A choice of a few options as chips side by side, one below the other at
- * large text sizes. The chosen one is filled, bold and announced as selected.
+ * A row that names its target in the accent colour with the "opens elsewhere"
+ * mark, as iOS `SystemSettingsLinkRow`; greyed while not [enabled].
  */
 @Composable
-internal fun <T> ChipRow(
+internal fun OpenElsewhereRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = studAppColors()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = HitTarget.minimum)
+            .padding(vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) colors.accent else colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TrailingMark(RowTrailing.External)
+    }
+}
+
+/**
+ * Destructive action of a group (sign out, delete all data): the bare glyph
+ * and the label in the danger colour, no trailing mark; a spinner while [busy].
+ */
+@Composable
+internal fun SettingsDangerRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val color = studAppColors().dangerOnSurface
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = HitTarget.minimum),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = color)
+        } else {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        }
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = color)
+    }
+}
+
+/**
+ * Label with a value on the trailing edge (version, current language,
+ * permission state). [emphasised] sets the value in footnote semibold, as
+ * the iOS value rows of the settings pages; otherwise it is body size.
+ */
+@Composable
+internal fun SettingsValueRow(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    emphasised: Boolean = false,
+) {
+    val colors = studAppColors()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = HitTarget.minimum)
+            .padding(vertical = if (emphasised) Spacing.xs else 0.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        TitleAndSummary(title, subtitle, Modifier.weight(1f))
+        Text(
+            value,
+            style = if (emphasised) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyLarge,
+            fontWeight = if (emphasised) FontWeight.SemiBold else FontWeight.Normal,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.End,
+        )
+    }
+}
+
+/**
+ * Label with the chosen option on the trailing edge that opens a menu of the
+ * options, as an iOS menu picker. At large text sizes the choice sits below
+ * the label.
+ */
+@Composable
+internal fun <T> MenuPickerRow(
+    title: String,
     options: List<Pair<T, String>>,
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val chip: @Composable (Pair<T, String>, Modifier) -> Unit = { (value, label), chipModifier ->
-        ThemeChip(label = label, isSelected = value == selected, onClick = { onSelect(value) }, modifier = chipModifier)
+    val colors = studAppColors()
+    var open by remember { mutableStateOf(false) }
+    val chosen = options.firstOrNull { it.first == selected }?.second.orEmpty()
+    val picker: @Composable () -> Unit = {
+        Box {
+            TextButton(onClick = { open = true }, modifier = Modifier.testTag("settings.picker.button")) {
+                Text(chosen, style = MaterialTheme.typography.bodyLarge, color = colors.accentOnSoft)
+                Spacer(Modifier.width(Spacing.xxs))
+                Icon(
+                    Icons.Outlined.UnfoldMore,
+                    contentDescription = null,
+                    tint = colors.accentOnSoft,
+                    modifier = Modifier.size(TRAILING_GLYPH),
+                )
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEach { (value, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            open = false
+                            onSelect(value)
+                        },
+                    )
+                }
+            }
+        }
     }
     if (isLargeTextScale()) {
-        Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            options.forEach { chip(it, Modifier.fillMaxWidth()) }
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
+            picker()
         }
     } else {
         Row(
-            modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            modifier.fillMaxWidth().heightIn(min = HitTarget.minimum),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            options.forEach { chip(it, Modifier.weight(1f)) }
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            picker()
         }
-    }
-}
-
-@Composable
-internal fun ThemeChip(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = studAppColors()
-    Box(
-        modifier
-            .clip(RoundedCornerShape(Radius.button))
-            .background(if (isSelected) colors.accentSoft else Color.Transparent)
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = HitTarget.minimum)
-            .padding(vertical = Spacing.s),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) colors.accentOnSoft else colors.onSurfaceVariant,
-        )
     }
 }
 
@@ -358,13 +501,14 @@ internal fun ConfirmDialog(
     )
 }
 
+/** Hairline between two rows of a group, as iOS `StudAppSettingsDivider`. */
 @Composable
 internal fun RowDivider() {
     val colors = studAppColors()
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.xs)
+            .padding(vertical = Spacing.xxs)
             .height(0.5.dp)
             .background(colors.separator),
     )

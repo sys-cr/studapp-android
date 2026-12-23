@@ -6,35 +6,41 @@ package de.studapp2.open.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EmojiPeople
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import de.studapp2.open.core.domain.ThemePreference
 import de.studapp2.open.ui.components.StudAppColorSchemeCard
-import de.studapp2.open.ui.components.StudAppPageBackground
+import de.studapp2.open.ui.components.StudAppRimSurface
+import de.studapp2.open.ui.components.StudAppSectionHeading
+import de.studapp2.open.ui.components.StudAppSegmented
 import de.studapp2.open.ui.components.StudAppTileGrid
-import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.StudAppColorScheme
 import de.studapp2.open.ui.theme.studAppColors
 
 /**
- * Settings subpage "Appearance": light/dark mode of the app, the colour scheme
- * and the low-barrier mode. The school's scheme and Aurora span the full width,
+ * Settings subpage "Appearance", as on iOS: light/dark mode of the app as a
+ * segmented control, the colour scheme and the low-barrier mode. The school's scheme and Aurora span the full width,
  * the others sit in rows of two (one at large text sizes). Every choice applies
  * at once.
  */
 @Composable
-internal fun AppearanceSettingsScreen(
+fun AppearanceSettingsScreen(
     state: SettingsUiState,
     locationScheme: StudAppColorScheme?,
     actions: SettingsPreferenceActions,
@@ -55,37 +61,61 @@ internal fun AppearanceSettingsScreen(
             modifier = cardModifier.testTag("settings.color_scheme.${scheme.id}"),
         )
     }
-    StudAppPageBackground(modifier) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomBarInset())) {
-            BackNavStrip(title = stringResource(R.string.settings_section_appearance), onBack = onBack)
-            Column(
-                Modifier.padding(horizontal = Spacing.l),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            ) {
-                SubpageHeading(stringResource(R.string.settings_appearance_mode))
-                ThemeSelector(selected = state.theme, onSelect = actions.onThemeChange)
-                Footnote(stringResource(R.string.settings_appearance_footer))
+    SettingsSubpage(stringResource(R.string.settings_section_appearance), onBack, modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            StudAppSectionHeading(stringResource(R.string.settings_appearance_mode))
+            ThemeSelector(selected = state.theme, onSelect = actions.onThemeChange)
+            SettingsNote(stringResource(R.string.settings_appearance_footer))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            StudAppSectionHeading(stringResource(R.string.settings_color_scheme_label))
+            wide.forEach { card(it, Modifier.fillMaxWidth()) }
+            StudAppTileGrid(narrow) { scheme, tileModifier -> card(scheme, tileModifier) }
+            SettingsNote(stringResource(R.string.settings_color_scheme_footer))
+        }
+        LowBarrierSwitch(checked = state.lowBarrierMode, onCheckedChange = actions.onLowBarrierChange)
+    }
+}
 
-                Spacer(Modifier.height(Spacing.s))
-                SubpageHeading(stringResource(R.string.settings_color_scheme_label))
-                wide.forEach { card(it, Modifier.fillMaxWidth()) }
-                StudAppTileGrid(narrow) { scheme, tileModifier -> card(scheme, tileModifier) }
-                Footnote(stringResource(R.string.settings_color_scheme_footer))
+/** The app's light/dark mode as a segmented control, as the iOS segmented picker. */
+@Composable
+private fun ThemeSelector(selected: ThemePreference, onSelect: (ThemePreference) -> Unit) {
+    val labels = ThemePreference.entries.associateWith { stringResource(themeLabel(it)) }
+    StudAppSegmented(
+        selection = selected,
+        options = ThemePreference.entries,
+        onSelect = onSelect,
+        label = { labels.getValue(it) },
+        modifier = Modifier.fillMaxWidth().testTag("settings.appearance.mode"),
+    )
+}
 
-                Spacer(Modifier.height(Spacing.s))
-            }
-            Column(Modifier.padding(horizontal = Spacing.l)) {
-                SettingsGroup(stringResource(R.string.settings_section_accessibility)) {
-                    ToggleRow(
-                        title = stringResource(R.string.settings_low_barrier_title),
-                        subtitle = stringResource(R.string.settings_low_barrier_subtitle),
-                        checked = state.lowBarrierMode,
-                        onCheckedChange = actions.onLowBarrierChange,
-                        modifier = Modifier.testTag("settings.toggle.low_barrier"),
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.xxl))
+/** The low-barrier mode: symbol, label and switch in a framed block, as on iOS. */
+@Composable
+private fun LowBarrierSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val colors = studAppColors()
+    StudAppRimSurface(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                .padding(horizontal = Spacing.l, vertical = Spacing.m)
+                .testTag("settings.toggle.low_barrier"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Icon(Icons.Outlined.EmojiPeople, contentDescription = null, tint = colors.accentOnSoft)
+            Text(
+                stringResource(R.string.settings_low_barrier_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedTrackColor = colors.accent),
+            )
         }
     }
 }
@@ -116,23 +146,3 @@ private fun schemeDetail(id: String): Int = schemeTexts(id).second
 
 /** Name of a scheme for summaries elsewhere in settings. */
 internal fun schemeNameRes(id: String): Int = schemeName(id)
-
-@Composable
-internal fun SubpageHeading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = studAppColors().onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.xs),
-    )
-}
-
-@Composable
-internal fun Footnote(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = studAppColors().onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.xs),
-    )
-}

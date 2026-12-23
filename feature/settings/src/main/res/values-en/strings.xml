@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_back">Back</string>
     <string name="settings_cancel">Cancel</string>
 
     <!-- Section headers -->
@@ -9,9 +8,8 @@
     <string name="settings_section_account">Account</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_low_barrier_title">Low-barrier mode</string>
-    <string name="settings_low_barrier_subtitle">Stronger contrast and clearer borders – on top of your system settings.</string>
-    <string name="settings_section_language">Language</string>
-    <string name="settings_section_sync">Sync</string>
+    <string name="settings_section_language">App language</string>
+    <string name="settings_section_sync">Refresh</string>
     <string name="settings_section_about">About</string>
 
     <!-- Account -->
@@ -29,23 +27,22 @@
     <string name="settings_theme_dark">Dark</string>
 
     <!-- Language -->
-    <string name="settings_follow_lang_title">Follow Stud.IP language</string>
-    <string name="settings_follow_lang_subtitle">Use your university\'s language setting</string>
-    <string name="settings_lang_system">System</string>
+    <string name="settings_follow_lang_title">Use my Stud.IP profile language</string>
+    <string name="settings_follow_lang_subtitle">When off, the app follows your device: German on German-language devices, otherwise English.</string>
     <string name="settings_lang_de">Deutsch</string>
     <string name="settings_lang_en">English</string>
 
     <!-- Sync -->
     <string name="settings_bg_sync_title">Background refresh</string>
-    <string name="settings_bg_sync_subtitle">Loads new content automatically</string>
+    <string name="settings_bg_sync_subtitle">Periodically checks your courses for updates and new files, even when the app is closed.</string>
     <string name="settings_notifications_title">Notifications</string>
-    <string name="settings_notifications_subtitle">For new messages and announcements</string>
+    <string name="settings_notifications_subtitle">Notification when there is something new in your courses, with course names only and no content on the lock screen.</string>
 
     <!-- Data -->
-    <string name="settings_export_pdf">Export as PDF</string>
-    <string name="settings_export_pdf_subtitle">Human-readable document in the app\'s layout – covers GDPR Art. 15 (right of access).</string>
-    <string name="settings_export_json">Export as JSON</string>
-    <string name="settings_export_json_subtitle">Machine-readable format – covers GDPR Art. 20 (data portability).</string>
+    <string name="settings_export_pdf">Download my data as PDF</string>
+    <string name="settings_export_pdf_subtitle">Human-readable document in the app\'s layout, covering GDPR Art. 15 (right of access).</string>
+    <string name="settings_export_json">Download my data as JSON</string>
+    <string name="settings_export_json_subtitle">Machine-readable format, covering GDPR Art. 20 (data portability).</string>
     <string name="settings_delete_data">Delete all local data</string>
     <string name="settings_delete_dialog_title">Delete all data?</string>
     <string name="settings_delete_dialog_body">All locally stored data of this university will be permanently deleted and you will be signed out.</string>
@@ -55,13 +52,11 @@
     <string name="settings_export_error_ok">OK</string>
 
     <!-- About -->
-    <string name="settings_version">Version</string>
-    <string name="settings_author">Author</string>
+    <string name="settings_version">App version</string>
+    <string name="settings_author">Developed by</string>
     <string name="settings_website">Website</string>
     <string name="settings_license">License</string>
     <string name="settings_license_value">%1$s with additional terms</string>
-    <string name="settings_third_party">Third-party components</string>
-    <string name="settings_third_party_value">Libraries and their licenses</string>
     <string name="settings_about_footer">Stud.App by %1$s (© %2$s) is free software under the GNU GPL 3.0 or later with additional terms under section 7. You may redistribute and modify it under these terms; there is no warranty.</string>
 
     <!-- Legal -->
@@ -85,11 +80,11 @@
     <!-- Accessibility sub-screen -->
     <string name="settings_a11y_title">Accessibility</string>
     <string name="a11y_intro_title">Accessibility statement</string>
-    <string name="a11y_intro_body">The app aims to be usable for everyone – regardless of disability, age, or technology. This statement describes the current state and how you can report barriers.</string>
+    <string name="a11y_intro_body">The app aims to be usable for everyone, regardless of disability, age, or technology. This statement describes the current state and how you can report barriers.</string>
     <string name="a11y_status_title">Current status</string>
     <string name="a11y_status_body">VoiceOver/TalkBack, dynamic font sizes, high contrast and reduced motion are supported. An additional low-barrier mode goes beyond the baseline.</string>
     <string name="a11y_report_title">Report a barrier</string>
-    <string name="a11y_report_body">Briefly describe what isn\'t working or isn\'t accessible – feel free to attach a screenshot. We respond within two weeks and try to fix the barrier or offer an accessible alternative.</string>
+    <string name="a11y_report_body">Briefly describe what isn\'t working or isn\'t accessible, feel free to attach a screenshot. We respond within two weeks and try to fix the barrier or offer an accessible alternative.</string>
     <string name="a11y_report_button">Email Stud.App support</string>
     <string name="a11y_enforcement_title">Enforcement body</string>
     <string name="a11y_enforcement_body">If your report is not resolved to your satisfaction, you can contact the German market surveillance authority for accessibility of products and services (MLBF).</string>
@@ -104,24 +99,23 @@
     <string name="support_mail_subject_app">Stud.App support request</string>
     <string name="support_mail_subject_org">Stud.IP question</string>
     <string name="settings_hidden_people">Hidden people</string>
-    <string name="settings_hidden_people_footer">The app does not show posts and messages by these people on this device. Neither Stud.IP nor the people themselves are told.</string>
-    <string name="settings_hidden_people_unnamed">Unknown person</string>
+    <string name="settings_hidden_people_footer">Applies to this device only. Neither Stud.IP nor the people are told. Signing out clears the list.</string>
+    <string name="settings_hidden_people_unnamed">Person from messages</string>
     <string name="settings_hidden_people_show">Show again</string>
     <string name="settings_hidden_people_show_a11y">Show %1$s again</string>
 
     <!-- License sub-screen -->
     <string name="license_texts_header">License texts</string>
-    <string name="license_doc_gpl">GNU General Public License, version 3</string>
+    <string name="license_doc_gpl">GNU General Public License 3.0</string>
     <string name="license_doc_supplemental">Additional terms (section 7)</string>
     <string name="license_doc_store">Additional permission for app stores</string>
-    <string name="license_doc_third_party">Third-party notices</string>
+    <string name="license_doc_third_party">Third-party components</string>
     <string name="license_text_unavailable">The license text could not be loaded. You can find it in the source-code repository.</string>
 
     <string name="settings_appearance_mode">App mode</string>
     <string name="settings_appearance_footer">This setting only overrides the system appearance inside Stud.App. Other apps stay unchanged.</string>
     <string name="settings_color_scheme_label">Colour scheme</string>
     <string name="settings_color_scheme_footer">The scheme colours buttons, rims and highlights and sets the shades of your course colours. Which colour a course carries comes from Stud.IP; you can change it on the course page.</string>
-    <string name="settings_section_accessibility">Accessibility</string>
     <string name="settings_color_scheme_aurora_name">Aurora</string>
     <string name="settings_color_scheme_aurora_detail">The full Stud.App band</string>
     <string name="settings_color_scheme_location_name">Your university</string>
@@ -158,7 +152,7 @@
     <string name="settings_legal_data_header">Legal &amp; data</string>
     <string name="settings_delete_footer">Removes your sign-in, all stored courses, events, folders, files and your profile for this institution. Downloaded files are deleted from the device. You will need to sign in again afterwards.</string>
     <string name="settings_logout_footer">Signing out removes your sign-in and all data stored locally for this institution from this device. Your data is loaded again the next time you sign in.</string>
-    <string name="settings_sync_footer">Android decides when the refresh actually runs – depending on battery, network and your usage pattern.</string>
+    <string name="settings_sync_footer">Android decides when refresh actually runs: typically every few hours, depending on battery, network and your usage pattern.</string>
     <string name="settings_privacy_device_footer">Stud.App never shows its content in the recent apps overview.</string>
     <string name="settings_permissions_header">Permissions</string>
     <string name="settings_permissions_footer">The app only asks when you first use the feature. You can change it in the Android settings.</string>
@@ -169,7 +163,7 @@
     <string name="settings_permission_camera_subtitle">For “Scan document” when uploading</string>
     <string name="settings_permission_allowed">allowed</string>
     <string name="settings_permission_not_allowed">not allowed</string>
-    <string name="settings_language_footer">The app is available in German and English – other languages fall back to English.</string>
+    <string name="settings_language_footer">The app is available in German and English; other languages fall back to English automatically.</string>
     <string name="settings_a11y_subtitle">Statement &amp; report a barrier</string>
     <string name="settings_reminders_header">Sessions</string>
     <string name="settings_reminders_title">Remind me before sessions</string>
@@ -180,4 +174,15 @@
     <string name="settings_reminders_lead_30">30 minutes before</string>
     <string name="settings_reminders_lead_60">1 hour before</string>
     <string name="settings_reminders_refused">Notifications are not allowed for Stud.App. You can turn them on in the Android settings.</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_close_a11y">Close settings</string>
+    <string name="settings_language_current">Current language</string>
+    <string name="settings_language_open_system">Change the language in the Android settings</string>
+    <string name="settings_language_footer_follow">While the language comes from your Stud.IP profile, it applies instead of the choice in the Android settings.</string>
+    <string name="settings_hidden_people_since">Hidden since %1$s</string>
+    <string name="settings_hidden_people_empty_title">Nobody hidden</string>
+    <string name="settings_hidden_people_empty_body">People you hide in Blubber, in the forum or in messages appear here.</string>
+    <string name="license_footer">Stud.App by %1$s is free software under the GNU GPL, version 3 or later, with additional terms under section 7 and an additional permission for the app stores.</string>
+    <string name="privacy_open_full">Open the full version</string>
+    <string name="settings_back_to">Back to %1$s</string>
 </resources>
