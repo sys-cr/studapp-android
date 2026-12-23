@@ -165,13 +165,11 @@ class CoursewareViewModel(
 
     // ── Navigation ──────────────────────────────────────────────────────────
 
-    /** Opens page [elementId] of the open unit on top of the current one. */
-    fun openPage(elementId: String) {
-        val unitId = currentUnitId() ?: return
-        push(CoursewareDestination.Page(unitId, elementId))
-    }
-
-    /** Moves to [elementId] in place (previous/next, table of contents). */
+    /**
+     * Moves to [elementId] in place: previous and next, the table of contents,
+     * sub-pages and links alike, so reading a long unit stacks up no pages
+     * and back leads out of the unit.
+     */
     fun goTo(elementId: String) {
         val unitId = currentUnitId() ?: return
         _state.update { it.copy(stack = it.stack.dropLast(1) + CoursewareDestination.Page(unitId, elementId)) }

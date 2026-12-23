@@ -48,12 +48,25 @@ class CoursewareSnapshotTest {
 
     @Test
     fun units() = snapshotMatrix("courseware_units") {
-        CoursewareUnitsScreen(CoursewareUnitsState.Loaded(units, stale = false), {}, {}, {})
+        CoursewareUnitsScreen(CoursewareUnitsState.Loaded(units + lockedUnit, stale = false), {}, {}, {})
     }
 
     @Test
     fun unitsEmpty() = snapshotMatrix("courseware_units_empty") {
         CoursewareUnitsScreen(CoursewareUnitsState.Loaded(emptyList(), stale = false), {}, {}, {})
+    }
+
+    /** Content from the session memory with nothing in it: the note above the empty state. */
+    @Test
+    fun unitsStaleEmpty() = snapshotMatrix("courseware_units_stale_empty") {
+        CoursewareUnitsScreen(CoursewareUnitsState.Loaded(emptyList(), stale = true), {}, {}, {})
+    }
+
+    @Test
+    fun unitsLoading() = snapshotMatrix("courseware_units_loading") {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            CoursewareUnitsScreen(CoursewareUnitsState.Loading, {}, {}, {})
+        }
     }
 
     @Test
@@ -63,7 +76,7 @@ class CoursewareSnapshotTest {
 
     @Test
     fun contents() = snapshotMatrix("courseware_toc") {
-        CoursewareContents(tree(0), currentId = "8", onSelect = {}, onOpenMoreInWeb = {})
+        CoursewareContents(tree(0), currentId = "9", onSelect = {}, onOpenMoreInWeb = {})
     }
 
     @Test
@@ -90,7 +103,7 @@ class CoursewareSnapshotTest {
 
     @Test
     fun pageLoading() = snapshotMatrix("courseware_page_loading") {
-        CompositionLocalProvider(LocalInspectionMode provides true) { Page(CoursewarePageState.Loading, "5") }
+        CompositionLocalProvider(LocalInspectionMode provides true) { Page(CoursewarePageState.Loading, "3") }
     }
 
     @Test
@@ -100,8 +113,21 @@ class CoursewareSnapshotTest {
 
     @Test
     fun pageError() = snapshotMatrix("courseware_page_error") {
-        Page(CoursewarePageState.Failed(CoursewareFailure.Server), "5")
+        Page(CoursewarePageState.Failed(CoursewareFailure.Offline), "3")
     }
+
+    /** A page without content and without sub-pages. */
+    @Test
+    fun pageEmpty() = snapshotMatrix("courseware_page_empty") {
+        val element = tree(0).element("10")!!
+        Page(CoursewarePageState.Loaded(CoursewarePage(element, emptyList()), stale = false), "10")
+    }
+
+    @Test
+    fun pageTask() = snapshotMatrix("courseware_page_task") { Page(CoursewarePageState.Task("Hausaufgabe"), "11") }
+
+    @Test
+    fun pageGone() = snapshotMatrix("courseware_page_gone") { Page(CoursewarePageState.Gone, "7") }
 
     @Test
     fun pageHighContrast() = snapshotHighContrast("courseware_page_text") { Page(page("element-2.json"), "2") }
@@ -148,6 +174,17 @@ class CoursewareSnapshotTest {
             ),
         )
     }
+
+    /** A third unit whose root page is not released yet, as in the iOS reference. */
+    private val lockedUnit: CoursewareUnit
+        get() = units[0].copy(
+            id = "3",
+            position = 2,
+            title = "Projektarbeit",
+            description = null,
+            sequentialProgression = false,
+            rootCanVisit = false,
+        )
 
     private val units: List<CoursewareUnit> by lazy {
         CoursewareDecoder.units(data("units.json"), included("units.json"))

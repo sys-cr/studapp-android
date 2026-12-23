@@ -126,7 +126,6 @@ class CoursewareViewModelTest {
     fun `on the unit list page moves and back do nothing`() = runTest {
         val vm = viewModel()
 
-        vm.openPage("2")
         vm.goTo("2")
 
         assertEquals(listOf(CoursewareDestination.Units), vm.state.value.stack)
@@ -145,13 +144,24 @@ class CoursewareViewModelTest {
     @Test
     fun `every opening asks for the page again, the tree once per unit entry`() = runTest {
         val vm = viewModel(start = "1")
-        vm.openPage("2")
-        vm.back()
-        vm.openPage("2")
+        vm.goTo("2")
+        vm.goTo("1")
+        vm.goTo("2")
 
         assertEquals(2, source.requests.count { it == "page:2" })
         assertEquals(2, source.requests.count { it == "page:1" })
         assertEquals(1, source.requests.count { it.startsWith("tree") })
+    }
+
+    @Test
+    fun `a sub-page replaces the page in place, so back leads to the unit list`() = runTest {
+        val vm = viewModel()
+        vm.openUnit((vm.state.value.units as CoursewareUnitsState.Loaded).units[0])
+        vm.goTo("2")
+
+        assertEquals(listOf(CoursewareDestination.Units, CoursewareDestination.Page("1", "2")), vm.state.value.stack)
+        assertTrue(vm.back())
+        assertEquals(listOf(CoursewareDestination.Units), vm.state.value.stack)
     }
 
     @Test

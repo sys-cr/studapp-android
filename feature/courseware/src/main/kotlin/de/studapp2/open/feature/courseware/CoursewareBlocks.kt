@@ -4,7 +4,6 @@
 
 package de.studapp2.open.feature.courseware
 
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +11,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,20 +19,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
-import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -53,11 +53,9 @@ import de.studapp2.open.core.domain.ExternalLinkSanitizer
 import de.studapp2.open.core.domain.courseware.CoursewareBlock
 import de.studapp2.open.core.domain.courseware.CoursewareFileKind
 import de.studapp2.open.core.domain.courseware.CoursewareWebKind
-import de.studapp2.open.ui.components.LocalNowMillis
-import de.studapp2.open.ui.format.LocalizedDateFormat
-import de.studapp2.open.ui.format.rememberDateFormat
+import de.studapp2.open.ui.components.StudAppFileTypeIcon
+import de.studapp2.open.ui.components.StudAppRimSurface
 import de.studapp2.open.ui.theme.HitTarget
-import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 
@@ -73,7 +71,7 @@ fun CoursewareBlockView(block: CoursewareBlock, handlers: BlockHandlers, modifie
             is CoursewareBlock.File -> FileBlock(block, handlers.openFile)
             is CoursewareBlock.KeyPoint -> KeyPointBlock(block)
             is CoursewareBlock.Code -> CodeBlock(block)
-            is CoursewareBlock.Date -> DateBlock(block)
+            is CoursewareBlock.Date -> CoursewareDateBlock(block)
             else -> StructureBlock(block, handlers)
         }
     }
@@ -103,16 +101,33 @@ private fun PictureBlock(block: CoursewareBlock, handlers: BlockHandlers) {
         is CoursewareBlock.Comparison -> ComparisonBlock(block, handlers)
         is CoursewareBlock.ImageMap -> ImageMapBlock(block, handlers)
         is CoursewareBlock.Canvas -> CanvasBlock(block, handlers)
-        else -> FallbackRow(block.title.ifEmpty { block.type }, onOpen = handlers.openWeb)
+        else -> FallbackRow(blockName(block), reason = FallbackReason.Unsupported, onOpen = handlers.openWeb)
     }
 }
+
+/** The block's own title, else the name of its type. */
+@Composable
+internal fun blockName(block: CoursewareBlock): String = block.title.ifEmpty { blockTypeName(block.type) }
+
+/** Translated names of block types for rows without a title. */
+@Composable
+internal fun blockTypeName(type: String): String = stringResource(
+    when (type) {
+        "gallery" -> R.string.courseware_type_gallery
+        "chart" -> R.string.courseware_type_chart
+        "lti" -> R.string.courseware_type_lti
+        "canvas" -> R.string.courseware_type_canvas
+        "confirm" -> R.string.courseware_type_confirm
+        else -> R.string.courseware_type_other
+    },
+)
 
 @Composable
 private fun InternalLinkBlock(block: CoursewareBlock.InternalLink, handlers: BlockHandlers) {
     val label = block.label.ifEmpty { handlers.tree?.element(block.targetId)?.title ?: block.title }
     // Only targets in the loaded tree open in the app; anything else is the web's.
     if (handlers.tree?.contains(block.targetId) == true) {
-        ActionRow(Icons.Outlined.Link, label, stringResource(R.string.courseware_internal_link)) {
+        CoursewareFileRow(label, "", Icons.Outlined.SubdirectoryArrowRight) {
             handlers.openPage(block.targetId)
         }
     } else {
@@ -120,131 +135,188 @@ private fun InternalLinkBlock(block: CoursewareBlock.InternalLink, handlers: Blo
     }
 }
 
+/** The host (or the whole address of an unsafe link), after the provider of an embed. */
+internal fun webLinkSubtitle(block: CoursewareBlock.WebLink, shown: String): String =
+    block.provider
+        ?.takeIf { it.isNotEmpty() && block.kind == CoursewareWebKind.Embed }
+        ?.let { "$it · $shown" }
+        ?: shown
+
+/** External target: title and host; opens only when safe (https without credentials), else text only. */
 @Composable
 private fun WebLinkBlock(block: CoursewareBlock.WebLink, openExternal: (String) -> Unit) {
+    val colors = studAppColors()
+    val safe = ExternalLinkSanitizer.isSafe(block.url)
     val host = ExternalLinkSanitizer.hostOf(block.url)
     val label = block.label.ifEmpty { host ?: block.title }
-    val detail = when (block.kind) {
-        CoursewareWebKind.Embed -> block.provider?.let {
-            stringResource(
-                R.string.courseware_embed_provider,
-                it,
-            )
-        } ?: host
-        CoursewareWebKind.Audio, CoursewareWebKind.Video -> stringResource(R.string.courseware_media_link)
-        else -> host
-    }
-    // Only https without credentials opens; anything else stays text.
-    if (ExternalLinkSanitizer.isSafe(block.url)) {
-        ActionRow(Icons.AutoMirrored.Filled.OpenInNew, label, detail.orEmpty()) { openExternal(block.url) }
+    val subtitle = webLinkSubtitle(block, if (safe) host ?: block.url else block.url)
+    val open = if (safe) {
+        Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.courseware_opens_browser)) {
+            openExternal(block.url)
+        }
     } else {
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
-            BodyText(label)
-            Text(block.url, style = MaterialTheme.typography.bodySmall, color = studAppColors().onSurfaceVariant)
-            Text(
-                stringResource(R.string.courseware_link_not_opened),
-                style = MaterialTheme.typography.bodySmall,
-                color = studAppColors().onSurfaceVariant,
+        Modifier
+    }
+    StudAppRimSurface(Modifier.fillMaxWidth().then(open).semantics(mergeDescendants = true) {}) {
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = HitTarget.minimum).padding(Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Icon(
+                Icons.Outlined.Link,
+                contentDescription = null,
+                tint = if (safe) colors.accentOnSoft else colors.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
             )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    label,
+                    style = CoursewareType.body,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (safe) systemBlue() else colors.onBackground,
+                )
+                Text(subtitle, style = CoursewareType.footnote, color = colors.onSurfaceVariant, maxLines = 2)
+            }
+            if (safe) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.OpenInNew,
+                    contentDescription = null,
+                    tint = colors.accentOnSoft,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun FileBlock(block: CoursewareBlock.File, openFile: (String, CoursewareFileKind?) -> Unit) {
-    val (icon, action) = when (block.kind) {
-        CoursewareFileKind.Document -> Icons.Outlined.PictureAsPdf to R.string.courseware_file_open
-        CoursewareFileKind.Download -> Icons.AutoMirrored.Outlined.InsertDriveFile to R.string.courseware_file_open
-        CoursewareFileKind.Audio -> Icons.Outlined.Audiotrack to R.string.courseware_file_play
-        CoursewareFileKind.Video -> Icons.Outlined.Movie to R.string.courseware_file_play
+    val icon = when (block.kind) {
+        CoursewareFileKind.Document, CoursewareFileKind.Download -> Icons.Outlined.Description
+        CoursewareFileKind.Audio -> Icons.Outlined.PlayCircle
+        CoursewareFileKind.Video -> Icons.Outlined.SmartDisplay
     }
-    val detail = listOf(block.info, stringResource(action)).filter { it.isNotEmpty() }.joinToString(" · ")
-    ActionRow(icon, block.label.ifEmpty { block.title }, detail) { openFile(block.fileId, block.kind) }
+    CoursewareFileRow(block.label.ifEmpty { block.title }, block.info, icon) { openFile(block.fileId, block.kind) }
 }
 
+/** Monospace in a quiet box that scrolls sideways; the language above it. TalkBack reads it as one piece. */
 @Composable
 private fun CodeBlock(block: CoursewareBlock.Code) {
     val colors = studAppColors()
-    val spoken = stringResource(R.string.courseware_code_a11y, block.content)
+    val spoken = stringResource(R.string.courseware_code_a11y, block.language) + ": " + block.content
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.card))
-            .background(colors.backgroundSecondary)
-            .padding(Spacing.m),
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         if (block.language.isNotEmpty()) {
             Text(
-                stringResource(R.string.courseware_code_language, block.language),
-                style = MaterialTheme.typography.labelMedium,
+                block.language,
+                style = CoursewareType.caption,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.onSurfaceVariant,
             )
         }
-        // Read out as a whole; scrolled sideways instead of wrapped.
         Text(
             block.content,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            style = CoursewareType.body.copy(fontFamily = FontFamily.Monospace),
             color = colors.onBackground,
             softWrap = false,
             modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.backgroundSecondary, RoundedCornerShape(BUTTON_RADIUS))
                 .horizontalScroll(rememberScrollState())
-                .semantics { contentDescription = spoken },
+                .padding(Spacing.m),
         )
-    }
-}
-
-@Composable
-private fun DateBlock(block: CoursewareBlock.Date) {
-    val format = rememberDateFormat(LocalizedDateFormat.Style.WEEKDAY_DATE_TIME)
-    val date = format.formatEpochMillis(block.epochMillis)
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
-        if (block.countdown) {
-            // A static "in 3 days", no running clock.
-            val relative = DateUtils.getRelativeTimeSpanString(
-                block.epochMillis,
-                LocalNowMillis.current(),
-                DateUtils.MINUTE_IN_MILLIS,
-            ).toString()
-            Text(
-                relative,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = studAppColors().onBackground,
-            )
-        }
-        BodyText(date)
     }
 }
 
 @Composable
 private fun TableOfContentsBlock(block: CoursewareBlock.TableOfContents, handlers: BlockHandlers) {
     val children = handlers.currentElementId?.let { handlers.tree?.childrenOf(it) }.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    if (children.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         val heading = block.heading.ifEmpty { block.title }
-        if (heading.isNotEmpty()) BlockHeading(heading)
-        children.forEach { child -> PageRow(child) { handlers.openPage(child.id) } }
+        if (heading.isNotEmpty()) {
+            Text(
+                heading,
+                style = CoursewareType.headline,
+                color = studAppColors().onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        CoursewarePageList(children, handlers.openPage)
     }
 }
 
+/** The folder's name over its files, each with its type icon and size, in one card. */
 @Composable
 private fun FolderBlock(block: CoursewareBlock.Folder, openFile: (String, CoursewareFileKind?) -> Unit) {
     val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        val heading = block.heading.ifEmpty { block.title }
-        if (heading.isNotEmpty()) BlockHeading(heading)
-        block.files.forEach { file ->
-            val size = file.size?.let { Formatter.formatShortFileSize(context, it) }.orEmpty()
-            ActionRow(Icons.AutoMirrored.Outlined.InsertDriveFile, file.name, size) { openFile(file.id, null) }
+    val colors = studAppColors()
+    val hint = stringResource(R.string.courseware_file_hint)
+    StudAppRimSurface(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Row(
+                Modifier.semantics(mergeDescendants = true) { heading() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                Icon(
+                    Icons.Outlined.Folder,
+                    contentDescription = null,
+                    tint = colors.onBackground,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    block.heading.ifEmpty { block.title },
+                    style = CoursewareType.headline,
+                    color = colors.onBackground,
+                )
+            }
+            if (block.files.isEmpty()) {
+                Text(
+                    stringResource(R.string.courseware_folder_empty),
+                    style = CoursewareType.subheadline,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            block.files.forEach { file ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = HitTarget.minimum)
+                        .clickable(role = Role.Button, onClickLabel = hint) { openFile(file.id, null) }
+                        .semantics(mergeDescendants = true) {},
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                ) {
+                    StudAppFileTypeIcon(file.mimeType ?: "application/octet-stream")
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(file.name, style = CoursewareType.body, color = colors.onBackground)
+                        file.size?.let {
+                            Text(
+                                Formatter.formatShortFileSize(context, it),
+                                style = CoursewareType.footnote,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
+/** The statement as text in the confirm row; confirming writes progress, so it opens the web. */
 @Composable
 private fun ConfirmBlock(block: CoursewareBlock.Confirm, openWeb: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (block.text.isNotEmpty()) BodyText(block.text)
-        FallbackRow(stringResource(R.string.courseware_confirm_web), onOpen = openWeb)
-    }
+    FallbackRow(
+        name = block.title.ifEmpty { blockTypeName(block.type) },
+        text = block.text,
+        reason = FallbackReason.Confirm,
+        onOpen = openWeb,
+    )
 }
 
 @Composable
@@ -252,110 +324,109 @@ private fun BlubberBlock(block: CoursewareBlock.Blubber, handlers: BlockHandlers
     val open = handlers.openBlubber
     val thread = block.threadId
     if (open != null && thread != null) {
-        ActionRow(Icons.Outlined.Forum, block.title.ifEmpty { stringResource(R.string.courseware_blubber_open) }, "") {
-            open(thread)
-        }
+        val title = block.title.ifEmpty { stringResource(R.string.courseware_blubber_open) }
+        CoursewareFileRow(title, "", Icons.Outlined.Forum) { open(thread) }
     } else {
-        FallbackRow(block.title.ifEmpty { block.type }, onOpen = handlers.openWeb)
+        FallbackRow(blockName(block), onOpen = handlers.openWeb)
     }
-}
-
-@Composable
-private fun BlockHeading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = studAppColors().onBackground,
-        modifier = Modifier.semantics { heading() },
-    )
 }
 
 @Composable
 internal fun BodyText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = studAppColors().onBackground)
+    Text(text, style = CoursewareType.body, color = studAppColors().onBackground)
 }
 
-/** A tappable row with an icon, a title and a detail line. */
+/** A tappable card: file, media, internal link, discussion; its symbol, title, detail and a chevron. */
 @Composable
-internal fun ActionRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
+internal fun CoursewareFileRow(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
     val colors = studAppColors()
-    val description = listOf(title, detail).filter { it.isNotEmpty() }.joinToString(", ")
-    Row(
+    StudAppRimSurface(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.listRow))
-            .background(colors.backgroundSecondary)
-            .defaultMinSize(minHeight = HitTarget.minimum)
             .clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-                onClick { onClick().let { true } }
-            }
-            .padding(horizontal = Spacing.m, vertical = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
+            .semantics(mergeDescendants = true) {},
     ) {
-        Icon(icon, contentDescription = null, tint = colors.accentOnSoft, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(Spacing.m))
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground,
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = HitTarget.minimum).padding(Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = colors.accentOnSoft,
+                modifier = Modifier.width(ROW_ICON_WIDTH).size(24.dp),
             )
-            if (detail.isNotEmpty()) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = CoursewareType.body, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+                if (detail.isNotEmpty()) {
+                    Text(detail, style = CoursewareType.footnote, color = colors.onSurfaceVariant)
+                }
             }
+            RowChevron()
         }
     }
 }
 
+private val ROW_ICON_WIDTH = 28.dp
+
+private val OPEN_WEB = R.string.courseware_open_in_browser
+
+/** Why a block shows as a row into the web; it picks the symbol and the call to action. */
+enum class FallbackReason { Unsupported, Confirm, MoreContent }
+
 /**
- * A row for content the app does not show: its name, an icon and "open in
- * browser". It opens exactly this page in the web.
+ * A row for content the app does not show: its name, an optional text, a
+ * symbol and "Open in browser" (or "Confirm in the browser"). It opens
+ * exactly this page in the web.
  */
 @Composable
-fun FallbackRow(name: String, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+fun FallbackRow(
+    name: String,
+    modifier: Modifier = Modifier,
+    text: String = "",
+    reason: FallbackReason = FallbackReason.Unsupported,
+    onOpen: () -> Unit,
+) {
     val colors = studAppColors()
-    val label = stringResource(R.string.courseware_fallback_a11y, name)
+    val label = stringResource(R.string.courseware_fallback_a11y, name) + if (text.isEmpty()) "" else ", $text"
     val hint = stringResource(R.string.courseware_opens_browser)
-    Row(
+    val icon = when (reason) {
+        FallbackReason.Confirm -> Icons.Outlined.CheckCircle
+        FallbackReason.MoreContent -> Icons.Outlined.MoreHoriz
+        FallbackReason.Unsupported -> Icons.Outlined.Explore
+    }
+    StudAppRimSurface(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.listRow))
-            .background(colors.backgroundSecondary)
-            .defaultMinSize(minHeight = HitTarget.minimum)
             .clickable(role = Role.Button, onClick = onOpen)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
                 onClick(label = hint) { onOpen().let { true } }
             }
-            .padding(horizontal = Spacing.m, vertical = Spacing.s)
             .testTag("courseware.fallback"),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            Icons.AutoMirrored.Filled.OpenInNew,
-            contentDescription = null,
-            tint = colors.accentOnSoft,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(Spacing.m))
-        Column(Modifier.weight(1f)) {
-            Text(
-                name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground,
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = HitTarget.minimum).padding(Spacing.m),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.width(ROW_ICON_WIDTH).size(22.dp),
             )
-            Text(
-                stringResource(R.string.courseware_open_in_browser),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.accentOnSoft,
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(name, style = CoursewareType.body, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+                if (text.isNotEmpty()) Text(text, style = CoursewareType.subheadline, color = colors.onBackground)
+                Text(
+                    stringResource(if (reason == FallbackReason.Confirm) R.string.courseware_confirm_web else OPEN_WEB),
+                    style = CoursewareType.subheadline,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.accentOnSoft,
+                )
+            }
         }
     }
 }
