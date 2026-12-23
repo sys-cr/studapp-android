@@ -11,13 +11,21 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.viewinterop.AndroidView
 import de.studapp2.open.ui.theme.studAppColors
 import java.io.ByteArrayInputStream
@@ -26,6 +34,13 @@ import android.graphics.Color as AndroidColor
 /** Links in authored text: the system's link blue, as on iOS, not the institution's colour. */
 private const val LIGHT_LINK = "#007AFF"
 private const val DARK_LINK = "#5AC8FA"
+
+/**
+ * Shows HTML as styled text instead of in a web view where none can draw:
+ * previews and the snapshot tests. Text, emphasis, lists and links show,
+ * pictures and table layout do not.
+ */
+val LocalHtmlAsText = staticCompositionLocalOf { false }
 
 /**
  * Sanitized Stud.IP HTML with its layout: tables, figures, picture widths,
@@ -55,6 +70,19 @@ fun StudAppHtmlView(
     onOpenAppLink: (String) -> Unit = {},
 ) {
     val colors = studAppColors()
+    if (LocalHtmlAsText.current || LocalInspectionMode.current) {
+        val linkColor = Color(AndroidColor.parseColor(if (colors.isDark) DARK_LINK else LIGHT_LINK))
+        val text = remember(html, linkColor) {
+            AnnotatedString.fromHtml(htmlForText(html), linkStyles = TextLinkStyles(SpanStyle(color = linkColor)))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.onBackground,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
     val fontScale = LocalDensity.current.fontScale
     val openLink = rememberUpdatedState(onOpenLink)
     val openAppLink = rememberUpdatedState(onOpenAppLink)
@@ -90,6 +118,12 @@ fun StudAppHtmlView(
         modifier = modifier.fillMaxWidth(),
     )
 }
+
+/** [html] for [AnnotatedString.fromHtml]: pictures dropped, table cells and rows kept apart. */
+internal fun htmlForText(html: String): String = html
+    .replace(Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE), "")
+    .replace(Regex("</t[dh]>", RegexOption.IGNORE_CASE), " ")
+    .replace(Regex("</tr>", RegexOption.IGNORE_CASE), "<br>")
 
 /** A web view that loads nothing; a tapped link goes to [onTap] with its lower-case scheme. */
 private fun lockedDownWebView(
