@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 /**
  * The chat surface: the conversation list, with a channel on top of it.
  *
@@ -58,15 +59,14 @@ fun BlubberRoot(
                 modifier = modifier,
             )
         } else {
+            // A channel opened straight from a course has no list behind it;
+            // leaving it leaves the chats rather than showing one, and the
+            // way back says so.
+            val isStandalone = threadId == initialThreadId
             BlubberChannelScreen(
                 viewModel = viewModels.channel(threadId),
-                // A channel opened straight from a course has no list behind
-                // it; leaving it leaves the chats rather than showing one.
-                onBack = if (threadId == initialThreadId) {
-                    onClose
-                } else {
-                    { openThreadId = null }
-                },
+                onBack = if (isStandalone) onClose else ({ openThreadId = null }),
+                backTitle = stringResource(if (isStandalone) R.string.blubber_close else R.string.blubber_title),
                 modifier = modifier,
             )
         }

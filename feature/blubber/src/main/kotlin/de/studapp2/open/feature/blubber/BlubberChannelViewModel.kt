@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
  * @property hasLoadedOnce Whether the first sync has finished.
  * @property isFollowed Whether notifications for this channel are on.
  * @property editFailed Whether the last change was rejected; the message is unchanged.
+ * @property sendFailed Whether the last message could not be queued; its text stays in the draft.
  * @property currentUserId Who is reading, so own messages can be told apart.
  * @property mediaHost The institution's own host; pictures from anywhere else are not fetched.
  * @property reportAddress Where reports go: the institution's validated
@@ -60,6 +61,7 @@ data class BlubberChannelUiState(
     val hasLoadedOnce: Boolean = false,
     val isFollowed: Boolean = false,
     val editFailed: Boolean = false,
+    val sendFailed: Boolean = false,
     val currentUserId: String = "",
     val mediaHost: String = "",
     val reportAddress: String? = null,
@@ -127,6 +129,7 @@ class BlubberChannelViewModel(
     private var currentUserId = ""
     private var hiddenAuthorIds = emptySet<String>()
     private var isOpen = false
+    private var isQueueing = false
 
     /** Whether the user may write in this channel. */
     val canSend: Boolean get() = _thread.value?.isCommentable == true
@@ -200,24 +203,56 @@ class BlubberChannelViewModel(
         _draft.value = text
     }
 
-    /** Queues the draft, or applies the edit when one is in progress. */
+    /**
+     * Queues the draft, or applies the edit when one is in progress. The draft
+     * is cleared only once the text is safe, queued or accepted as an edit,
+     * so a failure leaves it in the composer for another try.
+     */
     fun send() {
         val text = _draft.value.trim()
-        if (text.isEmpty() || !canSend) return
-        _draft.value = ""
+        // The draft stays in place while queueing, so a second tap must not
+        // queue it twice.
+        if (text.isEmpty() || !canSend || isQueueing) return
+        isQueueing = true
         val editing = _editingComment.value
         viewModelScope.launch {
-            if (editing != null) {
-                _editingComment.value = null
-                val applied = commentEditor.edit(editing, text)
-                _state.update { it.copy(editFailed = !applied) }
-            } else {
-                outboxWorker.enqueue(threadId, orgId, currentUserId, text)
-                refreshRows()
-                outboxWorker.drain(orgId)
+            try {
+                if (editing != null) applyEdit(editing, text) else queue(text)
+            } finally {
+                isQueueing = false
             }
-            refreshRows()
         }
+    }
+
+    private suspend fun applyEdit(editing: BlubberComment, text: String) {
+        val applied = commentEditor.edit(editing, text)
+        _state.update { it.copy(editFailed = !applied) }
+        if (!applied) return
+        _editingComment.value = null
+        clearDraft(ifStill = text)
+        refreshRows()
+    }
+
+    private suspend fun queue(text: String) {
+        val queued = suspendCatching { outboxWorker.enqueue(threadId, orgId, currentUserId, text) }
+        if (queued.isFailure) {
+            _state.update { it.copy(sendFailed = true) }
+            return
+        }
+        clearDraft(ifStill = text)
+        refreshRows()
+        outboxWorker.drain(orgId)
+        refreshRows()
+    }
+
+    /** Keeps whatever the user typed while the send was in flight. */
+    private fun clearDraft(ifStill: String) {
+        if (_draft.value.trim() == ifStill) _draft.value = ""
+    }
+
+    /** The user has seen that queueing failed. */
+    fun acknowledgeSendFailure() {
+        _state.update { it.copy(sendFailed = false) }
     }
 
     /** Turns notifications for this channel on or off. */

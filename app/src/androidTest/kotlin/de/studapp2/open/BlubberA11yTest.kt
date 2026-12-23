@@ -87,7 +87,7 @@ class BlubberA11yTest {
     @Composable
     private fun Channel() {
         Column {
-            BlubberGapRow(title = "Ältere Nachrichten laden", onClick = {}, periodText = "1. Mai – 3. Juni")
+            BlubberGapRow(title = "Ältere Nachrichten laden", onClick = {}, periodText = "14. Mai bis 2. Juni")
             BlubberUnreadDivider(text = "3 neue Nachrichten")
             BlubberMessageBubble(
                 authorName = "Kira Striebitz",

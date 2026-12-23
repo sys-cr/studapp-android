@@ -9,8 +9,8 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 /**
- * A report of user-generated content (a chat comment, a forum posting, a
- * message) to the institution that runs the Stud.IP, sent as an ordinary mail
+ * A report of user-generated content (a chat comment, a whole chat, a forum
+ * posting, a message) to the institution that runs the Stud.IP, sent as an ordinary mail
  * from the user's own mail app.
  *
  * There is no server of ours in between: the institution moderates its own
@@ -26,6 +26,7 @@ object ContentReport {
     /** What is being reported; the wire value appears in the reference line. */
     enum class Kind(val wireValue: String) {
         BLUBBER_COMMENT("blubber-comment"),
+        BLUBBER_THREAD("blubber-thread"),
         FORUM_POSTING("forum-posting"),
         MESSAGE("message"),
     }

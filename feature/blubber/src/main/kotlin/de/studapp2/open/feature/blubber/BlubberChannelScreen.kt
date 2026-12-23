@@ -7,14 +7,19 @@ package de.studapp2.open.feature.blubber
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,8 +28,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Feedback
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.ContentReport
@@ -52,6 +61,7 @@ import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.domain.blubber.BlubberTimelineRow
 import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppHidePersonDialog
+import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.blubber.BlubberComposer
 import de.studapp2.open.ui.components.blubber.BlubberGapRow
 import de.studapp2.open.ui.components.blubber.BlubberUnreadDivider
@@ -65,17 +75,21 @@ import de.studapp2.open.ui.theme.studAppColors
  *
  * @param viewModel Supplies the messages and keeps them current.
  * @param onBack Leaves the channel.
+ * @param backTitle Caption of the way back: where it leads.
  * @param modifier Layout modifier.
  */
 @Composable
 fun BlubberChannelScreen(
     viewModel: BlubberChannelViewModel,
     onBack: () -> Unit,
+    backTitle: String,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val thread by viewModel.thread.collectAsStateWithLifecycle()
     val scrollTarget by viewModel.scrollTarget.collectAsStateWithLifecycle()
+    val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val editing by viewModel.editingComment.collectAsStateWithLifecycle()
     var pendingDeletion by remember { mutableStateOf<BlubberComment?>(null) }
     var pendingHide by remember { mutableStateOf<BlubberComment?>(null) }
     var showsSearch by rememberSaveable { mutableStateOf(false) }
@@ -91,44 +105,60 @@ fun BlubberChannelScreen(
     }
     BackHandler(onBack = onBack)
 
-    Column(modifier.fillMaxSize().padding(bottom = bottomBarInset())) {
-        BlubberChannelHeader(
-            title = thread?.displayName().orEmpty(),
-            isFollowed = state.isFollowed,
-            isPrivate = thread?.contextType == BlubberContextType.PRIVATE,
+    BlubberChannelContent(
+        state = state,
+        thread = thread,
+        draft = draft,
+        isEditing = editing != null,
+        scrollTarget = scrollTarget,
+        backTitle = backTitle,
+        actions = BlubberChannelActions(
             onBack = onBack,
-            onToggleFollow = viewModel::toggleFollow,
             onSearch = { showsSearch = true },
             onParticipants = { showsParticipants = true },
-        )
-        Box(Modifier.weight(1f)) {
-            BlubberChannelBody(
-                state = state,
-                scrollTarget = scrollTarget,
-                viewModel = viewModel,
-                rowCallbacks = BlubberRowCallbacks(
-                    onEdit = viewModel::beginEdit,
-                    onDelete = { pendingDeletion = it },
-                    onRetry = viewModel::retry,
-                    onDiscard = viewModel::discard,
-                    onReport = { comment ->
-                        launchContentReport(
-                            context = context,
-                            address = state.reportAddress,
-                            item = ContentReport.Item(
-                                kind = ContentReport.Kind.BLUBBER_COMMENT,
-                                itemId = comment.id,
-                                containerId = comment.threadId,
-                                createdAt = comment.mkdate,
-                            ),
-                        )
-                    },
-                    onHideAuthor = { pendingHide = it },
-                ),
-            )
-        }
-        BlubberComposerArea(state = state, thread = thread, viewModel = viewModel)
-    }
+            onToggleFollow = viewModel::toggleFollow,
+            onReportChannel = {
+                launchContentReport(
+                    context = context,
+                    address = state.reportAddress,
+                    item = ContentReport.Item(
+                        kind = ContentReport.Kind.BLUBBER_THREAD,
+                        itemId = thread?.id.orEmpty(),
+                        containerId = null,
+                        createdAt = thread?.mkdate ?: 0L,
+                    ),
+                )
+            },
+            onDraftChange = viewModel::onDraftChange,
+            onSend = viewModel::send,
+            onCancelEdit = viewModel::cancelEdit,
+            onReachedEnd = viewModel::reachedEnd,
+            onLoadOlder = viewModel::loadOlder,
+            onFillGap = viewModel::fillGap,
+            onScrollTargetConsumed = viewModel::consumeScrollTarget,
+        ),
+        rowCallbacks = BlubberRowCallbacks(
+            onEdit = viewModel::beginEdit,
+            onDelete = { pendingDeletion = it },
+            onRetry = viewModel::retry,
+            onDiscard = viewModel::discard,
+            onReport = { comment ->
+                launchContentReport(
+                    context = context,
+                    address = state.reportAddress,
+                    item = ContentReport.Item(
+                        kind = ContentReport.Kind.BLUBBER_COMMENT,
+                        itemId = comment.id,
+                        containerId = comment.threadId,
+                        createdAt = comment.mkdate,
+                    ),
+                )
+            },
+            onHideAuthor = { pendingHide = it },
+            onOpenImage = { url -> openInBrowser(context, url) },
+        ),
+        modifier = modifier,
+    )
 
     pendingHide?.let { comment ->
         StudAppHidePersonDialog(
@@ -154,34 +184,71 @@ fun BlubberChannelScreen(
     )
 }
 
+/**
+ * One open channel without a screen model, so previews and snapshots can
+ * render every state: the title bar, the timeline or what stands in for it,
+ * and the input with the notices above it.
+ *
+ * @param state What the channel shows.
+ * @param thread The channel; null until it has been read from the store.
+ * @param draft Text in the input.
+ * @param isEditing Whether the input changes an own message instead of writing a new one.
+ * @param scrollTarget Key of a message to bring on screen, e.g. from the search.
+ * @param backTitle Caption of the way back.
+ * @param actions What the channel can trigger.
+ * @param rowCallbacks What a single message can trigger.
+ * @param modifier Layout modifier.
+ */
+@Composable
+fun BlubberChannelContent(
+    state: BlubberChannelUiState,
+    thread: BlubberThread?,
+    draft: String,
+    isEditing: Boolean,
+    scrollTarget: String?,
+    backTitle: String,
+    actions: BlubberChannelActions,
+    rowCallbacks: BlubberRowCallbacks,
+    modifier: Modifier = Modifier,
+) {
+    StudAppPageBackground(modifier = modifier) {
+        Column(Modifier.fillMaxSize().padding(bottom = bottomBarInset()).imePadding()) {
+            BlubberChannelHeader(
+                title = thread?.name.orEmpty(),
+                backTitle = backTitle,
+                isFollowed = state.isFollowed,
+                isPrivate = thread?.contextType == BlubberContextType.PRIVATE,
+                canReport = state.reportAddress != null,
+                actions = actions,
+            )
+            Box(Modifier.weight(1f)) {
+                BlubberChannelBody(state, scrollTarget, actions, rowCallbacks)
+            }
+            BlubberComposerArea(state, thread, draft, isEditing, actions)
+        }
+    }
+}
+
 /** The timeline, or the state that stands in for it. */
 @Composable
 private fun BlubberChannelBody(
     state: BlubberChannelUiState,
     scrollTarget: String?,
-    viewModel: BlubberChannelViewModel,
+    actions: BlubberChannelActions,
     rowCallbacks: BlubberRowCallbacks,
 ) {
     when {
         state.isUnavailable -> StudAppEmptyState(
-            icon = Icons.Filled.Forum,
+            icon = Icons.Outlined.Feedback,
             title = stringResource(R.string.blubber_channel_unavailable_title),
             description = stringResource(R.string.blubber_channel_unavailable_desc),
         )
         state.rows.isEmpty() && state.hasLoadedOnce -> StudAppEmptyState(
-            icon = Icons.Filled.Forum,
+            icon = Icons.Outlined.Forum,
             title = stringResource(R.string.blubber_channel_empty_title),
             description = stringResource(R.string.blubber_channel_empty_desc),
         )
-        else -> BlubberTimelineList(
-            state = state,
-            scrollTarget = scrollTarget,
-            onScrollTargetConsumed = viewModel::consumeScrollTarget,
-            onReachedEnd = viewModel::reachedEnd,
-            onLoadOlder = viewModel::loadOlder,
-            onFillGap = viewModel::fillGap,
-            rowCallbacks = rowCallbacks,
-        )
+        else -> BlubberTimelineList(state, scrollTarget, actions, rowCallbacks)
     }
 }
 
@@ -190,21 +257,19 @@ private fun BlubberChannelBody(
 private fun BlubberComposerArea(
     state: BlubberChannelUiState,
     thread: BlubberThread?,
-    viewModel: BlubberChannelViewModel,
+    draft: String,
+    isEditing: Boolean,
+    actions: BlubberChannelActions,
 ) {
-    val draft by viewModel.draft.collectAsStateWithLifecycle()
-    val editing by viewModel.editingComment.collectAsStateWithLifecycle()
     if (thread?.isCommentable != true || state.isUnavailable) return
     if (thread.contextType == BlubberContextType.PUBLIC) BlubberPublicNotice()
-    if (editing != null) BlubberEditingNotice(onCancel = viewModel::cancelEdit)
+    if (isEditing) BlubberEditingNotice(onCancel = actions.onCancelEdit)
     BlubberComposer(
         text = draft,
-        onTextChange = viewModel::onDraftChange,
+        onTextChange = actions.onDraftChange,
         placeholder = stringResource(R.string.blubber_composer_placeholder),
-        sendLabel = stringResource(
-            if (editing == null) R.string.blubber_composer_send else R.string.blubber_composer_save,
-        ),
-        onSend = viewModel::send,
+        sendLabel = stringResource(if (isEditing) R.string.blubber_composer_save else R.string.blubber_composer_send),
+        onSend = actions.onSend,
     )
 }
 
@@ -233,7 +298,20 @@ private fun BlubberChannelOverlays(
             onDismiss = onDeletionHandled,
         )
     }
-    if (state.editFailed) BlubberEditFailedDialog(onDismiss = viewModel::acknowledgeEditFailure)
+    if (state.editFailed) {
+        BlubberNoticeDialog(
+            title = stringResource(R.string.blubber_channel_edit_failed_title),
+            message = stringResource(R.string.blubber_channel_edit_failed_message),
+            onDismiss = viewModel::acknowledgeEditFailure,
+        )
+    }
+    if (state.sendFailed) {
+        BlubberNoticeDialog(
+            title = stringResource(R.string.blubber_channel_send_failed_title),
+            message = stringResource(R.string.blubber_channel_send_failed_message),
+            onDismiss = viewModel::acknowledgeSendFailure,
+        )
+    }
     if (showsSearch) {
         BlubberChannelSearchSheet(
             searchText = searchText,
@@ -265,10 +343,7 @@ private fun BlubberChannelOverlays(
 private fun BlubberTimelineList(
     state: BlubberChannelUiState,
     scrollTarget: String?,
-    onScrollTargetConsumed: () -> Unit,
-    onReachedEnd: () -> Unit,
-    onLoadOlder: () -> Unit,
-    onFillGap: (BlubberRange) -> Unit,
+    actions: BlubberChannelActions,
     rowCallbacks: BlubberRowCallbacks,
 ) {
     val listState = rememberLazyListState()
@@ -278,15 +353,25 @@ private fun BlubberTimelineList(
         rows = rows,
         hasLoadedOnce = state.hasLoadedOnce,
         scrollTarget = scrollTarget,
-        onScrollTargetConsumed = onScrollTargetConsumed,
-        onReachedEnd = onReachedEnd,
+        onScrollTargetConsumed = actions.onScrollTargetConsumed,
+        onReachedEnd = actions.onReachedEnd,
     )
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+    val bubbleContext = BlubberBubbleContext(
+        currentUserId = state.currentUserId,
+        mediaHost = state.mediaHost,
+        canReport = state.reportAddress != null,
+    )
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.m),
+        verticalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
         if (!state.historyExhausted && state.hasLoadedOnce) {
             item(key = "load-older") {
                 BlubberGapRow(
                     title = stringResource(R.string.blubber_channel_load_older),
-                    onClick = onLoadOlder,
+                    onClick = actions.onLoadOlder,
                     isLoading = state.isLoadingOlder,
                 )
             }
@@ -294,13 +379,9 @@ private fun BlubberTimelineList(
         items(rows, key = { it.key }) { row ->
             BlubberTimelineRowView(
                 row = row,
-                context = BlubberBubbleContext(
-                    currentUserId = state.currentUserId,
-                    mediaHost = state.mediaHost,
-                    canReport = state.reportAddress != null,
-                ),
+                context = bubbleContext,
                 isLoadingOlder = state.isLoadingOlder,
-                onFillGap = onFillGap,
+                onFillGap = actions.onFillGap,
                 callbacks = rowCallbacks,
             )
         }
@@ -409,6 +490,11 @@ private fun BlubberTimelineRowView(
     }
 }
 
+/**
+ * Shown above the input in a public channel: what is written here is
+ * readable by everyone at the institution, not just by whoever the title
+ * names.
+ */
 @Composable
 private fun BlubberPublicNotice() {
     val colors = studAppColors()
@@ -416,24 +502,26 @@ private fun BlubberPublicNotice() {
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.backgroundSecondary)
-            .padding(horizontal = Spacing.l, vertical = Spacing.xs),
+            .padding(horizontal = Spacing.l, vertical = Spacing.xs)
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Filled.Public,
+            imageVector = Icons.Filled.Language,
             contentDescription = null,
-            tint = colors.onSurfaceVariant,
+            tint = colors.onBackground,
             modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(Spacing.s))
         Text(
             text = stringResource(R.string.blubber_channel_public_notice),
             style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
+            color = colors.onBackground,
         )
     }
 }
 
+/** Shown above the input while an own message is being changed. */
 @Composable
 private fun BlubberEditingNotice(onCancel: () -> Unit) {
     val colors = studAppColors()
@@ -444,13 +532,27 @@ private fun BlubberEditingNotice(onCancel: () -> Unit) {
             .padding(start = Spacing.l, end = Spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            imageVector = Icons.Outlined.Edit,
+            contentDescription = null,
+            tint = colors.onBackground,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(Spacing.s))
         Text(
             text = stringResource(R.string.blubber_channel_editing),
             style = MaterialTheme.typography.labelMedium,
-            color = colors.accentOnSoft,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onBackground,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.blubber_channel_editing_cancel)) }
+        TextButton(onClick = onCancel) {
+            Text(
+                text = stringResource(R.string.blubber_channel_editing_cancel),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.accentOnSoft,
+            )
+        }
     }
 }
 
@@ -460,7 +562,9 @@ private fun BlubberDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.blubber_channel_delete_title)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.blubber_channel_delete_confirm)) }
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.blubber_channel_delete_confirm), color = studAppColors().dangerOnSurface)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.blubber_channel_editing_cancel)) }
@@ -468,16 +572,24 @@ private fun BlubberDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+/** A notice the user only acknowledges. */
 @Composable
-private fun BlubberEditFailedDialog(onDismiss: () -> Unit) {
+private fun BlubberNoticeDialog(title: String, message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.blubber_channel_edit_failed_title)) },
-        text = { Text(stringResource(R.string.blubber_channel_edit_failed_message)) },
+        title = { Text(title) },
+        text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.blubber_channel_editing_cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.blubber_ok)) }
         },
     )
+}
+
+/** Hands a picture's address to the browser, where opening it is the reader's own decision. */
+private fun openInBrowser(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }
 
 /** The activity hosting [this] context, if any. */

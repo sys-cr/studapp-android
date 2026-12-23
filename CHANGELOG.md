@@ -60,6 +60,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Eine Datei öffnet zuerst eine Vorschau mit Name und Größe. Von dort öffnest
   du sie in einer anderen App, teilst sie oder sicherst sie unter „Downloads“.
   Scheitert das Laden, kannst du es gleich noch einmal versuchen.
+- Ein ganzer Blubber-Chat lässt sich melden, über das Menü im Chat. Neben den
+  Beiträgen steht das Profilbild der Person, soweit sie eines hat.
 - „Widget hinzufügen“ auf der Startseite zeigt alle Widgets mit einem Schalter
   und setzt sie auf Wunsch auf den Standard zurück. Beim Anordnen ziehst du die
   Widgets an ihren Platz; mit TalkBack verschiebst du sie nach oben oder unten.
@@ -75,8 +77,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Gerät enthält der Link nicht.
 - Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
   iOS-App: Startseite, Anmeldung, Veranstaltungen und Katalog, Dateien,
-  Nachrichten sowie Ankündigungen. Lade-, Leer- und Fehlerzustände sagen
-  überall, was gerade geschieht und was du tun kannst.
+  Nachrichten, Ankündigungen sowie Blubber. Lade-, Leer- und Fehlerzustände
+  sagen überall, was gerade geschieht und was du tun kannst.
 - Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
   ein Code abgelaufen, führt der Knopf zur Anmeldung im Browser. Fehlt dem
   QR-Scanner die Kamera, sagt er das; hast du den Zugriff abgelehnt, führt ein
@@ -97,6 +99,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   App das bei der nächsten Verbindung zu deiner Hochschule, löscht deren Daten
   auf dem Telefon und sagt es dir. Bisher blieben die Daten auf dem Gerät und
   der Hinweis fehlte.
+- Lässt sich ein Blubber-Beitrag nicht einreihen oder eine Änderung nicht
+  speichern, bleibt dein Text im Eingabefeld stehen und die App sagt es dir.
 - Beim Verbinden verdeckt die Tastatur das Adressfeld nicht mehr, und während
   der Anmeldung im Browser lässt sich dahinter nichts mehr antippen.
 
@@ -365,6 +369,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - A file first opens a preview with its name and size. From there you open it
   in another app, share it or save it to Downloads. If loading fails, you can
   try again right away.
+- A whole Blubber chat can be reported from the menu in the chat. Posts show
+  the person's profile picture where there is one.
 - Adding widgets on the home screen lists every widget with a switch and can
   return to the defaults. To arrange them, drag the widgets into place; with
   TalkBack you move them up or down.
@@ -379,9 +385,9 @@ project follows [Semantic Versioning](https://semver.org/).
   a voluntary donation prompt. The link carries nothing about you or your
   device.
 - The app has a new design that follows the iOS app in layout, spacing and
-  wording: home, signing in, courses and catalogue, files, messages, and
-  announcements. Loading, empty and error states say what is happening and what
-  you can do.
+  wording: home, signing in, courses and catalogue, files, messages,
+  announcements, and Blubber. Loading, empty and error states say what is
+  happening and what you can do.
 - While connecting, errors appear right above the button instead of in a
   dialog. Once a code has expired, the button leads to signing in with the
   browser. The QR scanner says when there is no camera; if you refused access,
@@ -400,6 +406,8 @@ project follows [Semantic Versioning](https://semver.org/).
   notices it the next time it contacts your institution, deletes the
   institution's data on the phone and tells you. Until now the data stayed on
   the device and the notice was missing.
+- If a Blubber post cannot be queued or an edit cannot be saved, your text
+  stays in the input field and the app tells you.
 - While connecting, the keyboard no longer covers the address field, and
   nothing behind the browser sign-in can be tapped any more.
 

@@ -37,6 +37,13 @@ class ContentReportTest {
     }
 
     @Test
+    fun `a whole chat is named by its own id`() {
+        val reference = ContentReport.reference(ContentReport.Item(ContentReport.Kind.BLUBBER_THREAD, "t1", null, 0))
+
+        assertEquals("type: blubber-thread\nid: t1\ncreated: 1970-01-01T00:00:00Z", reference)
+    }
+
+    @Test
     fun `a message reference has no channel line`() {
         val reference = ContentReport.reference(ContentReport.Item(ContentReport.Kind.MESSAGE, "m1", null, 0))
 

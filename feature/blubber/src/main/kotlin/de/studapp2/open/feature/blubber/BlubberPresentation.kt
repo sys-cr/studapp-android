@@ -4,9 +4,10 @@
 
 package de.studapp2.open.feature.blubber
 
+import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -15,7 +16,6 @@ import de.studapp2.open.core.domain.blubber.BlubberRange
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.ui.components.LocalNowMillis
 import de.studapp2.open.ui.components.blubber.BlubberChannelKind
-import de.studapp2.open.ui.theme.studAppColors
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -59,11 +59,15 @@ internal fun BlubberContextType.sectionNote(): String? = when (this) {
     else -> null
 }
 
-/** The one institution-wide stream carries its own name, not Stud.IP's. */
+/**
+ * Note next to the kind tag: that the channel is read only, or, for the one
+ * institution-wide stream, what sets it apart from the other public channels.
+ */
 @Composable
-internal fun BlubberThread.displayName(): String {
-    val isGlobalStream = id == BlubberThread.GLOBAL_STREAM_ID
-    return if (isGlobalStream) stringResource(R.string.blubber_global_stream) else name
+internal fun BlubberThread.detailText(): String? = when {
+    !isCommentable -> stringResource(R.string.blubber_list_read_only)
+    id == BlubberThread.GLOBAL_STREAM_ID -> stringResource(R.string.blubber_global_stream)
+    else -> null
 }
 
 /** "N unread messages", for screen readers. */
@@ -98,16 +102,20 @@ internal fun relativeTimeText(epochSeconds: Long): String {
     ).toString()
 }
 
-/** Day and time of a message, used where a date alone would be ambiguous. */
+/** Day of a message, spelled out, as the search lists it. */
 @Composable
-internal fun dateTimeText(epochSeconds: Long): String = remembering(epochSeconds, DATE_TIME_FORMATTER)
+internal fun dateText(epochSeconds: Long): String = remembering(epochSeconds, DATE_FORMATTER)
 
-/** The period a gap row stands for. */
+/** The period a gap row stands for: "14. Mai bis 2. Juni". */
 @Composable
 internal fun periodText(range: BlubberRange): String {
-    val from = remembering(range.from, DATE_FORMATTER)
-    val to = remembering(range.to, DATE_FORMATTER)
-    return "$from – $to"
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMM"), locale)
+    }
+    val from = remembering(range.from, formatter)
+    val to = remembering(range.to, formatter)
+    return stringResource(R.string.blubber_period, from, to)
 }
 
 @Composable
@@ -118,20 +126,7 @@ private fun remembering(epochSeconds: Long, formatter: DateTimeFormatter): Strin
     return formatter.withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(epochSeconds))
 }
 
-/** The tint a channel of this kind is drawn with, unless a course overrides it. */
-@Composable
-internal fun defaultTint(kind: BlubberChannelKind): Color = with(studAppColors()) {
-    when (kind) {
-        BlubberChannelKind.PrivateChat -> accent
-        BlubberChannelKind.Course -> info
-        BlubberChannelKind.Institute -> warning
-        BlubberChannelKind.Stream -> success
-    }
-}
-
 private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-private val DATE_TIME_FORMATTER: DateTimeFormatter =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
 
 private const val MILLIS_PER_SECOND = 1_000L
