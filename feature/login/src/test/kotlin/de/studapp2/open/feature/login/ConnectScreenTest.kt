@@ -7,10 +7,14 @@ package de.studapp2.open.feature.login
 import android.app.Application
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import de.studapp2.open.core.auth.AuthGateway
@@ -86,16 +90,16 @@ class ConnectScreenTest {
     fun typedAddressLeadsToConfirmationAndPairing() {
         val vm = viewModel()
         show(vm)
-        compose.onNodeWithText("Stud.IP address").performTextInput("studip.example.org")
+        compose.onNode(hasSetTextAction()).performTextInput("studip.example.org")
         compose.onNodeWithText("Continue").performClick()
-        compose.onNodeWithText("Is this your university?").assertIsDisplayed()
-        compose.onNodeWithText("Address: studip.example.org").assertIsDisplayed()
+        compose.onNodeWithText("Connect to this university?").assertIsDisplayed()
+        compose.onNodeWithText("studip.example.org").assertIsDisplayed()
         compose.onNodeWithText("Other address").performClick()
-        compose.onNodeWithText("Stud.IP address").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
 
         pending.offer(ConnectRequest("studip.example.org", code = CODE))
         compose.onNodeWithText("Connect").performClick()
-        compose.onNodeWithText("Signed in as Ada Lovelace at Universität Musterstadt.").assertIsDisplayed()
+        compose.onNodeWithText("Signed in as Ada Lovelace").assertIsDisplayed()
         compose.onNodeWithText("Get started").performClick()
     }
 
@@ -106,8 +110,8 @@ class ConnectScreenTest {
         show(vm)
         pending.offer(ConnectRequest("studip.example.org", code = CODE))
         compose.onNodeWithText("Connect").performClick()
+        // Shown in place, as on iOS; the spent code turns the primary action into the browser sign-in.
         compose.onNodeWithText("Code expired or already used").assertIsDisplayed()
-        compose.onNodeWithText("OK").performClick()
         compose.onNodeWithText("Sign in with browser").performClick()
         assertEquals(site, vm.authRequest.value)
         vm.authRequestConsumed()
@@ -121,7 +125,7 @@ class ConnectScreenTest {
         var demoSite: Organization? = null
         show(vm) { demoSite = it }
         vm.start(ConnectRequest("studip.example.org"))
-        compose.onNodeWithText("Demo without sign-in (debug only)").performClick()
+        compose.onNodeWithText("Demo without sign-in (debug only)").performScrollTo().performClick()
         assertEquals(site, demoSite)
         vm.signInWithBrowser()
         vm.authRequestConsumed()
@@ -141,7 +145,7 @@ class ConnectScreenTest {
         // Loopback is refused outside debug builds.
         compose.onNodeWithText("This is not a valid address. Enter it like studip.example.org or example.org/studip.")
             .assertIsDisplayed()
-        compose.onNodeWithText("Stud.IP address").performTextReplacement("studip.example.org")
+        compose.onNode(hasSetTextAction()).performTextReplacement("studip.example.org")
         compose.onNodeWithText("Continue").performClick()
         compose.onNodeWithText(
             "The Stud.App connection is not set up at this address. Please contact your university’s Stud.IP support.",
@@ -154,9 +158,17 @@ class ConnectScreenTest {
         hasCamera(true)
         show(viewModel())
         compose.onNodeWithText("Scan QR code").performClick()
-        compose.onNodeWithText("Camera for scanning").assertIsDisplayed()
+        compose.onNodeWithText("Camera for the QR code").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithContentDescription("Camera view for scanning the QR code").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Camera view").assertDoesNotExist()
+    }
+
+    @Test
+    fun continueWaitsForAnAddress() {
+        show(viewModel())
+        compose.onNodeWithText("Continue").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("studip.example.org")
+        compose.onNodeWithText("Continue").assertIsEnabled()
     }
 
     @Test
@@ -164,7 +176,7 @@ class ConnectScreenTest {
         hasCamera(false)
         show(viewModel())
         compose.onNodeWithText("Scan QR code").assertDoesNotExist()
-        compose.onNodeWithText("Stud.IP address").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
     private fun hasCamera(present: Boolean) =

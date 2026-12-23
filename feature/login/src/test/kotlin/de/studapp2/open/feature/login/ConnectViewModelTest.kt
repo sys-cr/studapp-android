@@ -270,10 +270,9 @@ class ConnectViewModelTest {
         assertEquals(ConnectStep.Confirm(site(), canPair = false), vm.step.value)
         val message = vm.message.value!!
         assertEquals(R.string.connect_code_rejected_body, message.bodyRes)
-        assertTrue(message.offerBrowser)
         coVerify(exactly = 0) { organizations.save(any(), any()) }
 
-        vm.signInWithBrowserFromMessage()
+        vm.signInWithBrowser()
         assertNull(vm.message.value)
         assertEquals(site(), vm.authRequest.value)
     }
@@ -329,7 +328,6 @@ class ConnectViewModelTest {
     private fun assertRefused(vm: ConnectViewModel, bodyRes: Int) {
         assertEquals(ConnectStep.Address(), vm.step.value)
         assertEquals(bodyRes, vm.message.value?.bodyRes)
-        assertFalse(vm.message.value!!.offerBrowser)
         coVerify { auth.discardSession("studip.example.org") }
         coVerify(exactly = 0) { organizations.save(any(), any()) }
     }

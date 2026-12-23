@@ -74,12 +74,14 @@ sealed interface ConnectStep {
     ) : ConnectStep
 }
 
-/** A message over the connect screen. */
+/**
+ * Why the last step did not go on, shown in place on the connect screen and
+ * gone with the next action. Where the code is spent, the confirmation's
+ * primary action is the browser sign-in.
+ */
 data class ConnectMessage(
     @StringRes val titleRes: Int,
     @StringRes val bodyRes: Int,
-    /** Offer the browser sign-in as a way out (expired code, pairing off). */
-    val offerBrowser: Boolean = false,
 )
 
 /**
@@ -172,6 +174,7 @@ class ConnectViewModel(
     fun start(request: ConnectRequest) {
         if (_step.value is ConnectStep.Connecting || _authorizing.value != null) return
         pendingCode = request.code
+        _message.value = null
         _address.value = request.address
         _step.value = ConnectStep.Discovering(request.address)
         viewModelScope.launch {
@@ -200,6 +203,7 @@ class ConnectViewModel(
     fun back() {
         if (_step.value is ConnectStep.Connecting) return
         pendingCode = null
+        _message.value = null
         _step.value = ConnectStep.Address()
     }
 
@@ -208,6 +212,7 @@ class ConnectViewModel(
         val confirm = _step.value as? ConnectStep.Confirm ?: return
         val code = pendingCode ?: return
         val org = confirm.organization
+        _message.value = null
         _step.value = ConnectStep.Connecting(org)
         viewModelScope.launch {
             try {
@@ -233,16 +238,6 @@ class ConnectViewModel(
         pendingCode = null
         _message.value = null
         _authRequest.value = org
-    }
-
-    /** Browser sign-in offered in a message (expired code, pairing off). */
-    fun signInWithBrowserFromMessage() {
-        _message.value = null
-        signInWithBrowser()
-    }
-
-    fun dismissMessage() {
-        _message.value = null
     }
 
     /** The activity launched the browser for [authRequest]. */
@@ -391,12 +386,10 @@ class ConnectViewModel(
         PairingFailure.CodeRejected -> ConnectMessage(
             R.string.connect_code_rejected_title,
             R.string.connect_code_rejected_body,
-            offerBrowser = true,
         )
         PairingFailure.PairingOff -> ConnectMessage(
             R.string.connect_pairing_off_title,
             R.string.connect_pairing_off_body,
-            offerBrowser = true,
         )
         PairingFailure.SlowDown -> failed(R.string.connect_error_slow_down)
         PairingFailure.ClientRejected -> failed(R.string.connect_error_not_enabled)

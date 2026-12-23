@@ -15,12 +15,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Radius
@@ -57,11 +60,7 @@ fun StudAppPrimaryButton(
         ),
     ) {
         if (isLoading) {
-            CircularProgressIndicator(
-                color = Color.White,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(18.dp),
-            )
+            StudAppSpinner(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(Spacing.s))
         } else if (leadingIcon != null) {
             Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -81,6 +80,30 @@ private fun labelStyleForSize(size: ButtonSize) = when (size) {
     ButtonSize.Regular -> MaterialTheme.typography.labelLarge
     ButtonSize.Compact -> MaterialTheme.typography.labelMedium
 }
+
+/**
+ * The endless progress ring, as a still frame in previews and snapshots: the
+ * endless spin never settles there, so a capture would wait for it forever.
+ */
+@Composable
+fun StudAppSpinner(
+    color: Color,
+    modifier: Modifier = Modifier,
+    strokeWidth: Dp = ProgressIndicatorDefaults.CircularStrokeWidth,
+) {
+    if (LocalInspectionMode.current) {
+        CircularProgressIndicator(
+            progress = { STILL_PROGRESS },
+            color = color,
+            strokeWidth = strokeWidth,
+            modifier = modifier,
+        )
+    } else {
+        CircularProgressIndicator(color = color, strokeWidth = strokeWidth, modifier = modifier)
+    }
+}
+
+private const val STILL_PROGRESS = 0.3f
 
 /** Size presets for [StudAppPrimaryButton]. */
 enum class ButtonSize { Large, Regular, Compact }

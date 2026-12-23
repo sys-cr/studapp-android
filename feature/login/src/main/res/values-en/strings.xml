@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connect_title">Connect your university</string>
-    <string name="connect_intro">On your computer, open “Profile → Settings → Stud.App connection” in Stud.IP and scan the QR code. Or enter the address of your Stud.IP and sign in with your browser.</string>
+    <string name="connect_intro">Open Stud.IP on your computer, go to Profile → Settings → Stud.App connection and scan the QR code. Or enter the address of your Stud.IP.</string>
     <string name="connect_scan">Scan QR code</string>
-    <string name="connect_or_address">Or connect with the address:</string>
-    <string name="connect_address_label">Stud.IP address</string>
+    <string name="connect_address_label">Address</string>
     <string name="connect_address_placeholder">studip.example.org</string>
+    <string name="connect_address_hint">You find it in the browser’s address bar when you open Stud.IP.</string>
     <string name="connect_continue">Continue</string>
     <string name="connect_dev_server">Local development server: %1$s</string>
-    <string name="connect_where_is_code">You create the QR code in Stud.IP under “Profile → Settings → Stud.App connection”. It is valid for 5 minutes.</string>
-    <string name="connect_discovering">Loading connection details from %1$s …</string>
-    <string name="connect_confirm_title">Is this your university?</string>
-    <string name="connect_confirm_address">Address: %1$s</string>
-    <string name="connect_confirm_hint">Only connect the app to an address you know. The app gets access to your Stud.IP account there.</string>
+    <string name="connect_checking">Checking the university …</string>
+    <string name="connect_confirm_title">Connect to this university?</string>
+    <string name="connect_confirm_host_label">Address</string>
+    <string name="connect_confirm_pairing_hint">Check that the address is right. The app then signs in with the code from your Stud.IP profile, no password needed.</string>
+    <string name="connect_confirm_browser_hint">Check that the address is right. You then sign in to your university in the browser.</string>
     <string name="connect_with_code">Connect</string>
     <string name="connect_with_browser">Sign in with browser</string>
+    <string name="connect_with_browser_instead">Sign in with browser instead</string>
     <string name="connect_other_address">Other address</string>
     <string name="connect_demo_session">Demo without sign-in (debug only)</string>
     <string name="connect_connecting">Connecting …</string>
     <string name="connect_connected_title">Connected</string>
-    <string name="connect_connected_as">Signed in as %1$s at %2$s.</string>
-    <string name="connect_connected_plain">Connected to %1$s.</string>
+    <string name="connect_connected_user">Signed in as %1$s</string>
     <string name="connect_connected_hint">If this is not your account, remove the device in Stud.IP under “Profile → Settings → Stud.App connection”.</string>
     <string name="connect_open_app">Get started</string>
     <string name="connect_registration_failed_title">Device not registered</string>
@@ -29,7 +29,7 @@
     <string name="connect_cancel">Cancel</string>
     <string name="connect_ok">OK</string>
     <string name="connect_authorizing_title">Signing in …</string>
-    <string name="connect_authorizing_desc">You are being redirected to sign in at %1$s. Complete the sign-in in your browser.</string>
+    <string name="connect_authorizing_desc">Sign in in the browser that just opened. The app then receives the result automatically.</string>
     <string name="connect_error_title">Connection failed</string>
     <string name="connect_error_address_empty">Please enter the address of your Stud.IP.</string>
     <string name="connect_error_address_invalid">This is not a valid address. Enter it like studip.example.org or example.org/studip.</string>
@@ -53,11 +53,13 @@
     <string name="connect_access_privileged_body">Admin and root accounts cannot use the app at this university. You can still use Stud.IP in the browser.</string>
     <string name="connect_pairing_off_title">Connecting with a code is not possible</string>
     <string name="connect_pairing_off_body">Your university does not accept codes from the profile page. Please sign in with your browser.</string>
-    <string name="connect_camera_title">Camera for scanning</string>
-    <string name="connect_camera_explanation">The app uses the camera only to read the QR code from Stud.IP. Images are neither stored nor sent anywhere. Without the camera you can enter your university’s address.</string>
-    <string name="connect_camera_denied">Without camera access you can enter your university’s address. You can grant access later in the system settings under Apps → Stud.App → Permissions.</string>
-    <string name="connect_camera_preview">Camera view for scanning the QR code</string>
-    <string name="connect_camera_close">Stop scanning</string>
-    <string name="connect_camera_hint">Point the camera at the QR code under “Stud.App connection” in Stud.IP.</string>
-    <string name="connect_camera_foreign_code">This is not a QR code for connecting Stud.App.</string>
+    <string name="connect_camera_title">Camera for the QR code</string>
+    <string name="connect_camera_explanation">The app uses the camera only to read the QR code from your Stud.IP profile. No images are stored or uploaded. Without the camera you can enter the address.</string>
+    <string name="connect_camera_denied_title">No camera access</string>
+    <string name="connect_camera_denied">You can enter your university’s address or allow camera access in Settings.</string>
+    <string name="connect_camera_settings">Open Settings</string>
+    <string name="connect_camera_preview">Camera view</string>
+    <string name="connect_camera_hint">Point the camera at the QR code under Profile → Settings → Stud.App connection.</string>
+    <string name="connect_camera_foreign_code">This is not a QR code from Stud.IP. Create one under Profile → Settings → Stud.App connection.</string>
+    <string name="connect_camera_unavailable">The camera is not available. Enter your university’s address instead.</string>
 </resources>
