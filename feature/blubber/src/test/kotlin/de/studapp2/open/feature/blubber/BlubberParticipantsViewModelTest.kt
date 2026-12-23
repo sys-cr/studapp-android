@@ -64,6 +64,33 @@ class BlubberParticipantsViewModelTest {
         assertEquals(listOf("new"), viewModel.candidates.value.map { it.id })
     }
 
+    @Test
+    fun `people already in the chat are not offered for inviting`() = runTest {
+        coEvery { conversations.participants("t1", ORG) } returns listOf(person("in"))
+        coEvery { users.searchUsers("Müller", ORG) } returns listOf(person("in"), person("out"))
+        val viewModel = viewModel()
+        viewModel.load()
+        advanceUntilIdle()
+
+        viewModel.search("Müller")
+        advanceUntilIdle()
+
+        assertEquals(listOf("out"), viewModel.candidates.value.map { it.id })
+    }
+
+    @Test
+    fun `a refused invitation is reported until acknowledged`() = runTest {
+        coEvery { conversations.addParticipants(any(), any()) } throws IllegalStateException("403")
+        val viewModel = viewModel()
+
+        viewModel.invite(person("out"))
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.failed)
+
+        viewModel.acknowledgeFailure()
+        assertEquals(false, viewModel.state.value.failed)
+    }
+
     private fun viewModel() = BlubberParticipantsViewModel(
         conversationService = conversations,
         userRepository = users,

@@ -2,7 +2,20 @@
 <resources>
     <string name="blubber_title">Blubber</string>
     <string name="blubber_close">Schließen</string>
-    <string name="blubber_menu">Chat-Aktionen</string>
+    <string name="blubber_close_a11y">Blubber schließen</string>
+    <string name="blubber_help">Hilfe</string>
+    <string name="blubber_list_read_only">Nur lesen</string>
+    <string name="blubber_channel_menu">Kanal-Aktionen</string>
+    <string name="blubber_channel_report">Chat melden</string>
+    <string name="blubber_channel_send_failed_title">Nachricht nicht gespeichert</string>
+    <string name="blubber_channel_send_failed_message">Die Nachricht konnte nicht zum Senden vorgemerkt werden. Dein Text steht noch im Eingabefeld.</string>
+    <string name="blubber_ok">OK</string>
+    <string name="blubber_period">%1$s bis %2$s</string>
+    <string name="blubber_media_open">Bild im Browser öffnen</string>
+    <string name="blubber_channel_search_jump">Zur Nachricht springen</string>
+    <string name="blubber_new_chat_message_header">Nachricht</string>
+    <string name="blubber_new_chat_remove">Person entfernen</string>
+    <string name="blubber_participants_header">Im Chat</string>
     <string name="blubber_help_title">Blubber-Chats</string>
     <string name="blubber_help_body">Hier findest du private Chats, die Kanäle deiner Veranstaltungen und den öffentlichen Stream. Ein Kanal öffnet dort, wo du zuletzt gelesen hast; ältere Nachrichten lädst du bei Bedarf nach. Nachrichten ohne Netz werden gesendet, sobald du wieder online bist.</string>
 
@@ -62,7 +75,7 @@
     <string name="blubber_bubble_edit">Bearbeiten</string>
     <string name="blubber_bubble_delete">Löschen</string>
     <string name="blubber_media_image">Bild</string>
-    <string name="blubber_media_external">Externes Bild – zum Öffnen tippen</string>
+    <string name="blubber_media_external">Externes Bild. Zum Öffnen tippen.</string>
 
     <string name="blubber_new_chat_title">Neuer Chat</string>
     <string name="blubber_new_chat_people">Personen</string>
@@ -79,7 +92,7 @@
     <string name="blubber_participants_leave_title">Chat verlassen?</string>
     <string name="blubber_participants_leave_message">Du siehst den Chat danach nicht mehr. Die lokalen Nachrichten werden gelöscht.</string>
     <string name="blubber_participants_leave_confirm">Verlassen</string>
-    <string name="blubber_participants_leave_footer">Andere Personen kannst du nicht entfernen – das lässt Stud.IP nicht zu.</string>
+    <string name="blubber_participants_leave_footer">Andere Personen kannst du nicht entfernen. Das lässt Stud.IP nicht zu.</string>
     <string name="blubber_participants_failed">Das hat nicht geklappt</string>
 
     <string name="blubber_widget_title">Blubber-Chats</string>

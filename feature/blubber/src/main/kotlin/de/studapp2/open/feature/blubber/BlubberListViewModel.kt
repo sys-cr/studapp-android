@@ -82,6 +82,11 @@ class BlubberListViewModel(
     /** What the list shows. */
     val state = _state.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+
+    /** Whether a pull-to-refresh is running; the first load has its own indicator. */
+    val isRefreshing = _isRefreshing.asStateFlow()
+
     private val _searchResults = MutableStateFlow<List<BlubberChannelItem>?>(null)
 
     /** Server hits while searching; null when no search is running. */
@@ -130,7 +135,14 @@ class BlubberListViewModel(
 
     /** Pull-to-refresh: a full sync including channels that disappeared. */
     fun refresh() {
-        viewModelScope.launch { sync(full = true) }
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                sync(full = true)
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
     }
 
     /** Searches channels on the server; the hits are a view, not a sync. */

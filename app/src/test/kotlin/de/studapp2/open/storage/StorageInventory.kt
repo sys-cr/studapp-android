@@ -199,6 +199,8 @@ internal object StorageInventory {
             reason = "pictures from private chats",
             declaredAt = listOf(
                 Declaration("$BLUBBER_UI/BlubberMedia.kt", StorageApi.IMAGE_CACHE),
+                // Author pictures go through the same loader and cache.
+                Declaration("$BLUBBER_UI/BlubberMessageBubble.kt", StorageApi.IMAGE_CACHE),
                 Declaration("$BLUBBER_UI/BlubberImageCache.kt", StorageApi.IMAGE_CACHE),
                 // The hardened loader (no redirects, TLS floor) keeps Coil's default disk cache.
                 Declaration("$BLUBBER_UI/BlubberImageLoader.kt", StorageApi.IMAGE_CACHE),

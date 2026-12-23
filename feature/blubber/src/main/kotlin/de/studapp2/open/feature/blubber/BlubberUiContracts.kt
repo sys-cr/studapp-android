@@ -6,6 +6,7 @@ package de.studapp2.open.feature.blubber
 
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
+import de.studapp2.open.core.domain.blubber.BlubberRange
 import de.studapp2.open.core.domain.blubber.BlubberThread
 
 /**
@@ -29,6 +30,37 @@ data class BlubberListActions(
 )
 
 /**
+ * What an open channel can trigger, apart from the single messages.
+ *
+ * @property onBack Leaves the channel.
+ * @property onSearch Opens the search in this channel.
+ * @property onParticipants Opens the people of a private chat.
+ * @property onToggleFollow Turns notifications on or off.
+ * @property onReportChannel Reports the whole chat to the institution.
+ * @property onDraftChange Called as the user types.
+ * @property onSend Sends the draft, or saves the edit in progress.
+ * @property onCancelEdit Stops editing without a change.
+ * @property onReachedEnd The newest message is on screen.
+ * @property onLoadOlder Loads the history before the oldest known message.
+ * @property onFillGap Loads a hole in the history.
+ * @property onScrollTargetConsumed The jump to a search hit is done.
+ */
+data class BlubberChannelActions(
+    val onBack: () -> Unit,
+    val onSearch: () -> Unit = {},
+    val onParticipants: () -> Unit = {},
+    val onToggleFollow: () -> Unit = {},
+    val onReportChannel: () -> Unit = {},
+    val onDraftChange: (String) -> Unit = {},
+    val onSend: () -> Unit = {},
+    val onCancelEdit: () -> Unit = {},
+    val onReachedEnd: () -> Unit = {},
+    val onLoadOlder: () -> Unit = {},
+    val onFillGap: (BlubberRange) -> Unit = {},
+    val onScrollTargetConsumed: () -> Unit = {},
+)
+
+/**
  * What a single message row can trigger.
  *
  * @property onEdit Starts editing one of the user's own messages.
@@ -37,6 +69,7 @@ data class BlubberListActions(
  * @property onDiscard Drops a rejected message.
  * @property onReport Reports someone else's message to the institution.
  * @property onHideAuthor Asks to hide someone else's messages on this device.
+ * @property onOpenImage Opens a picture of a message outside the app.
  */
 data class BlubberRowCallbacks(
     val onEdit: (BlubberComment) -> Unit,
@@ -45,6 +78,7 @@ data class BlubberRowCallbacks(
     val onDiscard: (BlubberOutboxItem) -> Unit,
     val onReport: (BlubberComment) -> Unit = {},
     val onHideAuthor: (BlubberComment) -> Unit = {},
+    val onOpenImage: (String) -> Unit = {},
 )
 
 /**

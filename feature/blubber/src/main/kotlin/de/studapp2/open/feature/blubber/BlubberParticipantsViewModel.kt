@@ -78,7 +78,10 @@ class BlubberParticipantsViewModel(
         }
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MILLIS)
-            _candidates.value = suspendCatching { userRepository.searchUsers(query, orgId) }.getOrDefault(emptyList())
+            val found = suspendCatching { userRepository.searchUsers(query, orgId) }.getOrDefault(emptyList())
+            // Whoever is in the chat already cannot be invited again.
+            val known = _state.value.people.map { it.id }.toSet()
+            _candidates.value = found.filterNot { it.id in known }
         }
     }
 
@@ -93,6 +96,11 @@ class BlubberParticipantsViewModel(
             _candidates.value = emptyList()
             load()
         }
+    }
+
+    /** The user has seen that the last change was refused. */
+    fun acknowledgeFailure() {
+        _state.value = _state.value.copy(failed = false)
     }
 
     /** Leaves the chat and drops it locally. */

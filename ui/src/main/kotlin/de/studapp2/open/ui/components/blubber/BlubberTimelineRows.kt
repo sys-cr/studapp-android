@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.outlined.ArrowCircleUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +51,7 @@ fun BlubberUnreadDivider(text: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.l, vertical = Spacing.xs),
+            .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
@@ -102,7 +102,6 @@ fun BlubberGapRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.l, vertical = Spacing.xs)
             .clip(RoundedCornerShape(Radius.button))
             .background(colors.backgroundSecondary)
             .clickable(enabled = !isLoading, onClickLabel = title, role = Role.Button, onClick = onClick)
@@ -114,14 +113,14 @@ fun BlubberGapRow(
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
         } else {
             Icon(
-                imageVector = Icons.Filled.ArrowUpward,
+                imageVector = Icons.Outlined.ArrowCircleUp,
                 contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(18.dp),
+                tint = colors.onBackground,
+                modifier = Modifier.size(20.dp),
             )
         }
         Spacer(Modifier.width(Spacing.s))
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(text = title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             if (periodText.isNotEmpty()) {
                 Text(

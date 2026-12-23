@@ -122,10 +122,13 @@ internal fun BlubberCourseCard(
         onPauseOrDispose { }
     }
     val threadId = state.threadId ?: return
-    val detail = if (state.unreadCount > 0) {
-        pluralStringResource(R.plurals.course_blubber_unread, state.unreadCount, state.unreadCount)
-    } else {
-        state.previewText ?: stringResource(R.string.course_blubber_empty)
+    // New posts, or a note that the channel is still empty; a channel with
+    // only read messages needs no second line.
+    val detail = when {
+        state.unreadCount > 0 ->
+            pluralStringResource(R.plurals.course_blubber_unread, state.unreadCount, state.unreadCount)
+        state.previewText == null -> stringResource(R.string.course_blubber_empty)
+        else -> null
     }
     StudAppTargetTile(
         title = stringResource(R.string.course_blubber_title),

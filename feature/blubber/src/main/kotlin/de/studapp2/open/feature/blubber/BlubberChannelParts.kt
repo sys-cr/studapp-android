@@ -12,24 +12,17 @@ import android.os.PersistableBundle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Feedback
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,98 +30,98 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberMediaPolicy
 import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
 import de.studapp2.open.core.domain.blubber.BlubberOutboxState
+import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppHeaderActionMenu
+import de.studapp2.open.ui.components.StudAppMainNavBar
 import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppRichText
 import de.studapp2.open.ui.components.blubber.BlubberBubbleLabels
+import de.studapp2.open.ui.components.blubber.BlubberImageLabels
+import de.studapp2.open.ui.components.blubber.BlubberImageSource
 import de.studapp2.open.ui.components.blubber.BlubberMessageBubble
 import de.studapp2.open.ui.components.blubber.BlubberMessageImages
 import de.studapp2.open.ui.components.blubber.BlubberPersonAvatar
 import de.studapp2.open.ui.components.blubber.BlubberSendState
 import de.studapp2.open.ui.components.htmlToPlainText
-import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import de.studapp2.open.ui.R as UiR
 
-/** Title bar of an open channel with its actions. */
+/** Title bar of an open channel: the way back, the channel's name and its actions. */
 @Composable
 internal fun BlubberChannelHeader(
     title: String,
+    backTitle: String,
     isFollowed: Boolean,
     isPrivate: Boolean,
-    onBack: () -> Unit,
-    onToggleFollow: () -> Unit,
-    onSearch: () -> Unit,
-    onParticipants: () -> Unit,
+    canReport: Boolean,
+    actions: BlubberChannelActions,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = Spacing.s, vertical = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.blubber_close),
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = Spacing.xs),
-        )
-        StudAppHeaderActionMenu(contentDescription = stringResource(R.string.blubber_menu)) { dismiss ->
-            StudAppMenuItem(
-                icon = Icons.Filled.Search,
-                text = stringResource(R.string.blubber_channel_search),
-                onClick = {
-                    dismiss()
-                    onSearch()
-                },
-            )
-            if (isPrivate) {
-                StudAppMenuItem(
-                    icon = Icons.Filled.People,
-                    text = stringResource(R.string.blubber_participants_title),
-                    onClick = {
-                        dismiss()
-                        onParticipants()
-                    },
-                )
+    StudAppMainNavBar(
+        title = title,
+        leading = {
+            StudAppBackButton(title = backTitle, contentDescription = backTitle, onClick = actions.onBack)
+        },
+        trailing = {
+            StudAppHeaderActionMenu(contentDescription = stringResource(R.string.blubber_channel_menu)) { dismiss ->
+                BlubberChannelMenuItems(isFollowed, isPrivate, canReport, actions, dismiss)
             }
-            StudAppMenuItem(
-                icon = if (isFollowed) Icons.Filled.NotificationsOff else Icons.Filled.Notifications,
-                text = stringResource(
-                    if (isFollowed) R.string.blubber_channel_unfollow else R.string.blubber_channel_follow,
-                ),
-                onClick = {
-                    dismiss()
-                    onToggleFollow()
-                },
-            )
-        }
+        },
+    )
+}
+
+/** Search, people (private chats only), notifications, report: in the iOS order. */
+@Composable
+private fun BlubberChannelMenuItems(
+    isFollowed: Boolean,
+    isPrivate: Boolean,
+    canReport: Boolean,
+    actions: BlubberChannelActions,
+    dismiss: () -> Unit,
+) {
+    fun run(action: () -> Unit): () -> Unit = {
+        dismiss()
+        action()
+    }
+    StudAppMenuItem(
+        icon = Icons.Outlined.Search,
+        text = stringResource(R.string.blubber_channel_search),
+        onClick = run(actions.onSearch),
+    )
+    if (isPrivate) {
+        StudAppMenuItem(
+            icon = Icons.Outlined.People,
+            text = stringResource(R.string.blubber_participants_title),
+            onClick = run(actions.onParticipants),
+        )
+    }
+    StudAppMenuItem(
+        icon = if (isFollowed) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications,
+        text = stringResource(if (isFollowed) R.string.blubber_channel_unfollow else R.string.blubber_channel_follow),
+        onClick = run(actions.onToggleFollow),
+    )
+    if (canReport) {
+        StudAppMenuItem(
+            icon = Icons.Outlined.Feedback,
+            text = stringResource(R.string.blubber_channel_report),
+            onClick = run(actions.onReportChannel),
+        )
     }
 }
 
 /**
- * One stored message. Long-pressing an own message offers edit and delete;
- * someone else's offers reporting it to the institution and hiding its author.
+ * One stored message. A long press offers what iOS puts in the context menu:
+ * edit and delete on an own message, report and hide on someone else's. Copying
+ * the text comes first, standing in for the text selection of iOS.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -138,101 +131,113 @@ internal fun BlubberCommentBubble(
     callbacks: BlubberRowCallbacks,
 ) {
     val colors = studAppColors()
-    val imageLabel = stringResource(R.string.blubber_media_image)
     val isOwn = comment.authorId == context.currentUserId
-    val isOthers = !isOwn && !comment.authorId.isNullOrBlank()
     var menuOpen by remember { mutableStateOf(false) }
     val images = remember(comment.bodyHtml, context.mediaHost) {
         BlubberMediaPolicy.imageSources(comment.bodyHtml)
-            .filter { BlubberMediaPolicy.isLoadable(it, context.mediaHost) }
+            .map { BlubberImageSource(it, BlubberMediaPolicy.isLoadable(it, context.mediaHost)) }
     }
     val appContext = LocalContext.current
-    Box(
-        Modifier.combinedClickable(
-            onClick = {},
-            onLongClick = { menuOpen = true },
-        ),
-    ) {
+    val menuItems = bubbleMenuItems(comment, context, callbacks) {
+        copyPlainText(appContext, htmlToPlainText(comment.bodyHtml))
+    }
+    Box(Modifier.combinedClickable(onClick = {}, onLongClick = { menuOpen = true })) {
         BlubberMessageBubble(
             authorName = comment.authorName,
             timestampText = timeText(comment.mkdate),
             isOwn = isOwn,
             labels = bubbleLabels(),
-            avatar = { BlubberPersonAvatar(name = comment.authorName) },
+            avatar = { BlubberAuthorAvatar(comment, context.mediaHost) },
             media = if (images.isEmpty()) {
                 null
             } else {
-                { BlubberMessageImages(urls = images, contentDescription = imageLabel) }
+                { BlubberMessageImages(images = images, labels = imageLabels(), onOpen = callbacks.onOpenImage) }
+            },
+            accessibilityActions = menuItems.map { item ->
+                CustomAccessibilityAction(item.label) {
+                    item.action()
+                    true
+                }
             },
         ) {
             StudAppRichText(
                 html = comment.bodyHtml,
-                style = MaterialTheme.typography.bodyMedium.copy(
+                style = MaterialTheme.typography.bodyLarge.copy(
                     color = if (isOwn) Color.White else colors.onBackground,
                 ),
                 linkColor = if (isOwn) Color.White else colors.accentOnSoft,
             )
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            // Copy the message text, as the text selection does on iOS.
-            StudAppMenuItem(
-                icon = Icons.Filled.ContentCopy,
-                text = stringResource(R.string.blubber_bubble_copy),
-                onClick = {
-                    menuOpen = false
-                    copyPlainText(appContext, htmlToPlainText(comment.bodyHtml))
-                },
-            )
-            if (comment.isWritable) {
+            menuItems.forEach { item ->
                 StudAppMenuItem(
-                    icon = Icons.Filled.Edit,
-                    text = stringResource(R.string.blubber_bubble_edit),
+                    icon = item.icon,
+                    text = item.label,
+                    destructive = item.destructive,
                     onClick = {
                         menuOpen = false
-                        callbacks.onEdit(comment)
-                    },
-                )
-                StudAppMenuItem(
-                    icon = Icons.Filled.Delete,
-                    text = stringResource(R.string.blubber_bubble_delete),
-                    onClick = {
-                        menuOpen = false
-                        callbacks.onDelete(comment)
+                        item.action()
                     },
                 )
             }
-            if (isOthers) BlubberModerationItems(comment, context.canReport, callbacks) { menuOpen = false }
         }
     }
 }
 
-/** Report (only with a support address) and hide, for someone else's message. */
+/** One entry of a message's long-press menu. */
+private data class BlubberBubbleMenuItem(
+    val label: String,
+    val icon: ImageVector,
+    val action: () -> Unit,
+    val destructive: Boolean = false,
+)
+
+/** Copy; edit and delete on an own message; report and hide on someone else's. */
 @Composable
-private fun BlubberModerationItems(
+private fun bubbleMenuItems(
     comment: BlubberComment,
-    canReport: Boolean,
+    context: BlubberBubbleContext,
     callbacks: BlubberRowCallbacks,
-    dismiss: () -> Unit,
-) {
-    if (canReport) {
-        StudAppMenuItem(
-            icon = Icons.Filled.Flag,
-            text = stringResource(UiR.string.ui_ugc_report),
-            onClick = {
-                dismiss()
-                callbacks.onReport(comment)
-            },
-        )
+    onCopy: () -> Unit,
+): List<BlubberBubbleMenuItem> {
+    val isForeign = !comment.authorId.isNullOrBlank() && comment.authorId != context.currentUserId
+    val copy = stringResource(R.string.blubber_bubble_copy)
+    val edit = stringResource(R.string.blubber_bubble_edit)
+    val delete = stringResource(R.string.blubber_bubble_delete)
+    val report = stringResource(UiR.string.ui_ugc_report)
+    val hide = stringResource(UiR.string.ui_ugc_hide_person)
+    return buildList {
+        add(BlubberBubbleMenuItem(copy, Icons.Outlined.ContentCopy, onCopy))
+        if (comment.isWritable) {
+            add(BlubberBubbleMenuItem(edit, Icons.Outlined.Edit, { callbacks.onEdit(comment) }))
+            add(BlubberBubbleMenuItem(delete, Icons.Outlined.Delete, { callbacks.onDelete(comment) }, true))
+        }
+        if (isForeign && context.canReport) {
+            add(BlubberBubbleMenuItem(report, Icons.Outlined.Feedback, { callbacks.onReport(comment) }))
+        }
+        if (isForeign) {
+            add(BlubberBubbleMenuItem(hide, Icons.Outlined.VisibilityOff, { callbacks.onHideAuthor(comment) }))
+        }
     }
-    StudAppMenuItem(
-        icon = Icons.Filled.VisibilityOff,
-        text = stringResource(UiR.string.ui_ugc_hide_person),
-        onClick = {
-            dismiss()
-            callbacks.onHideAuthor(comment)
-        },
-    )
 }
+
+/**
+ * The author's picture when it lives on the institution's own host, the
+ * initials otherwise: a picture from anywhere else would tell a third party
+ * who read the message and when.
+ */
+@Composable
+private fun BlubberAuthorAvatar(comment: BlubberComment, mediaHost: String) {
+    val url = comment.authorAvatarUrl?.takeIf { BlubberMediaPolicy.isLoadable(it, mediaHost) }
+    BlubberPersonAvatar(name = comment.authorName, imageUrl = url)
+}
+
+@Composable
+private fun imageLabels() = BlubberImageLabels(
+    image = stringResource(R.string.blubber_media_image),
+    external = stringResource(R.string.blubber_media_external),
+    open = stringResource(R.string.blubber_media_open),
+)
 
 /** A message of the user that the server has not confirmed yet. */
 @Composable
@@ -247,7 +252,7 @@ internal fun BlubberOutboxBubble(item: BlubberOutboxItem, callbacks: BlubberRowC
         onRetry = { callbacks.onRetry(item) },
         onDiscard = { callbacks.onDiscard(item) },
     ) {
-        Text(text = item.content, style = MaterialTheme.typography.bodyMedium)
+        Text(text = item.content, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

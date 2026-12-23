@@ -2,7 +2,20 @@
 <resources>
     <string name="blubber_title">Blubber</string>
     <string name="blubber_close">Close</string>
-    <string name="blubber_menu">Chat actions</string>
+    <string name="blubber_close_a11y">Close Blubber</string>
+    <string name="blubber_help">Help</string>
+    <string name="blubber_list_read_only">Read only</string>
+    <string name="blubber_channel_menu">Channel actions</string>
+    <string name="blubber_channel_report">Report chat</string>
+    <string name="blubber_channel_send_failed_title">Message not saved</string>
+    <string name="blubber_channel_send_failed_message">The message could not be queued for sending. Your text is still in the input field.</string>
+    <string name="blubber_ok">OK</string>
+    <string name="blubber_period">%1$s to %2$s</string>
+    <string name="blubber_media_open">Open the image in the browser</string>
+    <string name="blubber_channel_search_jump">Jump to the message</string>
+    <string name="blubber_new_chat_message_header">Message</string>
+    <string name="blubber_new_chat_remove">Remove person</string>
+    <string name="blubber_participants_header">In this chat</string>
     <string name="blubber_help_title">Blubber chats</string>
     <string name="blubber_help_body">Here you find private chats, your course channels and the public stream. A channel opens where you last read; older messages load on demand. Messages written offline are sent as soon as you are back online.</string>
 
@@ -62,7 +75,7 @@
     <string name="blubber_bubble_edit">Edit</string>
     <string name="blubber_bubble_delete">Delete</string>
     <string name="blubber_media_image">Image</string>
-    <string name="blubber_media_external">External image – tap to open</string>
+    <string name="blubber_media_external">External image. Tap to open.</string>
 
     <string name="blubber_new_chat_title">New chat</string>
     <string name="blubber_new_chat_people">People</string>

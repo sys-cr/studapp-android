@@ -69,11 +69,18 @@ class BlubberNewChatViewModel(
         }
     }
 
-    /** Adds a person to the chat being set up. */
-    fun choose(user: UserProfile) {
+    /**
+     * Adds a person, or takes them back out when already chosen. The hits stay,
+     * so several people from one search can be picked in a row.
+     */
+    fun toggle(user: UserProfile) {
         val current = _state.value
-        if (current.chosen.any { it.id == user.id }) return
-        _state.value = current.copy(chosen = current.chosen + user, candidates = emptyList())
+        val chosen = if (current.chosen.any { it.id == user.id }) {
+            current.chosen.filterNot { it.id == user.id }
+        } else {
+            current.chosen + user
+        }
+        _state.value = current.copy(chosen = chosen)
     }
 
     /** Takes a person back out. */

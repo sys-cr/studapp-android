@@ -5,19 +5,28 @@
 package de.studapp2.open.feature.blubber
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,14 +38,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.ui.components.FormSheetAction
+import de.studapp2.open.ui.components.StudAppFormSheetHeader
+import de.studapp2.open.ui.components.StudAppListRow
 import de.studapp2.open.ui.components.StudAppSearchField
-import de.studapp2.open.ui.components.blubber.BlubberPersonAvatar
 import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
+
 /**
  * Who takes part in a private chat, with the way to invite more people and to
  * leave. Removing someone else is not offered because Stud.IP does not allow
@@ -62,115 +74,139 @@ internal fun BlubberParticipantsSheet(
     LaunchedEffect(threadId) { viewModel.load() }
     LaunchedEffect(state.left) { if (state.left) onLeft() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s)) {
-            Text(
-                text = stringResource(R.string.blubber_participants_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.l),
+        ) {
+            StudAppFormSheetHeader(
+                title = stringResource(R.string.blubber_participants_title),
+                leading = FormSheetAction(stringResource(R.string.blubber_channel_editing_cancel), onClick = onDismiss),
+                modifier = Modifier.padding(horizontal = Spacing.s),
             )
-            state.people.forEach { person ->
-                BlubberPersonRow(
-                    person = person,
-                    trailing = if (person.id == state.currentUserId) {
-                        stringResource(R.string.blubber_participants_you)
-                    } else {
-                        null
-                    },
-                    onClick = null,
-                )
+            BlubberFormSection(header = stringResource(R.string.blubber_participants_header)) {
+                state.people.forEachIndexed { index, person ->
+                    if (index > 0) BlubberFormDivider()
+                    StudAppListRow(
+                        title = person.fullName,
+                        subtitle = if (person.id == state.currentUserId) {
+                            stringResource(R.string.blubber_participants_you)
+                        } else {
+                            null
+                        },
+                        isNavigable = false,
+                    )
+                }
             }
-            if (state.failed) {
-                Text(
-                    text = stringResource(R.string.blubber_participants_failed),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = studAppColors().dangerOnSurface,
-                )
-            }
-            StudAppSearchField(
-                text = searchText,
-                onTextChange = {
+            BlubberInviteSection(
+                searchText = searchText,
+                candidates = candidates,
+                onSearchChange = {
                     searchText = it
                     viewModel.search(it)
                 },
-                placeholder = stringResource(R.string.blubber_new_chat_search),
-                clearContentDescription = stringResource(R.string.blubber_search_clear),
-                modifier = Modifier.padding(vertical = Spacing.s),
+                onInvite = { person ->
+                    searchText = ""
+                    viewModel.invite(person)
+                },
             )
-            candidates.forEach { person ->
-                BlubberPersonRow(
-                    person = person,
-                    trailing = stringResource(R.string.blubber_participants_invite),
-                    onClick = {
-                        searchText = ""
-                        viewModel.invite(person)
-                    },
-                )
-            }
-            Text(
-                text = stringResource(R.string.blubber_participants_leave_footer),
-                style = MaterialTheme.typography.labelSmall,
-                color = studAppColors().onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.s),
-            )
-            TextButton(onClick = { confirmLeave = true }) {
-                Text(
-                    text = stringResource(R.string.blubber_participants_leave),
-                    color = studAppColors().dangerOnSurface,
-                )
+            BlubberFormSection(header = null, footer = stringResource(R.string.blubber_participants_leave_footer)) {
+                BlubberLeaveRow(onClick = { confirmLeave = true })
             }
         }
     }
 
-    if (confirmLeave) {
+    if (confirmLeave) BlubberLeaveDialog(onConfirm = viewModel::leave, onDismiss = { confirmLeave = false })
+    if (state.failed) {
         AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = { Text(stringResource(R.string.blubber_participants_leave_title)) },
-            text = { Text(stringResource(R.string.blubber_participants_leave_message)) },
+            onDismissRequest = viewModel::acknowledgeFailure,
+            title = { Text(stringResource(R.string.blubber_participants_failed)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmLeave = false
-                    viewModel.leave()
-                }) {
-                    Text(stringResource(R.string.blubber_participants_leave_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) {
-                    Text(stringResource(R.string.blubber_channel_editing_cancel))
-                }
+                TextButton(onClick = viewModel::acknowledgeFailure) { Text(stringResource(R.string.blubber_ok)) }
             },
         )
     }
 }
 
+/** The search for people to invite; a hit is invited with a tap. */
 @Composable
-private fun BlubberPersonRow(person: UserProfile, trailing: String?, onClick: (() -> Unit)?) {
-    val colors = studAppColors()
-    val openLabel = stringResource(R.string.blubber_participants_invite)
+private fun BlubberInviteSection(
+    searchText: String,
+    candidates: List<UserProfile>,
+    onSearchChange: (String) -> Unit,
+    onInvite: (UserProfile) -> Unit,
+) {
+    BlubberFormSection(header = stringResource(R.string.blubber_participants_invite)) {
+        StudAppSearchField(
+            text = searchText,
+            onTextChange = onSearchChange,
+            placeholder = stringResource(R.string.blubber_new_chat_search),
+            clearContentDescription = stringResource(R.string.blubber_search_clear),
+            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+        )
+        candidates.forEach { person ->
+            BlubberFormDivider()
+            StudAppListRow(
+                title = person.fullName,
+                leadingIcon = Icons.Outlined.PersonAddAlt,
+                isNavigable = false,
+                onClick = { onInvite(person) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlubberLeaveRow(onClick: () -> Unit) {
+    val danger = studAppColors().dangerOnSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (onClick == null) {
-                    Modifier
-                } else {
-                    Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick)
-                },
-            )
+            .clickable(role = Role.Button, onClick = onClick)
             .defaultMinSize(minHeight = HitTarget.minimum)
-            .padding(vertical = Spacing.xs),
+            .padding(horizontal = Spacing.l, vertical = Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BlubberPersonAvatar(name = person.fullName)
-        Spacer(Modifier.width(Spacing.s))
-        Text(
-            text = person.fullName,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.Logout,
+            contentDescription = null,
+            tint = danger,
+            modifier = Modifier.size(22.dp),
         )
-        if (trailing != null) {
-            Text(text = trailing, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-        }
+        Spacer(Modifier.width(Spacing.m))
+        Text(
+            text = stringResource(R.string.blubber_participants_leave),
+            style = MaterialTheme.typography.bodyLarge,
+            color = danger,
+        )
     }
+}
+
+@Composable
+private fun BlubberLeaveDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.blubber_participants_leave_title)) },
+        text = { Text(stringResource(R.string.blubber_participants_leave_message)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onConfirm()
+            }) {
+                Text(
+                    text = stringResource(R.string.blubber_participants_leave_confirm),
+                    color = studAppColors().dangerOnSurface,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.blubber_channel_editing_cancel)) }
+        },
+    )
 }

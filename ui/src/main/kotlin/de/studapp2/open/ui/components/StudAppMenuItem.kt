@@ -10,6 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.ui.theme.studAppColors
@@ -19,6 +20,9 @@ import de.studapp2.open.ui.theme.studAppColors
  * iOS context-menu items (every item carries an icon). Use inside the
  * [StudAppHeaderActionMenu] `menuContent` slot in place of a bare
  * `DropdownMenuItem`.
+ *
+ * A [destructive] item draws glyph and label in the danger colour, like the
+ * iOS destructive role.
  */
 @Composable
 fun StudAppMenuItem(
@@ -26,15 +30,16 @@ fun StudAppMenuItem(
     text: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    destructive: Boolean = false,
 ) {
     val colors = studAppColors()
     DropdownMenuItem(
-        text = { Text(text) },
+        text = { Text(text, color = if (destructive) colors.dangerOnSurface else Color.Unspecified) },
         leadingIcon = {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = colors.accent,
+                tint = if (destructive) colors.dangerOnSurface else colors.accent,
                 modifier = Modifier.size(20.dp),
             )
         },

@@ -6,8 +6,8 @@ package de.studapp2.open.ui.components.blubber
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.School
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -32,10 +32,10 @@ enum class BlubberChannelKind {
 /** Icon of a channel kind; the kind is carried by icon, tint and wording alike. */
 internal val BlubberChannelKind.icon: ImageVector
     get() = when (this) {
-        BlubberChannelKind.PrivateChat -> Icons.Filled.Groups
+        BlubberChannelKind.PrivateChat -> Icons.Filled.People
         BlubberChannelKind.Course -> Icons.Filled.School
         BlubberChannelKind.Institute -> Icons.Filled.Business
-        BlubberChannelKind.Stream -> Icons.Filled.Public
+        BlubberChannelKind.Stream -> Icons.Filled.Language
     }
 
 /** Tint of a channel kind; never the only carrier of the meaning. */

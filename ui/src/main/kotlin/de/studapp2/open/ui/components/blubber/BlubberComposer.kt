@@ -6,7 +6,9 @@ package de.studapp2.open.ui.components.blubber
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -15,18 +17,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.ui.theme.HitTarget
@@ -73,9 +77,9 @@ fun BlubberComposer(
         .background(colors.background)
         .padding(horizontal = Spacing.l, vertical = Spacing.s)
     if (isLargeTextScale()) {
-        Column(shell, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Column(shell, verticalArrangement = Arrangement.spacedBy(Spacing.s), horizontalAlignment = Alignment.End) {
             BlubberComposerField(text, onTextChange, placeholder, enabled, Modifier.fillMaxWidth())
-            BlubberSendButton(sendLabel, onSend, canSend, Modifier.fillMaxWidth())
+            BlubberSendButton(sendLabel, onSend, canSend, Modifier)
         }
     } else {
         Row(shell, Arrangement.spacedBy(Spacing.s), Alignment.Bottom) {
@@ -93,15 +97,29 @@ private fun BlubberComposerField(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    OutlinedTextField(
+    val colors = studAppColors()
+    val style = MaterialTheme.typography.bodyLarge
+    BasicTextField(
         value = text,
         onValueChange = onTextChange,
         modifier = modifier,
-        placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
-        textStyle = MaterialTheme.typography.bodyMedium,
         enabled = enabled,
+        textStyle = style.copy(color = colors.onBackground),
+        cursorBrush = SolidColor(colors.accent),
         maxLines = MAX_INPUT_LINES,
-        shape = RoundedCornerShape(Radius.card),
+        decorationBox = { field ->
+            // A filled surface without an outline, like the rest of the
+            // app's inputs; the placeholder sits where the text will start.
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(Radius.card))
+                    .background(colors.backgroundSecondary)
+                    .padding(horizontal = Spacing.m, vertical = Spacing.s),
+            ) {
+                if (text.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant, maxLines = 1)
+                field()
+            }
+        },
     )
 }
 
@@ -123,6 +141,7 @@ private fun BlubberSendButton(
             disabledContainerColor = colors.backgroundSecondary,
             disabledContentColor = colors.onSurfaceVariant,
         ),
+        contentPadding = PaddingValues(horizontal = Spacing.m),
         modifier = modifier.defaultMinSize(minHeight = HitTarget.minimum),
     ) {
         Icon(

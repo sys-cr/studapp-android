@@ -4,22 +4,33 @@
 
 package de.studapp2.open.ui.components.blubber
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import de.studapp2.open.ui.theme.Radius
@@ -27,63 +38,110 @@ import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 
 /**
- * Pictures that belong to a message, as small tiles under the bubble.
+ * A picture in a message.
  *
- * Only addresses the caller has cleared are passed in: a picture from
- * somewhere else would tell a third party that – and when – someone read the
- * message, which is exactly what a chat must not leak.
+ * @property url Where the picture lives.
+ * @property isLoadable Whether the app may fetch it: only pictures on the
+ *   institution's own host are. One from anywhere else would tell a third
+ *   party that, and when, someone read the message.
+ */
+data class BlubberImageSource(val url: String, val isLoadable: Boolean)
+
+/**
+ * Localised wording of the picture tiles.
  *
- * @param urls Addresses already checked against the institution's own host.
- * @param contentDescription Localised wording for a picture.
+ * @property image Names a picture for screen readers.
+ * @property external Shown on a picture the app does not fetch.
+ * @property open What a tap does, for screen readers.
+ */
+data class BlubberImageLabels(val image: String, val external: String, val open: String)
+
+/**
+ * The pictures of a message, below its text, one fixed 4:3 tile each, so the
+ * timeline never jumps while they arrive. A tap opens the picture outside the
+ * app; a picture from a foreign host is never fetched, its tile says so.
+ *
+ * @param images The pictures, in the order of the message.
+ * @param labels Localised wording.
+ * @param onOpen Opens a picture's address outside the app.
  * @param modifier Layout modifier.
  */
 @Composable
 fun BlubberMessageImages(
-    urls: List<String>,
-    contentDescription: String,
+    images: List<BlubberImageSource>,
+    labels: BlubberImageLabels,
+    onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (urls.isEmpty()) return
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        urls.forEach { url ->
-            AsyncImage(
-                model = url,
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(IMAGE_TILE_SIZE.dp)
-                    .clip(RoundedCornerShape(Radius.button)),
-            )
+    if (images.isEmpty()) return
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        images.forEach { image ->
+            BlubberImageTile(image = image, labels = labels, onOpen = { onOpen(image.url) })
         }
     }
 }
 
-/**
- * Stands in for a picture hosted somewhere other than the institution, which
- * the app refuses to fetch. Tapping it hands the address to the browser, where
- * the decision is the reader's own.
- *
- * @param label Localised explanation of why the picture is not shown.
- * @param onOpen Opens the picture outside the app.
- * @param modifier Layout modifier.
- */
 @Composable
-fun BlubberExternalImageNotice(label: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun BlubberImageTile(image: BlubberImageSource, labels: BlubberImageLabels, onOpen: () -> Unit) {
     val colors = studAppColors()
-    TextButton(onClick = onOpen, modifier = modifier) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-        )
-        Spacer(Modifier.width(Spacing.xxs))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-        )
+    val shape = RoundedCornerShape(Radius.button)
+    Box(
+        modifier = Modifier
+            .size(width = TILE_WIDTH.dp, height = (TILE_WIDTH * 3 / 4).dp)
+            .clip(shape)
+            .background(colors.backgroundSecondary)
+            .border(1.dp, colors.onBackground.copy(alpha = HAIRLINE_ALPHA), shape)
+            .clickable(onClick = onOpen)
+            .clearAndSetSemantics {
+                contentDescription = labels.image
+                role = Role.Button
+                onClick(label = labels.open) {
+                    onOpen()
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image.isLoadable) {
+            // The glyph stands in until the picture covers it, and stays when
+            // the picture never arrives.
+            Icon(
+                imageVector = Icons.Outlined.Photo,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(GLYPH_SIZE.dp),
+            )
+            AsyncImage(
+                model = image.url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                modifier = Modifier.padding(Spacing.s),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Download,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(GLYPH_SIZE.dp),
+                )
+                Text(
+                    text = labels.external,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 
-private const val IMAGE_TILE_SIZE = 96
+/** Width of a picture tile. */
+private const val TILE_WIDTH = 220
+private const val GLYPH_SIZE = 26
+private const val HAIRLINE_ALPHA = 0.08f

@@ -99,6 +99,21 @@ class BlubberChannelViewModelTest {
     }
 
     @Test
+    fun `a message that cannot be queued stays in the draft and is reported`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        coEvery { outboxWorker.enqueue(any(), any(), any(), any()) } throws IllegalStateException("disk full")
+        val viewModel = opened()
+        viewModel.onDraftChange("Hallo")
+
+        viewModel.send()
+
+        assertEquals("Hallo", viewModel.draft.value)
+        assertEquals(true, viewModel.state.value.sendFailed)
+        viewModel.acknowledgeSendFailure()
+        assertEquals(false, viewModel.state.value.sendFailed)
+    }
+
+    @Test
     fun `an edit in progress replaces the message instead of writing a new one`() = runTest {
         // The channel has to be open and writable: without open(), send()
         // returns early on "not writable" and the test would pass without the
@@ -132,6 +147,9 @@ class BlubberChannelViewModelTest {
 
         assertEquals(true, viewModel.state.value.editFailed)
         coVerify(exactly = 0) { outboxWorker.enqueue(any(), any(), any(), any()) }
+        // The text and the edit stay, so a second try needs no retyping.
+        assertEquals("Doch nicht", viewModel.draft.value)
+        assertEquals(comment, viewModel.editingComment.value)
     }
 
     @Test
