@@ -20,7 +20,6 @@ import de.studapp2.open.data.persistence.sync.SyncBatch
 import de.studapp2.open.data.persistence.sync.SyncResource
 import de.studapp2.open.data.persistence.toMessageEntity
 import de.studapp2.open.data.persistence.userDisplayName
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.contentOrNull
@@ -182,8 +181,11 @@ class MessageRepositoryImpl(
         }.getOrDefault(false)
 
     // Result boundary: every failure becomes a typed LecturerSendResult for the UI.
-    @Suppress("TooGenericExceptionCaught")
-    override suspend fun sendCourseMassMail(courseId: String, subject: String, body: String): LecturerSendResult = try {
+    override suspend fun sendCourseMassMail(
+        courseId: String,
+        subject: String,
+        body: String,
+    ): LecturerSendResult = suspendCatching {
         // Collect every member's user id (paginated, deduped) – a user can
         // legally appear under more than one permission in a course.
         val recipients = mutableSetOf<String>()
@@ -202,11 +204,7 @@ class MessageRepositoryImpl(
             jsonApiClient.postJson("/messages", payload)
             LecturerSendResult.Sent(recipients.size)
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        LecturerSendResult.Failed(e.toLecturerSendError())
-    }
+    }.getOrElse { LecturerSendResult.Failed(it.toLecturerSendError()) }
 }
 
 /**

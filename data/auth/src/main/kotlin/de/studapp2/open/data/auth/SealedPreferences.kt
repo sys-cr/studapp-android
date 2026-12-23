@@ -56,9 +56,8 @@ internal class SealedPreferences(
     override fun getString(key: String, defValue: String?): String? = values[key] as String? ?: defValue
 
     override fun getStringSet(key: String, defValues: Set<String>?): Set<String>? {
-        @Suppress("UNCHECKED_CAST")
-        val stored = values[key] as Set<String>? ?: return defValues
-        return stored.toSet()
+        val stored = values[key] as Set<*>? ?: return defValues
+        return stored.filterIsInstance<String>().toSet()
     }
 
     override fun getInt(key: String, defValue: Int): Int = values[key] as Int? ?: defValue

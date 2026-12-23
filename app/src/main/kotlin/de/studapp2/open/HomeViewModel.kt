@@ -155,51 +155,40 @@ class HomeViewModel(
         ::pinCandidateSections,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CourseSections(emptyList(), emptyList()))
 
-    val uiState: StateFlow<HomeUiState> = combine(
-        upcomingEvents,
+    /** The newest unread entries of a store, and how many there are in all. */
+    private data class Unread<T>(val newest: List<T>, val total: Int)
+
+    private val unreadAnnouncements: Flow<Unread<Announcement>> = combine(
         announcementRepository.getUnreadAnnouncements(orgId, ListWindow.HOME),
         announcementRepository.getUnreadAnnouncementCount(orgId),
-        courseRepository.getAllCourses(orgId),
-        // One spare row, so a message the user sent to themselves can be skipped.
+    ) { announcements, count -> Unread(announcements, count) }
+
+    // RECEIVED messages only, mirroring iOS. Sent messages are stored read, so
+    // they never reach the unread queries; the sender check only drops a message
+    // the user sent to themselves, for which the query asks one spare row.
+    private val unreadMessages: Flow<Unread<Message>> = combine(
         messageRepository.getUnread(orgId, ListWindow.HOME + 1),
         messageRepository.getUnreadCount(orgId),
-        fileRepository.getRecentFiles(orgId, ListWindow.HOME),
         currentUserIdState,
+    ) { messages, count, me -> Unread(messages.filter { it.senderId != me }.take(ListWindow.HOME), count) }
+
+    /** Home surfaces what needs attention: unread announcements and messages, newest first. */
+    val uiState: StateFlow<HomeUiState> = combine(
+        upcomingEvents,
+        unreadAnnouncements,
+        unreadMessages,
         courseRepository.getAllCourses(orgId),
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val events = values[0] as List<Event>
-
-        @Suppress("UNCHECKED_CAST")
-        val unreadAnnouncements = values[1] as List<Announcement>
-        val unreadAnnouncementCount = values[2] as Int
-
-        @Suppress("UNCHECKED_CAST")
-        val courses = values[3] as List<Course>
-
-        @Suppress("UNCHECKED_CAST")
-        val unreadMessages = values[4] as List<Message>
-        val unreadMessageCount = values[5] as Int
-
-        @Suppress("UNCHECKED_CAST")
-        val files = values[6] as List<FileRef>
-        val me = values[7] as String?
-
-        @Suppress("UNCHECKED_CAST")
-        val allCourses = values[8] as List<Course>
-        // Home surfaces what needs attention: UNREAD announcements + RECEIVED
-        // unread messages only (newest first), mirroring iOS. Sent messages are
-        // stored read, so they never reach the unread queries; the sender check
-        // only drops a message the user sent to themselves.
+        fileRepository.getRecentFiles(orgId, ListWindow.HOME),
+    ) { events, announcements, messages, courses, files ->
         HomeUiState(
             upcomingEvents = events.take(ListWindow.HOME),
-            topAnnouncements = unreadAnnouncements,
+            topAnnouncements = announcements.newest,
             courses = courses.take(4),
-            topMessages = unreadMessages.filter { it.senderId != me }.take(ListWindow.HOME),
+            topMessages = messages.newest,
             recentFiles = files,
-            totalUnreadAnnouncements = unreadAnnouncementCount,
-            totalUnreadMessages = unreadMessageCount,
-            courseColorGroups = allCourses.associate { it.id to it.colorGroup },
+            totalUnreadAnnouncements = announcements.total,
+            totalUnreadMessages = messages.total,
+            courseColorGroups = courses.associate { it.id to it.colorGroup },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 

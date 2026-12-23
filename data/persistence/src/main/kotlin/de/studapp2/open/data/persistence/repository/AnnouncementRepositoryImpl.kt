@@ -9,6 +9,7 @@ import de.studapp2.open.core.domain.AnnouncementEditError
 import de.studapp2.open.core.domain.AnnouncementEditResult
 import de.studapp2.open.core.domain.LecturerSendResult
 import de.studapp2.open.core.repository.AnnouncementRepository
+import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
 import de.studapp2.open.data.persistence.dao.AnnouncementDao
@@ -18,7 +19,6 @@ import de.studapp2.open.data.persistence.sync.DeltaSyncRunner
 import de.studapp2.open.data.persistence.sync.SyncBatch
 import de.studapp2.open.data.persistence.sync.SyncResource
 import de.studapp2.open.data.persistence.toAnnouncementEntity
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
@@ -148,13 +148,12 @@ class AnnouncementRepositoryImpl(
     }
 
     // Result boundary: every failure becomes a typed LecturerSendResult for the UI.
-    @Suppress("TooGenericExceptionCaught")
     override suspend fun createCourseAnnouncement(
         courseId: String,
         title: String,
         content: String,
         expiresAtEpochSeconds: Long?,
-    ): LecturerSendResult = try {
+    ): LecturerSendResult = suspendCatching {
         // Stud.IP 6.2 `AbstractNewsCreate::checkNewsDates` requires BOTH
         // `publication-start` and `publication-end` (with start < end) as
         // ISO-8601 – a missing `publication-start` is the 422 that fails
@@ -170,11 +169,7 @@ class AnnouncementRepositoryImpl(
         """.trimIndent().replace("\n", "")
         jsonApiClient.postJson("/courses/$courseId/news", payload)
         LecturerSendResult.Sent(null)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        LecturerSendResult.Failed(e.toLecturerSendError())
-    }
+    }.getOrElse { LecturerSendResult.Failed(it.toLecturerSendError()) }
 
     override suspend fun updateAnnouncement(
         id: String,
@@ -232,17 +227,12 @@ class AnnouncementRepositoryImpl(
      * dropped here – the caller only has to tell the user.
      */
     // Result boundary: every failure becomes a typed AnnouncementEditResult for the UI.
-    @Suppress("TooGenericExceptionCaught")
     private suspend fun editBoundary(
         id: String,
         orgId: String,
         block: suspend () -> AnnouncementEditResult,
-    ): AnnouncementEditResult = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        val error = e.toAnnouncementEditError()
+    ): AnnouncementEditResult = suspendCatching { block() }.getOrElse { failure ->
+        val error = failure.toAnnouncementEditError()
         if (error == AnnouncementEditError.NotFound) dao.deleteById(id, orgId)
         AnnouncementEditResult.Failed(error)
     }
