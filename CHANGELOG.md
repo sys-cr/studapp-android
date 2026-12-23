@@ -90,7 +90,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Antworten und Weiterleitungen schreibst du im selben Formular; zum Senden
   braucht es jetzt auch einen Betreff.
 - Die Suche in den Veranstaltungen findet neben Titel und Nummer auch das
-  Semester.
+  Semester und die Lehrenden. Deren Namen fragt die App erst beim Suchen ab und
+  speichert sie nicht auf dem Gerät.
 - Die Terminliste zeigt alle kommenden Termine, den nächsten zuerst.
 - Ausgeblendete Personen haben in den Einstellungen eine eigene Seite.
 
@@ -399,7 +400,9 @@ project follows [Semantic Versioning](https://semver.org/).
   search finds files by name as well.
 - The message search also finds text inside messages. New messages, replies
   and forwards share one form; sending now needs a subject too.
-- The course search finds the semester as well as the title and the number.
+- The course search finds the semester and the lecturers as well as the title
+  and the number. The app asks for the lecturers' names only when you search
+  and does not store them on the device.
 - The event list shows all upcoming events, the next one first.
 - Hidden people have a page of their own in the settings.
 

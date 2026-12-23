@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,7 @@ fun MyCoursesContent(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val semesters by viewModel.semesters.collectAsStateWithLifecycle()
     val selectedSemester by viewModel.selectedSemester.collectAsStateWithLifecycle()
+    val lecturerNames by viewModel.lecturerNames.collectAsStateWithLifecycle()
     var colorCourseId by rememberSaveable { mutableStateOf<String?>(null) }
     MyCoursesContent(
         state = state,
@@ -91,6 +93,8 @@ fun MyCoursesContent(
         onRefresh = viewModel::refresh,
         onCourseClick = onCourseClick,
         onChangeColor = { colorCourseId = it.id },
+        lecturerNames = lecturerNames,
+        onSearch = viewModel::searchLecturers,
         modifier = modifier,
     )
     val colorCourse = (state as? CoursesUiState.Loaded)?.courses?.firstOrNull { it.id == colorCourseId }
@@ -124,12 +128,18 @@ fun MyCoursesContent(
     onChangeColor: (Course) -> Unit = {},
     /** Search text the list starts with (previews and snapshots). */
     initialQuery: String = "",
+    /** Lecturer names known so far; the search matches them too. */
+    lecturerNames: CourseLecturerNames = CourseLecturerNames(),
+    /** Tells which text is searched in which courses. */
+    onSearch: (String, List<Course>) -> Unit = { _, _ -> },
 ) {
     // Local, always-visible search + a soft 5-row crop (matching iOS CoursesView):
     // searching disables the crop so every match is shown.
     var query by remember { mutableStateOf(initialQuery) }
     var expanded by remember { mutableStateOf(false) }
     val semesterTitles = remember(semesters) { semesters.associate { it.id to it.title } }
+    val courses = (state as? CoursesUiState.Loaded)?.courses.orEmpty()
+    LaunchedEffect(query, courses) { onSearch(query, courses) }
     Column(modifier.fillMaxSize()) {
         // Sub bar as on iOS: picker pill over the always-visible search
         // capsule, closed by a hairline.
@@ -173,6 +183,7 @@ fun MyCoursesContent(
                     courses = state.courses,
                     query = query,
                     semesterTitles = semesterTitles,
+                    lecturerNames = lecturerNames,
                     expanded = expanded,
                     actions = CourseListActions(
                         onExpand = { expanded = true },
@@ -195,15 +206,21 @@ private class CourseListActions(
 )
 
 /**
- * Filters by query (title, course number and semester, case-insensitive); an
- * empty query keeps all.
+ * Filters by query (title, course number, semester and the lecturers known in
+ * [lecturers], case-insensitive); an empty query keeps all.
  */
-internal fun filterCourses(courses: List<Course>, query: String, semesterTitles: Map<String, String>): List<Course> {
+internal fun filterCourses(
+    courses: List<Course>,
+    query: String,
+    semesterTitles: Map<String, String>,
+    lecturers: Map<String, List<String>> = emptyMap(),
+): List<Course> {
     if (query.isEmpty()) return courses
     return courses.filter {
         it.displayTitle.contains(query, ignoreCase = true) ||
             it.number?.contains(query, ignoreCase = true) == true ||
-            semesterTitles[it.semesterId]?.contains(query, ignoreCase = true) == true
+            semesterTitles[it.semesterId]?.contains(query, ignoreCase = true) == true ||
+            lecturers[it.id].orEmpty().any { name -> name.contains(query, ignoreCase = true) }
     }
 }
 
@@ -213,11 +230,12 @@ private fun CoursesLoaded(
     courses: List<Course>,
     query: String,
     semesterTitles: Map<String, String>,
+    lecturerNames: CourseLecturerNames,
     expanded: Boolean,
     actions: CourseListActions,
 ) {
     val trimmed = query.trim()
-    val filtered = filterCourses(courses, trimmed, semesterTitles)
+    val filtered = filterCourses(courses, trimmed, semesterTitles, lecturerNames.byCourse)
     when {
         courses.isEmpty() -> StudAppEmptyState(
             icon = Icons.Default.School,
@@ -226,6 +244,8 @@ private fun CoursesLoaded(
             actionLabel = stringResource(R.string.courses_empty_reload),
             onAction = actions.onReload,
         )
+        filtered.isEmpty() && lecturerNames.isLoading ->
+            StudAppLoadingIndicator(title = stringResource(R.string.courses_searching_lecturers))
         filtered.isEmpty() -> StudAppEmptyState(
             icon = Icons.Default.Search,
             title = stringResource(R.string.courses_search_empty_title),

@@ -47,6 +47,12 @@ interface CourseRepository {
     suspend fun courseLecturers(courseId: String): List<Lecturer>
 
     /**
+     * Names of the course's lecturers without its tutors, in one request.
+     * `null` when they could not be read, so a caller can ask again.
+     */
+    suspend fun courseLecturerNames(courseId: String): List<String>?
+
+    /**
      * Full participant roster of a course (`/courses/{id}/memberships`, all
      * permissions), sorted teachers-first then by name. Lecturer read.
      */

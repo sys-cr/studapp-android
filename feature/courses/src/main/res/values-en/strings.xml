@@ -132,6 +132,7 @@
     <string name="course_cards_show">Show</string>
     <string name="courses_empty_reload">Reload</string>
     <string name="courses_loading">Loading courses …</string>
+    <string name="courses_searching_lecturers">Searching lecturers …</string>
     <string name="course_announcements_empty">No current announcements.</string>
     <string name="course_participants_lecturer_only">Visible to lecturers only</string>
     <string name="course_participants_loading">Loading participants…</string>

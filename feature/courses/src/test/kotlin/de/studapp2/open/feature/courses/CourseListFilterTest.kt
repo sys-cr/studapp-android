@@ -33,6 +33,14 @@ class CourseListFilterTest {
     }
 
     @Test
+    fun `matches the lecturers known so far`() {
+        val lecturers = mapOf("b" to listOf("Prof. Dr. Ada Lovelace", "Dr. Alan Turing"))
+
+        assertEquals(listOf("b"), filterCourses(courses, "turing", semesters, lecturers).map { it.id })
+        assertEquals(emptyList<Course>(), filterCourses(courses, "Hopper", semesters, lecturers))
+    }
+
+    @Test
     fun `does not match the subtitle, like iOS`() {
         assertEquals(emptyList<Course>(), filterCourses(courses, "Vorlesung", semesters))
     }

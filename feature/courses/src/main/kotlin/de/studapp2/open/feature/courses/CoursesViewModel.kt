@@ -421,6 +421,14 @@ class CoursesViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CoursesUiState.Loading)
 
+    private val lecturerSearch = CourseLecturerSearch(viewModelScope, courseRepository::courseLecturerNames)
+
+    /** Lecturer names the course search knows so far. */
+    val lecturerNames: StateFlow<CourseLecturerNames> = lecturerSearch.state
+
+    /** Lets the course search find the lecturers of [courses] as well. */
+    fun searchLecturers(query: String, courses: List<Course>) = lecturerSearch.search(query, courses.map { it.id })
+
     /** Switch semester – sets the override and fetches that semester's courses. */
     fun switchSemester(semesterId: String) {
         overrideSemesterIdState.value = semesterId
