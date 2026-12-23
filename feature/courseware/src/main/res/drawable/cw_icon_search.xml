@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "search" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M49.54 42.46 38 31c-.14-.13-.3-.24-.45-.36a18.54 18.54 0 1 0-7 7c.12.15.23.31.36.45l11.5 11.5a5 5 0 0 0 7.08-7.08ZM9 21.5A12.5 12.5 0 1 1 21.5 34 12.52 12.52 0 0 1 9 21.5" />
+</vector>

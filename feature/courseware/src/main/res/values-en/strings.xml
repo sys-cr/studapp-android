@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="courseware_title">Courseware</string>
+    <string name="courseware_breadcrumb">Parent pages</string>
     <plurals name="courseware_card_units">
         <item quantity="one">%d learning unit</item>
         <item quantity="other">%d learning units</item>
@@ -36,10 +37,6 @@
     <string name="courseware_back">Back</string>
     <string name="courseware_page_empty">This page has no content.</string>
     <string name="courseware_truncated">Shortened – full text in the browser</string>
-    <string name="courseware_external_image">Open external image</string>
-    <string name="courseware_external_image_named">Open external image: %1$s</string>
-    <string name="courseware_image_unavailable">Image not available</string>
-    <string name="courseware_image_loading">Loading image</string>
     <string name="courseware_confirm_web">Confirm in browser</string>
     <string name="courseware_file_open">Open file</string>
     <string name="courseware_file_play">Play</string>
@@ -62,4 +59,16 @@
     <string name="courseware_collapsed">collapsed</string>
     <string name="courseware_key_point">Key point</string>
     <string name="courseware_internal_link">Open page</string>
+    <string name="courseware_gallery_position">Picture %1$d of %2$d</string>
+    <string name="courseware_cards_position">Card %1$d of %2$d</string>
+    <string name="courseware_cards_flip">Turn the card over</string>
+    <string name="courseware_cards_front">Front</string>
+    <string name="courseware_cards_back">Back</string>
+    <string name="courseware_cards_previous">Previous card</string>
+    <string name="courseware_cards_next">Next card</string>
+    <string name="courseware_comparison_label">Before and after comparison</string>
+    <string name="courseware_comparison_value">%1$d percent before</string>
+    <string name="courseware_comparison_before">Before</string>
+    <string name="courseware_comparison_after">After</string>
+    <string name="courseware_chart_label">Chart: %1$s</string>
 </resources>

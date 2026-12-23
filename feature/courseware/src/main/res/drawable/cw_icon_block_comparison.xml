@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "block-comparison" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="m30.8 31 2.08 2.08 6.08-6.09-6.08-6.09-2.08 2.08 4 4.01zm-7.6-8.02-2.08-2.08-6.09 6.1 6.09 6.08L23.2 31l-4-4.01z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M48 12H28.5V9h-3v3H6v30h19.5v3h3v-3H48ZM9 39V15h16.5v24Zm36 0H28.5V15H45Z" />
+</vector>

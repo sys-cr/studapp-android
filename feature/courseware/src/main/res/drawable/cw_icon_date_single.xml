@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "date-single" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M27 8.37A18.62 18.62 0 1 0 45.62 27 18.63 18.63 0 0 0 27 8.37m0 33.47A14.85 14.85 0 1 1 41.85 27 14.86 14.86 0 0 1 27 41.84" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M24.25 14.45V26l-7.15 4.16 2.83 4.96 9.98-5.79h.06l-.01-14.88z" />
+</vector>

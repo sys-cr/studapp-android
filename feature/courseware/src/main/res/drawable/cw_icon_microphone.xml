@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "microphone" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M27 36a7 7 0 0 0 7-7V10a7 7 0 1 0-14 0v19a7 7 0 0 0 7 7" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M40 29v-2a3 3 0 0 0-3-3v4.65A10.24 10.24 0 0 1 27.68 39 10 10 0 0 1 17 29v-5a3 3 0 0 0-3 3v2a13 13 0 0 0 11.5 12.88V46H20a3 3 0 0 0-3 3v2h20v-2a3 3 0 0 0-3-3h-5.5v-4.12A13 13 0 0 0 40 29" />
+</vector>

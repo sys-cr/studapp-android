@@ -142,8 +142,15 @@ fun StudAppAvatarBubble(
     }
 }
 
+/** The real wall clock, the default of [LocalNowMillis]. */
+val SystemNowMillis: () -> Long = { System.currentTimeMillis() }
+
 /** Current wall-clock time in epoch millis; replaced in snapshot tests so relative times stay stable. */
-val LocalNowMillis = staticCompositionLocalOf<() -> Long> { { System.currentTimeMillis() } }
+val LocalNowMillis = staticCompositionLocalOf { SystemNowMillis }
+
+/** Whether the clock is pinned (snapshot tests): time does not move, so nothing should animate. */
+@Composable
+fun isClockPinned(): Boolean = LocalNowMillis.current !== SystemNowMillis
 
 /**
  * Relative timestamp, mirroring SwiftUI `StudAppRelativeTimestamp`. Uses Android's

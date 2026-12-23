@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "decline" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M47.32 38.91 35.4 26.99l11.92-11.92-8.39-8.4L27 18.59 15.07 6.67l-8.39 8.39 11.93 11.92L6.67 38.91l8.41 8.41 11.93-11.93 11.92 11.92z" />
+</vector>

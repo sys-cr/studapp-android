@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "exclaim-circle" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M27 34.26a3.83 3.83 0 0 0-4 4 3.8 3.8 0 0 0 3.91 4H27a3.78 3.78 0 0 0 3.92-4 3.81 3.81 0 0 0-3.92-4m2.51-2.21 1-19.95h-7l1 19.95ZM27 8A19 19 0 1 1 8 27 19 19 0 0 1 27 8m0-5a24 24 0 1 0 24 24A24 24 0 0 0 27 3" />
+</vector>

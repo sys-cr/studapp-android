@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "place" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M14.017 5.94a5.938 5.938 0 0 0-11.875 0c0 1.172.345 2.262.932 3.184l-.006-.004.041.06q.07.106.145.209L8.114 16l4.833-6.665.093-.136.025-.036-.005.001a5.9 5.9 0 0 0 .957-3.224m-5.938 4.567a4.565 4.565 0 1 1 0-9.133 4.565 4.565 0 0 1 0 9.133" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M5.837,5.914a2.242,2.242 0 1,0 4.484,0a2.242,2.242 0 1,0 -4.484,0z" />
+</vector>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "doctoral_cap" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M7.999 3.007.701 5.591 3.853 7.29l4-1.688.663.303L4.52 7.651l3.479 1.873 7.3-3.933zM3.336 7.813l-1.692.602 1.447.779.245.133z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="m12.661 7.813-4.662 2.512-3.001-1.617v1.514l3.001 1.617 4.692-2.529 1.665-.895zm-8.762 4.729.608.451v-5.33l-.608-.367z" />
+</vector>

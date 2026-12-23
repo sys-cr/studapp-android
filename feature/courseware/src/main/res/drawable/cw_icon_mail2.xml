@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stud.IP icon "mail2" (GPL-2.0-or-later, Stud.IP core), converted from SVG. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3 9v5l24 17 24-17V9Zm24 15.84L11.65 14h30.7Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M46 39.97H8l-.04-18.49L3 17.97v27h48v-27l-4.97 3.52z" />
+</vector>

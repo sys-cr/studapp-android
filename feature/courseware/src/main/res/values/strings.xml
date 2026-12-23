@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="courseware_title">Courseware</string>
+    <string name="courseware_breadcrumb">Übergeordnete Seiten</string>
     <plurals name="courseware_card_units">
         <item quantity="one">%d Lerneinheit</item>
         <item quantity="other">%d Lerneinheiten</item>
@@ -36,10 +37,6 @@
     <string name="courseware_back">Zurück</string>
     <string name="courseware_page_empty">Diese Seite hat keinen Inhalt.</string>
     <string name="courseware_truncated">Gekürzt – vollständig im Browser</string>
-    <string name="courseware_external_image">Externes Bild öffnen</string>
-    <string name="courseware_external_image_named">Externes Bild öffnen: %1$s</string>
-    <string name="courseware_image_unavailable">Bild nicht verfügbar</string>
-    <string name="courseware_image_loading">Bild wird geladen</string>
     <string name="courseware_confirm_web">Im Browser bestätigen</string>
     <string name="courseware_file_open">Datei öffnen</string>
     <string name="courseware_file_play">Abspielen</string>
@@ -62,4 +59,16 @@
     <string name="courseware_collapsed">eingeklappt</string>
     <string name="courseware_key_point">Merksatz</string>
     <string name="courseware_internal_link">Seite öffnen</string>
+    <string name="courseware_gallery_position">Bild %1$d von %2$d</string>
+    <string name="courseware_cards_position">Karte %1$d von %2$d</string>
+    <string name="courseware_cards_flip">Karte umdrehen</string>
+    <string name="courseware_cards_front">Vorderseite</string>
+    <string name="courseware_cards_back">Rückseite</string>
+    <string name="courseware_cards_previous">Vorherige Karte</string>
+    <string name="courseware_cards_next">Nächste Karte</string>
+    <string name="courseware_comparison_label">Vorher-nachher-Vergleich</string>
+    <string name="courseware_comparison_value">%1$d Prozent vorher</string>
+    <string name="courseware_comparison_before">Vorher</string>
+    <string name="courseware_comparison_after">Nachher</string>
+    <string name="courseware_chart_label">Diagramm: %1$s</string>
 </resources>

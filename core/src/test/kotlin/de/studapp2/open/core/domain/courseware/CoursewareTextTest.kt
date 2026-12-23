@@ -4,7 +4,6 @@
 
 package de.studapp2.open.core.domain.courseware
 
-import de.studapp2.open.core.domain.courseware.CoursewareText.Segment
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -15,28 +14,128 @@ import org.junit.jupiter.params.provider.ValueSource
 
 class CoursewareTextTest {
     private val hosts = setOf("studip.example.org")
+    private val fileId = "c86a2f0fcf5e9418296413f3d37aa5e5"
+    private val src = "https://studip.example.org/sendfile.php?type=0&amp;file_id=$fileId&amp;file_name=d.png"
+    private val placeholder = "studapp-file:$fileId"
 
     @Test
-    fun `the recorded text block splits at its internal image`() {
+    fun `the recorded text block keeps its internal image in place`() {
         val text = CoursewareFixtures.page("element-2.json").blocks[1] as CoursewareBlock.Text
-        val split = CoursewareText.split(text.html, hosts)
+        val rich = CoursewareText.parse(text.html, hosts)
 
-        assertFalse(split.truncated)
-        assertEquals(3, split.segments.size)
-        assertTrue(split.segments[0] is Segment.Html)
-        val image = split.segments[1] as Segment.InternalImage
-        assertEquals("c86a2f0fcf5e9418296413f3d37aa5e5", image.fileId)
-        assertEquals("Ablaufdiagramm eines Algorithmus", image.alt)
-        assertEquals("diagramm.png", image.fileName)
-        assertTrue((split.segments[2] as Segment.Html).html.contains("<table"))
+        assertFalse(rich.truncated)
+        assertEquals(listOf(fileId), rich.images.map { it.fileId })
+        assertTrue("src=\"$placeholder\"" in rich.html)
+        assertTrue("<table" in rich.html)
+        assertFalse("sendfile.php" in rich.html.substringBefore("<table"))
     }
 
     @Test
-    fun `external images are never internal`() {
-        val split = CoursewareText.split("""<p>a</p><img src="https://cdn.example.com/x.png" alt="X"><p>b</p>""", hosts)
-        val image = split.segments[1] as Segment.ExternalImage
-        assertEquals("https://cdn.example.com/x.png", image.url)
-        assertEquals("X", image.alt)
+    fun `a picture in a layout table stays in its cell with the figure width`() {
+        val html = """<figure class="table"><table class="content"><tbody><tr><td>""" +
+            """<figure class="image image_resized" style="width:87.13%;"><img src="$src" alt=""></figure>""" +
+            """</td><td><h2>Audio</h2></td></tr></tbody></table></figure>"""
+        val rich = CoursewareText.parse(html, hosts)
+
+        val cell = rich.html.indexOf("<td><figure")
+        val image = rich.html.indexOf(placeholder)
+        val heading = rich.html.indexOf("<h2>Audio")
+        assertTrue(cell in 0 until image && image < heading)
+        assertTrue("style=\"width:87.13%;\"" in rich.html)
+    }
+
+    @Test
+    fun `the same file is listed once`() {
+        val tag = """<img src="$src" alt="x">"""
+        val rich = CoursewareText.parse("<p>$tag</p><p>$tag</p>", hosts)
+
+        assertEquals(1, rich.images.size)
+        assertEquals(2, rich.html.split(placeholder).size - 1)
+    }
+
+    @Test
+    fun `an external image becomes a link, an unsafe one only text`() {
+        val rich = CoursewareText.parse(
+            """<p><img src="https://cdn.example/t.gif" alt="A &amp; B">""" +
+                """<img src="http://cdn.example/x.png" alt="C"></p>""",
+            hosts,
+        )
+
+        assertTrue(rich.images.isEmpty())
+        assertFalse("<img" in rich.html)
+        assertTrue("""<a class="studapp-external-image" href="https://cdn.example/t.gif">A &amp; B</a>""" in rich.html)
+        assertTrue("""<span class="studapp-external-image">C</span>""" in rich.html)
+    }
+
+    @Test
+    fun `an external image without alt is labelled with its host`() {
+        val rich = CoursewareText.parse("""<img src="https://cdn.example/x.png">""", hosts)
+        assertTrue(">cdn.example</a>" in rich.html)
+    }
+
+    @Test
+    fun `scripts and handlers are sanitized before rewriting`() {
+        val rich = CoursewareText.parse("""<p onclick="x()">a<script>alert(1)</script></p>""", hosts)
+        assertFalse("script" in rich.html)
+        assertFalse("onclick" in rich.html)
+    }
+
+    @Test
+    fun `a picture relative to the instance base is internal and its address is no alt`() {
+        // As in Stud.IP's Courseware tutorial: no leading slash, the alt repeats the src.
+        val id = "a605e05fe4ad18233b5dff033dd1128e"
+        val address = "sendfile.php?type=0&amp;file_id=$id&amp;file_name=Aufbau_Courseware.png"
+        val rich = CoursewareText.parse("""<p><img src="$address" alt="$address"></p>""", hosts)
+
+        val image = rich.images.single()
+        assertEquals(id, image.fileId)
+        assertEquals("Aufbau_Courseware.png", image.fileName)
+        assertNull(image.alt)
+        assertTrue("src=\"studapp-file:$id\" alt=\"Aufbau_Courseware.png\"" in rich.html)
+        assertFalse("sendfile.php" in rich.html)
+    }
+
+    @Test
+    fun `a decorative empty alt stays empty`() {
+        val rich = CoursewareText.parse("""<p><img src="$src" alt=""></p>""", hosts)
+        assertTrue("alt=\"\"" in rich.html)
+    }
+
+    @Test
+    fun `a link to a file of the instance opens in the app behind its icon`() {
+        val rich = CoursewareText.parse(
+            """<p>Siehe <a href="sendfile.php?force_download=1&amp;type=0&amp;file_id=$fileId""" +
+                """&amp;file_name=Skript.pdf" target="_blank">das Skript</a>.</p>""",
+            hosts,
+        )
+
+        assertEquals(
+            """<p>Siehe <a class="studapp-file-link" href="studapp-file-open:$fileId?type=application/pdf">""" +
+                """<img class="studapp-file-icon" src="studapp-file-icon:application/pdf" """ +
+                """alt="" aria-hidden="true">""" +
+                """das Skript</a>.</p>""",
+            rich.html,
+        )
+        assertTrue(rich.images.isEmpty())
+        assertEquals(
+            CoursewareText.FileLinkTarget(fileId, "application/pdf"),
+            CoursewareText.fileLinkTarget("studapp-file-open:$fileId?type=application/pdf"),
+        )
+    }
+
+    @Test
+    fun `a file-refs link has the generic icon and other links stay as they are`() {
+        val rich = CoursewareText.parse(
+            """<p><a href="https://studip.example.org/jsonapi.php/v1/file-refs/$fileId/content">A</a>""" +
+                """<a href="https://evil.example.com/sendfile.php?file_id=$fileId">B</a></p>""",
+            hosts,
+        )
+
+        val icon = """<img class="studapp-file-icon" src="studapp-file-icon:""""
+        assertTrue("""href="studapp-file-open:$fileId">$icon""" in rich.html)
+        assertTrue("""<a href="https://evil.example.com/sendfile.php?file_id=$fileId">B</a>""" in rich.html)
+        assertNull(CoursewareText.fileLinkTarget("studapp-file-open:../users/me"))
+        assertNull(CoursewareText.fileLinkTarget("https://studip.example.org/sendfile.php?file_id=$fileId"))
     }
 
     @ParameterizedTest
@@ -58,125 +157,34 @@ class CoursewareTextTest {
 
     @Test
     fun `entities, parameter order and relative paths`() {
-        val image = CoursewareText.image(
-            """ src="/sendfile.php?type=0&#38;file_name=a%20b.png&amp;file_id=c86a2f0fcf5e9418296413f3d37aa5e5" """,
+        val rich = CoursewareText.parse(
+            """<img src="/sendfile.php?type=0&#38;file_name=a%20b.png&amp;file_id=$fileId">""",
             hosts,
-        ) as Segment.InternalImage
-        assertEquals("c86a2f0fcf5e9418296413f3d37aa5e5", image.fileId)
-        assertEquals("a b.png", image.fileName)
-    }
-
-    @Test
-    fun `a picture relative to the instance base is internal and its address is no caption`() {
-        // As in Stud.IP's Courseware tutorial: no leading slash, the alt repeats the src.
-        val src = "sendfile.php?type=0&amp;file_id=a605e05fe4ad18233b5dff033dd1128e&amp;file_name=Aufbau_Courseware.png"
-        val alt = "sendfile.php?type=0&amp;file_id=a605e05fe4ad18233b5dff033dd1128e&amp;file_name=Aufbau_Courseware.png"
-        val split = CoursewareText.split("""<p>a</p><img src="$src" alt="$alt"><p>b</p>""", hosts)
-
-        val image = split.segments[1] as Segment.InternalImage
-        assertEquals("a605e05fe4ad18233b5dff033dd1128e", image.fileId)
-        assertEquals("Aufbau_Courseware.png", image.fileName)
-        assertNull(image.alt)
-    }
-
-    @Test
-    fun `images in tables and lists follow after the block`() {
-        val html = """<p>a</p><ul><li><img src="https://x.example/1.png"></li></ul><p>b</p>"""
-        val split = CoursewareText.split(html, hosts)
-
-        assertEquals(1, split.segments.count { it is Segment.Html })
-        assertTrue(split.segments.last() is Segment.ExternalImage)
-    }
-
-    @Test
-    fun `a layout table reads as its cells in order, the picture where its cell was`() {
-        // As on the tutorial page "Blöcke – Dokument": picture in the left cell, text in the right one.
-        val html = "<p>Vorher</p><table><tbody><tr>" +
-            """<td style="width:40%"><img src="sendfile.php?type=0&amp;file_id=$FILE_ID" alt="Dokument"></td>""" +
-            "<td><p>Der Dokument-Block zeigt eine Datei.</p></td></tr></tbody></table><p>Nachher</p>"
-        val split = CoursewareText.split(html, hosts)
-
-        assertEquals(3, split.segments.size)
-        assertTrue((split.segments[0] as Segment.Html).html.contains("Vorher"))
-        assertEquals(FILE_ID, (split.segments[1] as Segment.InternalImage).fileId)
-        val text = (split.segments[2] as Segment.Html).html
-        assertTrue(text.indexOf("Der Dokument-Block") < text.indexOf("Nachher"))
-        assertFalse(Regex("<\\s*/?\\s*(table|tbody|tr|td)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text))
-    }
-
-    @Test
-    fun `a layout table with the picture on the right keeps the text first`() {
-        val html = """<table><tr><td>Text</td><td><img src="https://x.example/1.png"></td></tr></table>"""
-        val split = CoursewareText.split(html, hosts)
-
-        assertEquals(listOf("Html", "ExternalImage"), split.segments.map { it::class.simpleName })
-        assertEquals("<div>Text</div><div>", (split.segments[0] as Segment.Html).html)
-    }
-
-    @Test
-    fun `a data table keeps its table and its picture follows after the block`() {
-        val html = "<table><thead><tr><th>Begriff</th><th>Bild</th></tr></thead>" +
-            """<tr><td>Eingabe</td><td><img src="https://x.example/1.png"></td></tr></table><p>b</p>"""
-        val split = CoursewareText.split(html, hosts)
-
-        assertEquals(1, split.segments.count { it is Segment.Html })
-        assertEquals(html, (split.segments[0] as Segment.Html).html)
-        assertTrue(split.segments.last() is Segment.ExternalImage)
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            // No picture: a table without header cells may still hold data.
-            "<table><tr><td>a</td><td>b</td></tr></table>",
-            // More than three columns.
-            """<table><tr><td><img src="https://x.example/1.png"></td><td>a</td><td>b</td><td>c</td></tr></table>""",
-            // A caption marks a data table.
-            """<table><caption>T</caption><tr><td><img src="https://x.example/1.png"></td><td>a</td></tr></table>""",
-            // A table inside the table.
-            "<table><tr><td><table><tr><td>a</td></tr></table></td>" +
-                """<td><img src="https://x.example/1.png"></td></tr></table>""",
-            // Never closed.
-            """<table><tr><td><img src="https://x.example/1.png"></td><td>a</td></tr>""",
-        ],
-    )
-    fun `other tables stay as they are`(html: String) {
-        assertEquals(html, CoursewareLayoutTables.unwrap(html))
-    }
-
-    @Test
-    fun `table tags in comments are not unwrapped`() {
-        val html = """<!-- <table> --><p>a</p><!-- </table> --><img src="https://x.example/1.png">"""
-        assertEquals(html, CoursewareLayoutTables.unwrap(html))
-    }
-
-    @Test
-    fun `image tags in comments and scripts are ignored`() {
-        val html = """<p>a</p><!-- <img src="https://x.example/1.png"> -->""" +
-            """<script><img src="https://x.example/2.png"></script>"""
-        val split = CoursewareText.split(html, hosts)
-        assertTrue(split.segments.none { it !is Segment.Html })
+        )
+        assertEquals(CoursewareText.Image(fileId, null, "a b.png"), rich.images.single())
     }
 
     @Test
     fun `the length limit applies before parsing`() {
-        val html = "<p>" + "x".repeat(CoursewareText.MAX_HTML_LENGTH) + "</p><img src=\"https://x.example/a.png\">"
-        val split = CoursewareText.split(html, hosts)
+        val html = "<p>" + "x".repeat(CoursewareText.MAX_HTML_LENGTH) + "</p><img src=\"$src\">"
+        val rich = CoursewareText.parse(html, hosts)
 
-        assertTrue(split.truncated)
-        assertEquals(1, split.segments.size)
-        assertTrue((split.segments[0] as Segment.Html).html.length <= CoursewareText.MAX_HTML_LENGTH)
+        assertTrue(rich.truncated)
+        assertTrue(rich.images.isEmpty())
+        assertTrue(rich.html.length <= CoursewareText.MAX_HTML_LENGTH)
     }
 
     @Test
-    fun `empty pieces between images are dropped`() {
-        val split = CoursewareText.split("""<p><img src="https://x.example/a.png"></p>""", hosts)
-        assertEquals(1, split.segments.size)
+    fun `visible content counts pictures but not whitespace`() {
+        assertFalse(CoursewareText.parse("<p> </p><p>&nbsp;</p>", hosts).hasVisibleContent)
+        assertTrue(CoursewareText.parse("<p><img src=\"$src\"></p>", hosts).hasVisibleContent)
+        assertTrue(CoursewareText.parse("<p>a</p>", hosts).hasVisibleContent)
     }
 
     @Test
-    fun `an image without src is no image`() {
-        assertNull(CoursewareText.image(" alt=\"x\"", hosts))
+    fun `an image without src is dropped`() {
+        val rich = CoursewareText.parse("<p>a<img alt=\"x\">b</p>", hosts)
+        assertEquals("<p>ab</p>", rich.html)
     }
 
     private companion object {
