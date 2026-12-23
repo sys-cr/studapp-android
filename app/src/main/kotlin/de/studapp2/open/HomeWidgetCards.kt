@@ -173,6 +173,8 @@ internal fun CurrentCourseHomeWidget(
                 backgroundColor = colors.colorForCourse(course.colorGroup, course.id),
                 monogram = course.displayTitle.take(2),
                 size = StudAppCourseAvatarSize.Medium,
+                // The course's own picture where it set one; the monogram otherwise.
+                imageUrl = course.avatarUrl,
             )
             Column(Modifier.weight(1f).padding(start = Spacing.m), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

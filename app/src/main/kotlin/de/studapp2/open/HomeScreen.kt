@@ -26,6 +26,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -96,7 +97,7 @@ fun HomeScreen(
 
     HomeContent(
         state = HomeContentState(
-            ui = state,
+            ui = remember(state, session.jsonApiBaseUrl) { state.withInstitutionPictures(session.jsonApiBaseUrl) },
             profileInitials = profile?.initials.orEmpty(),
             avatarUrl = profile?.avatarUrl?.takeIf { isInstitutionPicture(it, session.jsonApiBaseUrl) },
             widgets = persisted.mergedWithDefaults(DEFAULT_HOME_WIDGETS),
@@ -355,6 +356,14 @@ private fun HomeOverflowMenu(
 
 /** Leaves the last block above the arranging bar (hint and button). */
 private val REORDER_BAR_ROOM = 120.dp
+
+/** The same state with only those course pictures that may load. */
+internal fun HomeUiState.withInstitutionPictures(apiBaseUrl: String): HomeUiState = copy(
+    courses = courses.map { course ->
+        val picture = course.avatarUrl
+        if (picture == null || isInstitutionPicture(picture, apiBaseUrl)) course else course.copy(avatarUrl = null)
+    },
+)
 
 /** Only a picture from the institution's own host over https may load. */
 internal fun isInstitutionPicture(url: String, apiBaseUrl: String): Boolean {

@@ -5,18 +5,11 @@
 package de.studapp2.open.snapshots
 
 import android.app.Application
-import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
-import coil.Coil
-import coil.ImageLoader
-import coil.decode.DataSource
-import coil.intercept.Interceptor
-import coil.request.ImageResult
-import coil.request.SuccessResult
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import de.studapp2.open.core.domain.CatalogueNode
 import de.studapp2.open.core.domain.CourseMember
@@ -35,11 +28,9 @@ import de.studapp2.open.feature.courses.CoursesViewModel.MembersState
 import de.studapp2.open.feature.courses.MyCoursesContent
 import de.studapp2.open.feature.courses.ParticipantsSectionActions
 import de.studapp2.open.ui.theme.Spacing
-import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -78,28 +69,16 @@ class CoursesSnapshotTest {
     }
 
     @Test
-    fun withPictures() {
-        // A course picture stands in for the monogram; the image loader serves
-        // a plain tone so the snapshot needs no network.
-        val context = RuntimeEnvironment.getApplication()
-        Coil.setImageLoader(
-            ImageLoader.Builder(context)
-                .dispatcher(Dispatchers.Main.immediate)
-                .components { add(SolidPicture) }
-                .build(),
-        )
-        try {
-            snapshotMatrix("courses_pictures") {
-                list(
-                    CoursesUiState.Loaded(
-                        SnapshotFixtures.courses.mapIndexed { index, course ->
-                            if (index == 0) course.copy(avatarUrl = "https://example.org/course.png") else course
-                        },
-                    ),
-                )
-            }
-        } finally {
-            Coil.reset()
+    fun withPictures() = withSolidPictures {
+        // A course picture stands in for the monogram.
+        snapshotMatrix("courses_pictures") {
+            list(
+                CoursesUiState.Loaded(
+                    SnapshotFixtures.courses.mapIndexed { index, course ->
+                        if (index == 0) course.copy(avatarUrl = "https://example.org/course.png") else course
+                    },
+                ),
+            )
         }
     }
 
@@ -218,13 +197,4 @@ class CoursesSnapshotTest {
         CourseMember(id = "u3", name = "Grace Hopper", permission = "autor"),
         CourseMember(id = "u4", name = "Katherine Johnson", permission = "user"),
     )
-
-    /** Answers every image request with one solid tone. */
-    private object SolidPicture : Interceptor {
-        override suspend fun intercept(chain: Interceptor.Chain): ImageResult = SuccessResult(
-            drawable = ColorDrawable(0xFF2E7D6B.toInt()),
-            request = chain.request,
-            dataSource = DataSource.MEMORY,
-        )
-    }
 }
