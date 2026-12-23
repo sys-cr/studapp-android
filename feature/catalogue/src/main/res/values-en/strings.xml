@@ -2,22 +2,24 @@
 <resources>
     <string name="catalogue_title">Catalogue</string>
     <string name="catalogue_back">Back</string>
-    <string name="catalogue_search_placeholder">Search courses</string>
+    <string name="catalogue_search_placeholder">Search courses or lecturers</string>
     <string name="catalogue_search_clear">Clear search</string>
     <string name="catalogue_empty_title">No results</string>
-    <string name="catalogue_empty_desc">No courses found for this search.</string>
-    <string name="catalogue_open_in_studip">Open in Stud.IP</string>
-    <string name="catalogue_detail_back">Back</string>
+    <string name="catalogue_empty_desc">Nothing matched “%1$s” in the chosen semester. Try a different term or switch semester.</string>
+    <string name="catalogue_open_in_studip">Join in Stud.IP</string>
+    <string name="catalogue_detail_back">Catalogue</string>
     <string name="catalogue_detail_description">Description</string>
     <string name="catalogue_detail_member">You take part</string>
-    <string name="catalogue_tree_empty_title">Nothing here</string>
-    <string name="catalogue_tree_empty_desc">This area has no sub-areas or courses.</string>
-    <string name="catalogue_tree_back">Back one level</string>
+    <string name="catalogue_tree_empty_title">Empty</string>
+    <string name="catalogue_tree_empty_desc">Nothing here yet. Step up a level or use search instead.</string>
+    <string name="catalogue_tree_back">Back</string>
     <string name="catalogue_retry">Try again</string>
     <string name="catalogue_search_error_title">Search failed</string>
-    <string name="catalogue_search_error_desc">Couldn\'t load courses. Please try again.</string>
-    <string name="catalogue_tree_error_title">Couldn\'t load</string>
-    <string name="catalogue_tree_error_desc">This area couldn\'t be loaded. Please try again.</string>
-    <string name="catalogue_semester_fallback">Select semester</string>
-    <string name="catalogue_semester_a11y">Select semester</string>
+    <string name="catalogue_search_error_desc">Could not reach the Stud.IP catalogue. Check the connection and try again.</string>
+    <string name="catalogue_tree_error_desc">Could not load the catalogue. Check the connection and try again.</string>
+    <string name="catalogue_semester_fallback">Pick a semester</string>
+    <string name="catalogue_semester_a11y">Catalogue semester</string>
+    <string name="catalogue_searching">Searching …</string>
+    <string name="catalogue_tree_back_a11y">Back to the parent level</string>
+    <string name="catalogue_detail_back_a11y">Back to catalogue</string>
 </resources>

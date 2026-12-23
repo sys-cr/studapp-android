@@ -14,11 +14,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.SubcomposeAsyncImage
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.studAppColors
 
@@ -29,6 +31,9 @@ import de.studapp2.open.ui.theme.studAppColors
  *
  * No domain-type dependency: the caller picks [backgroundColor] from the palette
  * (e.g. `studAppColors().colorForCourseId(id)`).
+ *
+ * With an [imageUrl] (the picture the course set in Stud.IP) the square shows
+ * that picture instead; the monogram stays while it loads and if it fails.
  */
 @Composable
 fun StudAppCourseAvatar(
@@ -36,6 +41,31 @@ fun StudAppCourseAvatar(
     monogram: String,
     modifier: Modifier = Modifier,
     size: StudAppCourseAvatarSize = StudAppCourseAvatarSize.ListRow,
+    imageUrl: String? = null,
+) {
+    if (imageUrl == null) {
+        MonogramSquare(backgroundColor, monogram, modifier, size)
+    } else {
+        SubcomposeAsyncImage(
+            model = imageUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size.dimension)
+                .clip(RoundedCornerShape(size.corner))
+                .clearAndSetSemantics {},
+            loading = { MonogramSquare(backgroundColor, monogram, Modifier, size) },
+            error = { MonogramSquare(backgroundColor, monogram, Modifier, size) },
+        )
+    }
+}
+
+@Composable
+private fun MonogramSquare(
+    backgroundColor: Color,
+    monogram: String,
+    modifier: Modifier,
+    size: StudAppCourseAvatarSize,
 ) {
     val text = monogram.take(2).uppercase()
     Box(

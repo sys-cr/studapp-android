@@ -5,6 +5,7 @@
 package de.studapp2.open.feature.courses
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,22 +15,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -49,19 +51,22 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.Semester
 import de.studapp2.open.core.domain.toCourseSections
-import de.studapp2.open.ui.components.LoadingView
 import de.studapp2.open.ui.components.StudAppCourseAvatar
 import de.studapp2.open.ui.components.StudAppCourseColorSheet
 import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppErrorState
+import de.studapp2.open.ui.components.StudAppLoadingIndicator
+import de.studapp2.open.ui.components.StudAppSearchField
 import de.studapp2.open.ui.components.StudAppSemesterPicker
 import de.studapp2.open.ui.components.WidgetCard
 import de.studapp2.open.ui.components.bottomBarPadding
+import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
@@ -93,7 +98,12 @@ fun MyCoursesContent(
         StudAppCourseColorSheet(
             courseTitle = colorCourse.displayTitle,
             selected = colorCourse.colorGroup,
-            onSelect = { viewModel.setCourseColor(colorCourse.id, it) },
+            // Like iOS, picking a tone closes the sheet; the tone it already has
+            // closes it without writing.
+            onSelect = {
+                if (it != colorCourse.colorGroup) viewModel.setCourseColor(colorCourse.id, it)
+                colorCourseId = null
+            },
             onDismiss = { colorCourseId = null },
         )
     }
@@ -112,32 +122,47 @@ fun MyCoursesContent(
     modifier: Modifier = Modifier,
     /** Long press on a course: pick its colour. */
     onChangeColor: (Course) -> Unit = {},
+    /** Search text the list starts with (previews and snapshots). */
+    initialQuery: String = "",
 ) {
     // Local, always-visible search + a soft 5-row crop (matching iOS CoursesView):
     // searching disables the crop so every match is shown.
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
     var expanded by remember { mutableStateOf(false) }
+    val semesterTitles = remember(semesters) { semesters.associate { it.id to it.title } }
     Column(modifier.fillMaxSize()) {
-        // Show the picker whenever at least one semester resolves (mirrors iOS,
-        // which also shows it for a single-semester org).
-        if (semesters.isNotEmpty() && selectedSemester != null) {
-            StudAppSemesterPicker(
-                semesters = semesters,
-                selected = selectedSemester,
-                onSelect = onSemesterSelect,
+        // Sub bar as on iOS: picker pill over the always-visible search
+        // capsule, closed by a hairline.
+        Column(Modifier.fillMaxWidth().padding(top = Spacing.s, bottom = Spacing.s + 2.dp)) {
+            // Show the picker whenever at least one semester resolves (mirrors iOS,
+            // which also shows it for a single-semester org).
+            if (semesters.isNotEmpty() && selectedSemester != null) {
+                StudAppSemesterPicker(
+                    semesters = semesters,
+                    selected = selectedSemester,
+                    onSelect = onSemesterSelect,
+                )
+            }
+            StudAppSearchField(
+                text = query,
+                onTextChange = {
+                    query = it
+                    expanded = false
+                },
+                placeholder = stringResource(R.string.courses_search_placeholder),
+                clearContentDescription = stringResource(R.string.courses_search_clear),
+                shape = CircleShape,
+                modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, top = Spacing.xs),
             )
         }
-        CourseSearchField(query = query, onQueryChange = {
-            query = it
-            expanded = false
-        })
+        HorizontalDivider(thickness = 0.5.dp, color = studAppColors().separator)
         PullToRefreshBox(
             isRefreshing = state is CoursesUiState.Loading,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
         ) {
             when (state) {
-                is CoursesUiState.Loading -> LoadingView()
+                is CoursesUiState.Loading -> StudAppLoadingIndicator(title = stringResource(R.string.courses_loading))
                 is CoursesUiState.Error -> StudAppErrorState(
                     title = stringResource(R.string.courses_error_title),
                     message = stringResource(R.string.courses_error_message),
@@ -147,23 +172,38 @@ fun MyCoursesContent(
                 is CoursesUiState.Loaded -> CoursesLoaded(
                     courses = state.courses,
                     query = query,
+                    semesterTitles = semesterTitles,
                     expanded = expanded,
-                    onExpand = { expanded = true },
-                    onCourseClick = onCourseClick,
-                    onChangeColor = onChangeColor,
+                    actions = CourseListActions(
+                        onExpand = { expanded = true },
+                        onReload = onRefresh,
+                        onCourseClick = onCourseClick,
+                        onChangeColor = onChangeColor,
+                    ),
                 )
             }
         }
     }
 }
 
-/** Filters by query (title/subtitle/number, case-insensitive); empty query keeps all. */
-private fun filterCourses(courses: List<Course>, query: String): List<Course> {
+/** What a row of the course list can lead to. */
+private class CourseListActions(
+    val onExpand: () -> Unit,
+    val onReload: () -> Unit,
+    val onCourseClick: (Course) -> Unit,
+    val onChangeColor: (Course) -> Unit,
+)
+
+/**
+ * Filters by query (title, course number and semester, case-insensitive); an
+ * empty query keeps all.
+ */
+internal fun filterCourses(courses: List<Course>, query: String, semesterTitles: Map<String, String>): List<Course> {
     if (query.isEmpty()) return courses
     return courses.filter {
         it.displayTitle.contains(query, ignoreCase = true) ||
-            it.subtitle?.contains(query, ignoreCase = true) == true ||
-            it.number?.contains(query, ignoreCase = true) == true
+            it.number?.contains(query, ignoreCase = true) == true ||
+            semesterTitles[it.semesterId]?.contains(query, ignoreCase = true) == true
     }
 }
 
@@ -172,25 +212,26 @@ private fun filterCourses(courses: List<Course>, query: String): List<Course> {
 private fun CoursesLoaded(
     courses: List<Course>,
     query: String,
+    semesterTitles: Map<String, String>,
     expanded: Boolean,
-    onExpand: () -> Unit,
-    onCourseClick: (Course) -> Unit,
-    onChangeColor: (Course) -> Unit,
+    actions: CourseListActions,
 ) {
     val trimmed = query.trim()
-    val filtered = filterCourses(courses, trimmed)
+    val filtered = filterCourses(courses, trimmed, semesterTitles)
     when {
         courses.isEmpty() -> StudAppEmptyState(
-            icon = Icons.AutoMirrored.Filled.MenuBook,
+            icon = Icons.Default.School,
             title = stringResource(R.string.courses_empty_title),
             description = stringResource(R.string.courses_empty_desc),
+            actionLabel = stringResource(R.string.courses_empty_reload),
+            onAction = actions.onReload,
         )
         filtered.isEmpty() -> StudAppEmptyState(
-            icon = Icons.AutoMirrored.Filled.MenuBook,
+            icon = Icons.Default.Search,
             title = stringResource(R.string.courses_search_empty_title),
             description = stringResource(R.string.courses_search_empty_desc),
         )
-        else -> CourseList(filtered, trimmed.isNotEmpty() || expanded, onExpand, onCourseClick, onChangeColor)
+        else -> CourseList(filtered, semesterTitles, trimmed.isNotEmpty() || expanded, actions)
     }
 }
 
@@ -202,10 +243,9 @@ private fun CoursesLoaded(
 @Composable
 private fun CourseList(
     filtered: List<Course>,
+    semesterTitles: Map<String, String>,
     showAll: Boolean,
-    onExpand: () -> Unit,
-    onCourseClick: (Course) -> Unit,
-    onChangeColor: (Course) -> Unit,
+    actions: CourseListActions,
 ) {
     val sections = filtered.toCourseSections()
     val ordered = sections.ordered
@@ -213,18 +253,17 @@ private fun CourseList(
     val hidden = ordered.size - visible.size
     val visibleCourses = visible.filterNot { it.isStudyGroup }
     val visibleGroups = visible.filter { it.isStudyGroup }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = bottomBarPadding()) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = Spacing.xs, bottom = bottomBarPadding().calculateBottomPadding()),
+    ) {
         if (sections.hasStudyGroups && visibleCourses.isNotEmpty()) {
             item(key = "header-courses") {
                 CourseSectionHeader(stringResource(R.string.courses_section_courses))
             }
         }
         items(visibleCourses, key = { it.id }) { course ->
-            CourseCard(
-                course = course,
-                onClick = { onCourseClick(course) },
-                onChangeColor = { onChangeColor(course) },
-            )
+            CourseCard(course, semesterTitles[course.semesterId], actions)
         }
         if (visibleGroups.isNotEmpty()) {
             item(key = "header-study-groups") {
@@ -232,15 +271,11 @@ private fun CourseList(
             }
         }
         items(visibleGroups, key = { it.id }) { course ->
-            CourseCard(
-                course = course,
-                onClick = { onCourseClick(course) },
-                onChangeColor = { onChangeColor(course) },
-            )
+            CourseCard(course, semesterTitles[course.semesterId], actions)
         }
         if (hidden > 0) {
             item(key = "load-more") {
-                CourseLoadMoreRow(onClick = onExpand)
+                CourseLoadMoreRow(onClick = actions.onExpand)
             }
         }
     }
@@ -250,43 +285,12 @@ private fun CourseList(
 private fun CourseSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = studAppColors().onBackground,
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.SemiBold,
+        color = studAppColors().onSurfaceVariant,
         modifier = Modifier
             .padding(start = Spacing.l, end = Spacing.l, top = Spacing.m, bottom = Spacing.xs)
             .semantics { heading() },
-    )
-}
-
-@Composable
-private fun CourseSearchField(query: String, onQueryChange: (String) -> Unit) {
-    val colors = studAppColors()
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        leadingIcon = {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-            )
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(R.string.courses_search_clear),
-                        tint = colors.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        placeholder = { Text(stringResource(R.string.courses_search_placeholder), color = colors.onSurfaceVariant) },
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs),
     )
 }
 
@@ -300,29 +304,45 @@ private fun CourseLoadMoreRow(onClick: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .background(colors.accent)
             .clickable(onClick = onClick, role = Role.Button)
-            .padding(vertical = Spacing.m),
-        horizontalArrangement = Arrangement.Center,
+            .heightIn(min = HitTarget.minimum)
+            .padding(vertical = Spacing.m, horizontal = Spacing.l),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            Icons.Outlined.MoreHoriz,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier
+                .size(18.dp)
+                .border(1.5.dp, Color.White, CircleShape)
+                .padding(1.dp),
+        )
         Text(
             text = stringResource(R.string.courses_load_more),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
             color = Color.White,
         )
     }
 }
 
+/**
+ * One course as on iOS: avatar (the course's picture or its monogram), title (up to two lines) over the
+ * semester, chevron. Long press picks the colour.
+ */
 @Composable
 private fun CourseCard(
     course: Course,
-    onClick: () -> Unit,
-    onChangeColor: () -> Unit,
+    semesterTitle: String?,
+    actions: CourseListActions,
     modifier: Modifier = Modifier,
 ) {
     val colors = studAppColors()
     val courseColor = colors.colorForCourse(course.colorGroup, course.id)
     val openLabel = stringResource(UiR.string.ui_a11y_open_course)
     val changeColorLabel = stringResource(R.string.course_color_menu)
+    val onChangeColor = { actions.onChangeColor(course) }
 
     WidgetCard(
         cornerRadius = Radius.listRow,
@@ -335,7 +355,7 @@ private fun CourseCard(
                 role = Role.Button,
                 onLongClickLabel = changeColorLabel,
                 onLongClick = onChangeColor,
-                onClick = onClick,
+                onClick = { actions.onCourseClick(course) },
             )
             .semantics {
                 customActions = listOf(
@@ -345,29 +365,32 @@ private fun CourseCard(
                     },
                 )
             },
-        contentPadding = PaddingValues(Spacing.l),
+        contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.m),
     ) {
-        // Leading 40dp rounded-square monogram avatar (course-color fill),
-        // matching the iOS course list row – not a thin color stripe.
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StudAppCourseAvatar(
                 backgroundColor = courseColor,
-                monogram = course.displayTitle.take(2),
+                monogram = courseMonogram(course.displayTitle),
+                // The course's own picture where it set one; the monogram otherwise.
+                imageUrl = course.avatarUrl,
             )
             Spacer(Modifier.width(Spacing.m))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                 Text(
                     text = course.displayTitle,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
                     color = colors.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                course.subtitle?.let {
+                semesterTitle?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.onSurfaceVariant,
                     )
                 }
@@ -376,7 +399,8 @@ private fun CourseCard(
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
+                tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

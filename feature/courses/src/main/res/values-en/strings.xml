@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="courses_error_title">Could not load courses</string>
-    <string name="courses_error_message">Check your connection and try again.</string>
+    <string name="courses_error_title">Couldn’t load your courses</string>
+    <string name="courses_error_message">Please check your internet connection.</string>
     <string name="courses_retry">Try again</string>
-    <string name="courses_empty_title">No courses</string>
-    <string name="courses_empty_desc">You are not enrolled in any course this semester.</string>
-    <string name="courses_search_placeholder">Search courses</string>
+    <string name="courses_empty_title">No courses yet</string>
+    <string name="courses_empty_desc">Once you join a course in Stud.IP, it will appear here.</string>
+    <string name="courses_search_placeholder">Search course or lecturer</string>
     <string name="courses_search_clear">Clear search</string>
-    <string name="courses_search_empty_title">No matches</string>
-    <string name="courses_search_empty_desc">No course matches your search.</string>
-    <string name="courses_load_more">Show more</string>
+    <string name="courses_search_empty_title">No matching courses</string>
+    <string name="courses_search_empty_desc">Try a different search term or lecturer name.</string>
+    <string name="courses_load_more">Load more</string>
     <string name="courses_section_courses">Courses</string>
     <string name="courses_section_study_groups">Study groups</string>
     <string name="course_back">Back</string>
@@ -27,7 +27,7 @@
     <string name="course_files">Files</string>
     <string name="course_tools">More tools</string>
     <string name="course_tools_hint">Open this course\'s wiki and other tools in Stud.IP.</string>
-    <string name="course_open_in_studip">Open in Stud.IP</string>
+    <string name="course_open_in_studip">Open Stud.IP</string>
     <string name="course_schedule_plan_title">Schedule</string>
     <string name="courses_menu">Options</string>
     <string name="courses_settings">Settings</string>
@@ -57,16 +57,15 @@
         <item quantity="one">Sent to %1$d participant.</item>
         <item quantity="other">Sent to %1$d participants.</item>
     </plurals>
-    <string name="course_detail_error_title">Could not load course</string>
-    <string name="course_detail_notfound_title">Course not found</string>
-    <string name="course_detail_notfound_desc">This course is not available in the selected semester.</string>
+    <string name="course_detail_error_title">Couldn’t load course</string>
+    <string name="course_detail_notfound_title">Course unavailable</string>
+    <string name="course_detail_notfound_desc">This course is not stored on this device. Open the course list and pull to refresh.</string>
     <string name="course_participants">Participants</string>
     <string name="course_participants_export_csv">Share as CSV</string>
     <string name="course_participants_message">Write message</string>
     <string name="course_participants_message_all">Message everyone</string>
-    <string name="course_participants_empty">No participants are listed.</string>
-    <string name="course_participants_error_title">Could not load participants</string>
-    <string name="course_participants_error_message">The participant list could not be retrieved.</string>
+    <string name="course_participants_empty">No participants are listed for this course.</string>
+    <string name="course_participants_error_message">The participant list could not be loaded.</string>
     <string name="course_participants_role_dozent">Lecturer</string>
     <string name="course_participants_role_tutor">Tutor</string>
     <string name="course_participants_role_autor">Author</string>
@@ -110,7 +109,6 @@
     <string name="announcement_edit_error_network">No connection to Stud.IP. Please try again.</string>
     <string name="announcement_retry">Try again</string>
     <string name="announcement_dismiss">Close</string>
-    <string name="course_announcements_body">Announcements of this course.</string>
     <string name="course_participants_body">Who takes part in this course.</string>
     <string name="course_files_body">Folders and files of this course.</string>
     <string name="course_cards_menu">Arrange cards …</string>
@@ -134,4 +132,16 @@
     <string name="course_cards_down">Move down</string>
     <string name="course_cards_hide">Hide</string>
     <string name="course_cards_show">Show</string>
+    <string name="courses_empty_reload">Reload</string>
+    <string name="courses_loading">Loading courses …</string>
+    <string name="course_announcements_empty">No current announcements.</string>
+    <string name="course_participants_lecturer_only">Visible to lecturers only</string>
+    <string name="course_participants_loading">Loading participants…</string>
+    <string name="course_participants_expand_hint">Expand the participant list</string>
+    <string name="course_participants_collapse_hint">Collapse the participant list</string>
+    <string name="course_back_to_courses_title">Courses</string>
+    <string name="course_back_to_courses">Back to courses</string>
+    <string name="course_create_announcement">Create announcement</string>
+    <string name="course_detail_error_message">Network or cache error. Please try again.</string>
+    <string name="course_detail_loading">Loading course …</string>
 </resources>

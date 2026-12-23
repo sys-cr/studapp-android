@@ -35,12 +35,14 @@ data class CourseEntity(
     val colorGroup: Int?,
     val isStudyGroup: Boolean = false,
     @ColumnInfo(defaultValue = "0") val colorChosen: Boolean = false,
+    val avatarUrl: String? = null,
 ) {
     fun toDomain() = Course(
         id = id, number = number, title = title, subtitle = subtitle,
         description = description, courseType = courseType, location = location,
         semesterId = semesterId, orgId = orgId, colorGroup = colorGroup, colorChosen = colorChosen,
         isStudyGroup = isStudyGroup,
+        avatarUrl = avatarUrl,
     )
 
     companion object {
@@ -49,6 +51,7 @@ data class CourseEntity(
             description = c.description, courseType = c.courseType, location = c.location,
             semesterId = c.semesterId, orgId = c.orgId, colorGroup = c.colorGroup, colorChosen = c.colorChosen,
             isStudyGroup = c.isStudyGroup,
+            avatarUrl = c.avatarUrl,
         )
     }
 }

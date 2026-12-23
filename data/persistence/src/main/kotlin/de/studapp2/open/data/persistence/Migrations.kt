@@ -316,6 +316,13 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
     }
 }
 
+/** v21 → v22: the picture a course set in Stud.IP, shown instead of its monogram. */
+val MIGRATION_21_22 = object : Migration(21, 22) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `courses` ADD COLUMN `avatarUrl` TEXT")
+    }
+}
+
 /** The hex colours version 17 stored for the groups 0–8. */
 private val STUDIP_GROUP_HEXES = listOf(
     "#682C8B", "#B02E7C", "#D60000", "#F26E00", "#FFBD33",
@@ -340,4 +347,5 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_18_19,
     MIGRATION_19_20,
     MIGRATION_20_21,
+    MIGRATION_21_22,
 )

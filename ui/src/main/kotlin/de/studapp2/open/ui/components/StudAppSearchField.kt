@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -38,6 +39,9 @@ import de.studapp2.open.ui.theme.studAppColors
  * `StudAppSearchField`: 44 dp min height (HIG hit target), hairline-bordered track,
  * magnifier glyph, and a clear button shown only while there is text. The text
  * value is owned by the caller.
+ *
+ * [shape] defaults to the 10 dp rounded track; the course list passes a capsule,
+ * like its SwiftUI counterpart.
  */
 @Composable
 fun StudAppSearchField(
@@ -46,14 +50,15 @@ fun StudAppSearchField(
     placeholder: String,
     clearContentDescription: String,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(10.dp),
 ) {
     val colors = studAppColors()
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 44.dp)
-            .background(colors.backgroundSecondary, RoundedCornerShape(10.dp))
-            .border(0.5.dp, colors.separator, RoundedCornerShape(10.dp))
+            .background(colors.backgroundSecondary, shape)
+            .border(0.5.dp, colors.separator, shape)
             .padding(horizontal = Spacing.s + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.core.domain.Course
@@ -52,6 +54,7 @@ import de.studapp2.open.ui.format.LocalizedDateFormat
 import de.studapp2.open.ui.format.isSameDay
 import de.studapp2.open.ui.format.rememberDateFormat
 import de.studapp2.open.ui.format.sessionWhenText
+import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import de.studapp2.open.ui.R as UiR
@@ -65,6 +68,10 @@ data class CourseDetailData(
     val lecturerNames: List<String>,
     val lecturerCount: Int,
     val announcementCount: Int,
+    /** Topics of the newest announcements, newest first; the card shows three. */
+    val announcementTopics: List<String> = emptyList(),
+    /** Tutors, listed on the lecturers card after the lecturers. */
+    val tutorNames: List<String> = emptyList(),
     /** Shown only to lecturers; `null` hides the tile. */
     val participantCount: Int?,
     val isLecturer: Boolean,
@@ -190,13 +197,7 @@ private fun CourseCard(
             data.course,
             navigation.onOpenSchedulePlan,
         )
-        CourseCards.ANNOUNCEMENTS -> CountBlock(
-            title = stringResource(R.string.course_announcements),
-            body = stringResource(R.string.course_announcements_body),
-            count = data.announcementCount,
-            tag = "announcements",
-            onClick = navigation.onOpenAnnouncements,
-        )
+        CourseCards.ANNOUNCEMENTS -> AnnouncementsBlock(data, navigation.onOpenAnnouncements)
         CourseCards.LECTURERS -> LecturersBlock(data, navigation.onOpenLecturers)
         CourseCards.PARTICIPANTS -> CountBlock(
             title = stringResource(R.string.course_participants),
@@ -228,7 +229,7 @@ private fun DescriptionBlock(course: Course, onOpen: () -> Unit) {
     StudAppBlock(title = stringResource(R.string.course_description), onClick = onOpen) {
         Text(
             text = course.description.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
@@ -237,20 +238,55 @@ private fun DescriptionBlock(course: Course, onOpen: () -> Unit) {
     }
 }
 
-/** Who teaches the course. */
+/** The newest announcements by topic, as on iOS; the card opens all of them. */
+@Composable
+private fun AnnouncementsBlock(data: CourseDetailData, onOpen: () -> Unit) {
+    val colors = studAppColors()
+    StudAppBlock(
+        title = stringResource(R.string.course_announcements),
+        badge = data.announcementCount.takeIf { it > 0 }?.toString(),
+        onClick = onOpen,
+    ) {
+        Column(
+            Modifier.testTag("course.detail.card.announcements"),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            if (data.announcementTopics.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.course_announcements_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            data.announcementTopics.take(ANNOUNCEMENT_PREVIEWS).forEachIndexed { index, topic ->
+                if (index > 0) HorizontalDivider()
+                Text(
+                    text = topic,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Who teaches the course: lecturers, then tutors. */
 @Composable
 private fun LecturersBlock(data: CourseDetailData, onOpen: () -> Unit) {
     val colors = studAppColors()
+    val people = data.lecturerNames + data.tutorNames
     StudAppBlock(
         title = stringResource(R.string.course_lecturers),
         badge = data.lecturerCount.takeIf { it > 0 }?.toString(),
         onClick = onOpen,
     ) {
         Text(
-            text = data.lecturerNames.take(4).joinToString(", ")
+            text = people.take(4).joinToString(", ")
                 .ifBlank { stringResource(R.string.course_lecturers_empty) },
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (data.lecturerNames.isEmpty()) colors.onSurfaceVariant else colors.onBackground,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (people.isEmpty()) colors.onSurfaceVariant else colors.onBackground,
             modifier = Modifier.testTag("course.detail.card.lecturers"),
         )
     }
@@ -263,7 +299,7 @@ private fun CountBlock(title: String, body: String, count: Int?, tag: String, on
     StudAppBlock(title = title, badge = count?.takeIf { it > 0 }?.toString(), onClick = onClick) {
         Text(
             text = body,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
             modifier = Modifier.testTag("course.detail.card.$tag"),
         )
@@ -325,7 +361,7 @@ private fun SchedulePlanBlock(later: List<Event>, hasAny: Boolean, course: Cours
         if (later.isEmpty()) {
             Text(
                 stringResource(if (hasAny) R.string.course_schedule_no_more else R.string.course_schedule_empty),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
         } else {
@@ -362,27 +398,31 @@ private fun ToolsBlock(onOpenInStudIp: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.course_tools_hint),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
             Row(
-                Modifier.fillMaxWidth().clickable(
-                    onClickLabel = stringResource(UiR.string.ui_a11y_open),
-                    role = Role.Button,
-                    onClick = onOpenInStudIp,
-                ),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = HitTarget.minimum)
+                    .clickable(
+                        onClickLabel = stringResource(UiR.string.ui_a11y_open),
+                        role = Role.Button,
+                        onClick = onOpenInStudIp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.OpenInNew,
                     contentDescription = null,
                     tint = colors.accentOnSoft,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(Spacing.s))
                 Text(
                     text = stringResource(R.string.course_open_in_studip),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = colors.accentOnSoft,
                 )
             }
@@ -391,3 +431,6 @@ private fun ToolsBlock(onOpenInStudIp: () -> Unit) {
 }
 
 private const val MILLIS = 1000L
+
+/** Announcements the card lists before it leads to all of them. */
+private const val ANNOUNCEMENT_PREVIEWS = 3

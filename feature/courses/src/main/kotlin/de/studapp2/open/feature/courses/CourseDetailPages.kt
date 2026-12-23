@@ -13,16 +13,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import de.studapp2.open.core.domain.Announcement
 import de.studapp2.open.core.domain.Lecturer
 import de.studapp2.open.ui.components.StudAppBackButton
@@ -38,6 +41,7 @@ import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppRelativeTimestamp
 import de.studapp2.open.ui.components.StudAppRimSurface
 import de.studapp2.open.ui.components.bottomBarInset
+import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import de.studapp2.open.ui.R as UiR
@@ -129,18 +133,31 @@ internal fun CourseAnnouncementsScreen(
         title = stringResource(R.string.course_announcements),
         onBack = onBack,
         modifier = modifier,
-        actions = {
-            if (onWrite != null) {
-                IconButton(onClick = onWrite) {
-                    Icon(
-                        Icons.Default.Campaign,
-                        contentDescription = stringResource(R.string.course_write_announcement),
-                        tint = colors.onBackground,
-                    )
-                }
-            }
-        },
     ) {
+        // As on iOS the lecturer's way to write sits above the list.
+        if (onWrite != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = HitTarget.minimum)
+                    .clickable(role = Role.Button, onClick = onWrite),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.EditNote,
+                    contentDescription = null,
+                    tint = colors.accentOnSoft,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(Spacing.s))
+                Text(
+                    stringResource(R.string.course_create_announcement),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.accentOnSoft,
+                )
+            }
+        }
         StudAppRimSurface(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Spacing.l)) {
                 if (announcements.isEmpty()) {

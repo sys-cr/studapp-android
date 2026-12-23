@@ -4,7 +4,11 @@
 
 package de.studapp2.open.feature.catalogue
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,11 +18,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,18 +32,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.feature.catalogue.R
 import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppPageBackground
-import de.studapp2.open.ui.components.WidgetCard
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.components.htmlToPlainText
+import de.studapp2.open.ui.theme.HitTarget
+import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 
@@ -58,13 +70,14 @@ fun CatalogueCourseDetailScreen(
     onOpenInStudIp: () -> Unit,
     modifier: Modifier = Modifier,
     isMember: Boolean = false,
+    /** Title of the course's semester, shown beside the number; `null` leaves it out. */
+    semesterTitle: String? = null,
 ) {
-    val colors = studAppColors()
     StudAppPageBackground(modifier = modifier) {
         Column(Modifier.fillMaxSize()) {
             StudAppBackButton(
                 title = stringResource(R.string.catalogue_detail_back),
-                contentDescription = stringResource(R.string.catalogue_detail_back),
+                contentDescription = stringResource(R.string.catalogue_detail_back_a11y),
                 onClick = onBack,
                 modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs),
             )
@@ -74,74 +87,125 @@ fun CatalogueCourseDetailScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = bottomBarInset())
                     .padding(Spacing.l),
+                verticalArrangement = Arrangement.spacedBy(Spacing.l),
             ) {
-                Text(
-                    text = course.displayTitle,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = colors.onBackground,
-                    modifier = Modifier.semantics { heading() },
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                course.subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(Modifier.height(Spacing.xs))
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                course.number?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(Modifier.height(Spacing.xs))
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(Modifier.height(Spacing.l))
-
+                HeroCard(course, semesterTitle)
                 if (isMember) {
                     // Instead of the button once the person is a member – the
                     // enrolment is settled, in Stud.IP, and the course is in
                     // their list.
                     MemberNote()
                 } else {
-                    Button(
-                        onClick = onOpenInStudIp,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.size(Spacing.s))
-                        Text(stringResource(R.string.catalogue_open_in_studip))
-                    }
+                    JoinButton(onOpenInStudIp)
                 }
-
-                course.description?.takeIf { it.isNotBlank() }?.let { raw ->
-                    Spacer(Modifier.height(Spacing.l))
-                    WidgetCard(Modifier.fillMaxWidth()) {
-                        Text(
-                            text = stringResource(R.string.catalogue_detail_description),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.onBackground,
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = remember(raw) { htmlToPlainText(raw) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onBackground,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(Spacing.xxl))
+                course.description?.takeIf { it.isNotBlank() }?.let { DescriptionCard(it) }
+                Spacer(Modifier.height(Spacing.l))
             }
         }
+    }
+}
+
+/** The grey 14 dp tile the iOS page builds its cards from. */
+@Composable
+private fun DetailTile(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.card))
+            .background(studAppColors().backgroundSecondary)
+            .padding(Spacing.l),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        content = content,
+    )
+}
+
+/** Title, subtitle and one line with number and semester. */
+@Composable
+private fun HeroCard(course: Course, semesterTitle: String?) {
+    val colors = studAppColors()
+    DetailTile {
+        Text(
+            text = course.displayTitle,
+            style = MaterialTheme.typography.headlineMedium,
+            color = colors.onBackground,
+            modifier = Modifier.semantics { heading() },
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+        course.subtitle?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val number = course.number?.takeIf { it.isNotBlank() }
+        val semester = semesterTitle?.takeIf { it.isNotBlank() }
+        if (number != null || semester != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                number?.let { MetaLabel(Icons.Default.Tag, it) }
+                semester?.let { MetaLabel(Icons.Default.CalendarMonth, it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetaLabel(icon: ImageVector, text: String) {
+    val colors = studAppColors()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    }
+}
+
+/** Hands over to the Stud.IP enrolment, filled in the brand tone like on iOS. */
+@Composable
+private fun JoinButton(onClick: () -> Unit) {
+    val colors = studAppColors()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = HitTarget.minimum)
+            .clip(RoundedCornerShape(Radius.button))
+            .background(colors.accent)
+            .clickable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.OpenInNew,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            stringResource(R.string.catalogue_open_in_studip),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+        )
+    }
+}
+
+@Composable
+private fun DescriptionCard(raw: String) {
+    val colors = studAppColors()
+    DetailTile {
+        Text(
+            text = stringResource(R.string.catalogue_detail_description).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = remember(raw) { htmlToPlainText(raw) },
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onBackground,
+        )
     }
 }
 
@@ -149,18 +213,22 @@ fun CatalogueCourseDetailScreen(
 @Composable
 private fun MemberNote() {
     val colors = studAppColors()
-    WidgetCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    DetailTile {
+        Row(
+            Modifier.semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
             Icon(
                 Icons.Default.CheckCircle,
                 contentDescription = null,
                 tint = colors.accent,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
-            Spacer(Modifier.size(Spacing.s))
             Text(
                 text = stringResource(R.string.catalogue_detail_member),
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.onBackground,
             )
         }

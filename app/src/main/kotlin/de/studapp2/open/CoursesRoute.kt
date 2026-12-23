@@ -213,6 +213,7 @@ internal fun CoursesRoute(
     if (catalogueDetail != null) {
         BackHandler { catalogueCourse = null }
         val isMember by catalogueVm.isMember.collectAsStateWithLifecycle()
+        val catalogueSemesters by catalogueVm.semesters.collectAsStateWithLifecycle()
         // Opening the page and coming back from the browser are both moments to
         // ask whether the enrolment worked – before the background run gets to
         // it a day later.
@@ -235,6 +236,7 @@ internal fun CoursesRoute(
             },
             modifier = modifier,
             isMember = isMember,
+            semesterTitle = catalogueSemesters.firstOrNull { it.id == catalogueDetail.semesterId }?.title,
         )
         return
     }

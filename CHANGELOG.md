@@ -54,6 +54,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   App beim Verbinden, beim Anmelden und beim Abruf von Daten ihre
   Versionsnummer an deine Hochschule, nicht beim Laden von Dateien und Bildern
   und keine Angaben zu dir oder deinem Gerät (sys-cr/app-connect#65).
+- Die Veranstaltungsliste zeigt das Bild, das eine Veranstaltung in Stud.IP
+  hat. Ohne eigenes Bild stehen dort wie bisher die Initialen auf der
+  Kursfarbe.
 - „Widget hinzufügen“ auf der Startseite zeigt alle Widgets mit einem Schalter
   und setzt sie auf Wunsch auf den Standard zurück. Beim Anordnen ziehst du die
   Widgets an ihren Platz; mit TalkBack verschiebst du sie nach oben oder unten.
@@ -68,12 +71,14 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   zeigt dann einen freiwilligen Spendenaufruf. Angaben zu dir oder deinem
   Gerät enthält der Link nicht.
 - Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
-  iOS-App: Startseite sowie Anmeldung. Lade-, Leer- und Fehlerzustände sagen
-  überall, was gerade geschieht und was du tun kannst.
+  iOS-App: Startseite, Anmeldung sowie Veranstaltungen und Katalog. Lade-, Leer-
+  und Fehlerzustände sagen überall, was gerade geschieht und was du tun kannst.
 - Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
   ein Code abgelaufen, führt der Knopf zur Anmeldung im Browser. Fehlt dem
   QR-Scanner die Kamera, sagt er das; hast du den Zugriff abgelehnt, führt ein
   Knopf zu den Einstellungen der App.
+- Die Suche in den Veranstaltungen findet neben Titel und Nummer auch das
+  Semester.
 
 ### Behoben
 
@@ -346,6 +351,8 @@ project follows [Semantic Versioning](https://semver.org/).
   institution when connecting, signing in and fetching data, not when loading
   files and pictures, and nothing about you or your device
   (sys-cr/app-connect#65).
+- The course list shows the picture a course has in Stud.IP. Without a picture
+  of its own, a course keeps its initials on the course colour.
 - Adding widgets on the home screen lists every widget with a switch and can
   return to the defaults. To arrange them, drag the widgets into place; with
   TalkBack you move them up or down.
@@ -360,12 +367,13 @@ project follows [Semantic Versioning](https://semver.org/).
   a voluntary donation prompt. The link carries nothing about you or your
   device.
 - The app has a new design that follows the iOS app in layout, spacing and
-  wording: home and signing in. Loading, empty and error states say what is
-  happening and what you can do.
+  wording: home, signing in, and courses and catalogue. Loading, empty and error
+  states say what is happening and what you can do.
 - While connecting, errors appear right above the button instead of in a
   dialog. Once a code has expired, the button leads to signing in with the
   browser. The QR scanner says when there is no camera; if you refused access,
   a button leads to the app's system settings.
+- The course search finds the semester as well as the title and the number.
 
 #### Fixed
 
