@@ -141,6 +141,12 @@ class BlubberNewChatViewModel(
         }
     }
 
+    /** The finished chat has been opened: the next one starts with an empty form. */
+    fun consumeCreated() {
+        searchJob?.cancel()
+        _state.value = BlubberNewChatUiState()
+    }
+
     private companion object {
         const val MIN_SEARCH_LENGTH = 3
         const val SEARCH_DEBOUNCE_MILLIS = 300L

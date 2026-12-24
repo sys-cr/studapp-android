@@ -5,6 +5,7 @@
 package de.studapp2.open.feature.blubber
 
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.data.sync.blubber.BlubberConversationService
 import de.studapp2.open.data.sync.blubber.BlubberPrivateChatDraft
@@ -104,6 +105,22 @@ class BlubberNewChatViewModelTest {
         assertEquals("Hallo", viewModel.state.value.message)
         assertTrue(viewModel.state.value.invited)
         assertTrue(viewModel.canStart())
+    }
+
+    @Test
+    fun `after the chat was opened the form is empty again`() = runTest {
+        val thread = mockk<BlubberThread>()
+        coEvery { conversations.startPrivateChat(any(), ORG) } returns BlubberStartResult.Created(thread)
+        val viewModel = viewModel()
+        viewModel.toggle(person("a"))
+        viewModel.onMessageChange("Hallo")
+        viewModel.start()
+        advanceUntilIdle()
+        assertEquals(thread, viewModel.state.value.created)
+
+        viewModel.consumeCreated()
+
+        assertEquals(BlubberNewChatUiState(), viewModel.state.value)
     }
 
     private fun viewModel() = BlubberNewChatViewModel(

@@ -49,7 +49,12 @@ internal fun BlubberNewChatSheet(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var searchText by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(state.created) { state.created?.let(onCreated) }
+    LaunchedEffect(state.created) {
+        state.created?.let { thread ->
+            viewModel.consumeCreated()
+            onCreated(thread)
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
