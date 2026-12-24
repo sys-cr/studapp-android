@@ -375,8 +375,11 @@ class BlubberChannelViewModel(
     private fun backfill(trigger: BlubberSyncTrigger) {
         viewModelScope.launch {
             _state.update { it.copy(isLoadingOlder = true) }
-            sync(trigger)
-            _state.update { it.copy(isLoadingOlder = false) }
+            try {
+                sync(trigger)
+            } finally {
+                _state.update { it.copy(isLoadingOlder = false) }
+            }
         }
     }
 

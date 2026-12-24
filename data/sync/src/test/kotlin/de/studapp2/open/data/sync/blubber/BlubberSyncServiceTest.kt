@@ -17,7 +17,9 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -125,6 +127,50 @@ class BlubberSyncServiceTest {
         // A joined caller that waits forever makes this time out.
         val results = withTimeout(5_000) { listOf(first.await(), second.await()) }
         assertTrue(results.all { it.isFailure })
+    }
+
+    @Test
+    fun `a caller joins only a run that asks for the same`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val filters = mutableListOf<String?>()
+        threads.setSyncState(
+            BlubberChannelSyncState(ranges = BlubberRangeSet().insert(BlubberRange(START, START + 60))),
+            THREAD,
+            ORG,
+        )
+        coEvery { client.fetchPageWithIncluded(any(), any(), any()) } coAnswers {
+            filters += thirdArg<Map<String, String>>().keys.firstOrNull { it.startsWith("filter") }
+            gate.await()
+            listOf(commentResource("c${filters.size}", START + 60)) to emptyIncluded()
+        }
+
+        val polls = List(2) { async { service.syncChannel(THREAD, ORG, BlubberSyncTrigger.Poll) } }
+        runCurrent()
+        val older = async { service.syncChannel(THREAD, ORG, BlubberSyncTrigger.LoadOlder) }
+        runCurrent()
+        assertEquals(listOf<String?>("filter[since]"), filters, "one run at a time")
+        gate.complete(Unit)
+
+        assertEquals(List(2) { BlubberSyncOutcome.Synced(1) }, polls.map { it.await() })
+        assertEquals(BlubberSyncOutcome.Synced(1), older.await())
+        assertEquals(listOf<String?>("filter[since]", "filter[before]"), filters)
+    }
+
+    @Test
+    fun `a caller does not inherit the cancellation of the run it joined`() = runTest {
+        var requests = 0
+        coEvery { client.fetchPageWithIncluded(any(), any(), any()) } coAnswers {
+            if (++requests == 1) awaitCancellation()
+            listOf(commentResource("c1", START)) to emptyIncluded()
+        }
+        val owner = launch { service.syncChannel(THREAD, ORG, BlubberSyncTrigger.Open) }
+        runCurrent()
+        val joined = async { runCatching { service.syncChannel(THREAD, ORG, BlubberSyncTrigger.Open) } }
+        runCurrent()
+        owner.cancel()
+
+        assertEquals(BlubberSyncOutcome.Synced(1), joined.await().getOrThrow())
+        assertEquals(2, requests)
     }
 
     @Test

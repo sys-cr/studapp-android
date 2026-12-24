@@ -25,6 +25,7 @@ import de.studapp2.open.data.sync.blubber.BlubberSyncService
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -70,6 +71,18 @@ class BlubberChannelViewModelTest {
         val viewModel = opened()
 
         assertEquals(AppAttribution.SUPPORT_EMAIL, viewModel.state.value.reportAddress)
+    }
+
+    @Test
+    fun `older messages can be asked for again after a request broke off`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val viewModel = opened()
+        coEvery { syncService.syncChannel(any(), any(), BlubberSyncTrigger.LoadOlder) } throws
+            CancellationException("gone")
+
+        viewModel.loadOlder()
+
+        assertEquals(false, viewModel.state.value.isLoadingOlder)
     }
 
     @Test
