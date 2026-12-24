@@ -96,8 +96,9 @@ class CoursesViewModel(
     private val _announceSent = MutableSharedFlow<AnnounceSent>(extraBufferCapacity = 1)
     val announceSent: SharedFlow<AnnounceSent> = _announceSent.asSharedFlow()
 
+    /** Clears a failed send when a composer opens; one in flight goes on, e.g. across a rotation. */
     fun resetAnnounce() {
-        _announceState.value = AnnounceState.Idle
+        if (_announceState.value !is AnnounceState.Sending) _announceState.value = AnnounceState.Idle
     }
 
     /** Routes the composer submit to mass-mail or announcement creation. */

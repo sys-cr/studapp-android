@@ -173,6 +173,21 @@ class CoursesViewModelTest {
     }
 
     @Test
+    fun `a send in flight survives the composer being recreated`() = runTest {
+        val gate = CompletableDeferred<LecturerSendResult>()
+        coEvery { messages.sendCourseMassMail(any(), any(), any()) } coAnswers { gate.await() }
+        val vm = viewModel()
+        vm.sendMassMail("c1", "Betreff", "Text")
+        advanceUntilIdle()
+
+        vm.resetAnnounce()
+
+        assertEquals(AnnounceState.Sending, vm.announceState.value)
+        gate.complete(LecturerSendResult.Sent(1))
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `taught courses missing after an offline start are read once the server answers`() = runTest {
         coEvery { courses.teachingCourseIds(ORG) } returns emptySet()
         val vm = viewModel()
