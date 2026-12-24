@@ -97,13 +97,17 @@ internal fun BlubberNewChatSheet(
                     placeholder = stringResource(R.string.blubber_new_chat_message),
                     minLines = MIN_MESSAGE_LINES,
                     maxLines = MAX_MESSAGE_LINES,
+                    readOnly = state.messageLocked,
                 )
             }
         }
     }
 }
 
-/** The chosen people, the search and its hits; a hit is chosen or unchosen by a tap. */
+/**
+ * The chosen people, the search and its hits; a hit is chosen or unchosen by a
+ * tap. Once the people are invited only their names show.
+ */
 @Composable
 private fun BlubberPeopleSection(
     state: BlubberNewChatUiState,
@@ -117,10 +121,11 @@ private fun BlubberPeopleSection(
             BlubberChosenChips(
                 names = state.chosen.map { it.fullName },
                 removeLabel = stringResource(R.string.blubber_new_chat_remove),
-                onRemove = { index -> onRemove(state.chosen[index]) },
+                onRemove = { index: Int -> onRemove(state.chosen[index]) }.takeUnless { state.invited },
             )
-            BlubberFormDivider()
         }
+        if (state.invited) return@BlubberFormSection
+        if (state.chosen.isNotEmpty()) BlubberFormDivider()
         StudAppSearchField(
             text = searchText,
             onTextChange = onSearchChange,

@@ -113,12 +113,14 @@ internal fun BlubberFormTextField(
     minLines: Int,
     maxLines: Int,
     minHeight: Dp = HitTarget.minimum,
+    readOnly: Boolean = false,
 ) {
     val colors = studAppColors()
     val style = MaterialTheme.typography.bodyLarge
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
+        readOnly = readOnly,
         textStyle = style.copy(color = colors.onBackground),
         cursorBrush = SolidColor(colors.accent),
         minLines = minLines,
@@ -143,10 +145,10 @@ internal fun BlubberFormTextField(
  *
  * @param names The chosen people's names.
  * @param removeLabel What a tap does, for screen readers.
- * @param onRemove Takes the person at that position back out.
+ * @param onRemove Takes the person at that position back out; null when the selection is final.
  */
 @Composable
-internal fun BlubberChosenChips(names: List<String>, removeLabel: String, onRemove: (Int) -> Unit) {
+internal fun BlubberChosenChips(names: List<String>, removeLabel: String, onRemove: ((Int) -> Unit)?) {
     val colors = studAppColors()
     Row(
         modifier = Modifier
@@ -160,7 +162,13 @@ internal fun BlubberChosenChips(names: List<String>, removeLabel: String, onRemo
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(colors.accentSoft)
-                    .clickable(onClickLabel = removeLabel, role = Role.Button) { onRemove(index) }
+                    .then(
+                        if (onRemove == null) {
+                            Modifier
+                        } else {
+                            Modifier.clickable(onClickLabel = removeLabel, role = Role.Button) { onRemove(index) }
+                        },
+                    )
                     .padding(horizontal = Spacing.s, vertical = Spacing.xxs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -170,13 +178,15 @@ internal fun BlubberChosenChips(names: List<String>, removeLabel: String, onRemo
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onBackground,
                 )
-                Spacer(Modifier.width(Spacing.xxs))
-                Icon(
-                    imageVector = Icons.Filled.Cancel,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(14.dp),
-                )
+                if (onRemove != null) {
+                    Spacer(Modifier.width(Spacing.xxs))
+                    Icon(
+                        imageVector = Icons.Filled.Cancel,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
     }
