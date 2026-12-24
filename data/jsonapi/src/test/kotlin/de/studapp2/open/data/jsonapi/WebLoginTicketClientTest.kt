@@ -86,6 +86,20 @@ class WebLoginTicketClientTest {
     }
 
     @Test
+    fun `an answer without a url in its data yields null`() = runTest {
+        for (body in listOf(
+            """{"data":null}""",
+            """{"data":[]}""",
+            """{"data":"x"}""",
+            """{"data":{"url":null}}""",
+            """{"data":{"url":{}}}""",
+        )) {
+            val c = client { _, _ -> HttpStatusCode.Created to body }
+            assertNull(c.ticketUrl("app-connect/web-login", null), body)
+        }
+    }
+
+    @Test
     fun `a url on another host is refused, however well formed`() = runTest {
         val c = client { _, _ ->
             HttpStatusCode.Created to
@@ -99,7 +113,7 @@ class WebLoginTicketClientTest {
     fun `a url on a neighbouring host of the same domain is refused too`() = runTest {
         val c = client { _, _ ->
             HttpStatusCode.Created to
-                """{"data":{"url":"https://sso.studapp2.de/plugins.php/appconnect/web/enter#abc"}}"""
+                """{"data":{"url":"https://sso.example.org/plugins.php/appconnect/web/enter#abc"}}"""
         }
 
         assertNull(c.ticketUrl("app-connect/web-login", null), "the discovery binds the site to one host")
