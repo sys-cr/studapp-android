@@ -6,8 +6,10 @@ package de.studapp2.open
 
 import android.app.Application
 import de.studapp2.open.core.repository.AppPreferences
+import de.studapp2.open.core.repository.SessionStateRepository
 import de.studapp2.open.data.net.tlsFloorSocketFactory
 import de.studapp2.open.di.appModule
+import de.studapp2.open.files.followDocumentRoots
 import de.studapp2.open.news.NewsSyncScheduler
 import de.studapp2.open.ui.components.blubber.installHardenedImageLoader
 import kotlinx.coroutines.CoroutineScope
@@ -22,8 +24,8 @@ import org.koin.core.logger.Level
 
 /** Application entry point – initialises Koin DI. */
 class StudApp2Application : Application() {
-    /** Lives as long as the process: the app language follows the profile from start on. */
-    private val languageScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Lives as long as the process: the app language follows the profile, the file browser the session. */
+    private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
@@ -39,9 +41,11 @@ class StudApp2Application : Application() {
         // session + prefs, so safe to schedule unconditionally.
         NewsSyncScheduler.schedule(this)
         // The search index of earlier versions held titles nothing read; it goes.
-        languageScope.launch(Dispatchers.IO) { RetiredSearchIndex.delete(this@StudApp2Application) }
+        processScope.launch(Dispatchers.IO) { RetiredSearchIndex.delete(this@StudApp2Application) }
         // Applies the Stud.IP profile language while the person follows it.
         val follower = AppLanguageFollower(get<AppPreferences>(), PlatformAppLocales(this))
-        languageScope.launch { follower.run() }
+        processScope.launch { follower.run() }
+        val session = get<SessionStateRepository>().observeSession()
+        processScope.launch { followDocumentRoots(this@StudApp2Application, session) }
     }
 }
