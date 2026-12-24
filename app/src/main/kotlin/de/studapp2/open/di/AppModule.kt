@@ -6,7 +6,6 @@ package de.studapp2.open.di
 
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
-import androidx.glance.appwidget.updateAll
 import androidx.room.Room
 import de.studapp2.open.BlubberCourseCardViewModel
 import de.studapp2.open.BlubberHomeViewModel
@@ -448,7 +447,7 @@ val appModule = module {
             // only needs to be told to draw again, or the previous account's
             // next appointment stays on the home screen until Glance refreshes.
             deviceSurfaces = DeviceSurfaces(
-                refreshHomeWidgets = { NextEventWidget().updateAll(androidContext()) },
+                refreshHomeWidgets = { NextEventWidget.redraw(androidContext()) },
                 clearReminders = { get<SessionReminderScheduler>().clear() },
             ),
             cacheRoot = androidContext().cacheDir,

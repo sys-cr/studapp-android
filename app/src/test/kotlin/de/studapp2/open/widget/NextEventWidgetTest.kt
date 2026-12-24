@@ -4,10 +4,20 @@
 
 package de.studapp2.open.widget
 
+import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.data.persistence.entity.EventEntity
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.IOException
 
 /** Which appointment the home-screen widget shows, and what it keeps when reading fails. */
 class NextEventWidgetTest {
@@ -41,6 +51,46 @@ class NextEventWidgetTest {
         // Nothing to show (signed out, no events) is a successful read and replaces it.
         assertEquals(NextEventWidget.WidgetState.EMPTY, NextEventWidget.shownState(NextEventWidget.WidgetState.EMPTY))
         assertEquals(NextEventWidget.WidgetState.EMPTY, NextEventWidget.shownState(null))
+    }
+
+    @Test
+    fun `a sign-out and a redraw reach a widget that is already drawing`() = runBlocking {
+        val redraws = MutableStateFlow(0)
+        val session = MutableStateFlow<SessionState?>(mockk { every { orgId } returns "org" })
+        val stored = MutableStateFlow(listOf(event("first", start = NOW + 60), event("second", start = NOW + 9_000)))
+        var now = NOW
+        val seen = mutableListOf<NextEventRead?>()
+        val job = launch(Dispatchers.Unconfined) {
+            nextEvents(redraws, session, { _, _, _ -> stored }, { now }).collect { seen += it }
+        }
+        assertEquals("first", seen.last()?.event?.id)
+
+        now = NOW + 8_000
+        redraws.value++
+        assertEquals("second", seen.last()?.event?.id)
+
+        session.value = null
+        assertEquals(NextEventRead(null), seen.last())
+        job.cancel()
+    }
+
+    @Test
+    fun `a failed read is told apart from an empty one and the next redraw reads again`() = runBlocking {
+        val redraws = MutableStateFlow(0)
+        val session = MutableStateFlow<SessionState?>(mockk { every { orgId } returns "org" })
+        var broken = true
+        val seen = mutableListOf<NextEventRead?>()
+        val job = launch(Dispatchers.Unconfined) {
+            nextEvents(redraws, session, { _, _, _ ->
+                if (broken) flow { throw IOException("disk") } else flowOf(emptyList())
+            }, { NOW }).collect { seen += it }
+        }
+        assertEquals(listOf<NextEventRead?>(null), seen)
+
+        broken = false
+        redraws.value++
+        assertEquals(listOf(null, NextEventRead(null)), seen)
+        job.cancel()
     }
 
     private fun event(id: String, start: Long, end: Long = start + 5_400, cancelled: Boolean = false) = EventEntity(

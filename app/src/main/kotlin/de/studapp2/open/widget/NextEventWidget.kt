@@ -6,6 +6,8 @@ package de.studapp2.open.widget
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -31,15 +33,24 @@ import androidx.work.WorkerParameters
 import de.studapp2.open.MainActivity
 import de.studapp2.open.R
 import de.studapp2.open.core.domain.EventTitleCleaner
+import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.repository.EventRepository
 import de.studapp2.open.core.repository.SessionStateRepository
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.persistence.AppDatabase
 import de.studapp2.open.data.persistence.entity.EventEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.TimeUnit
 
@@ -64,8 +75,12 @@ class NextEventWidget : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val state = shownState(loadState(context))
+        val states = states(context)
+        val initial = states.first()
         provideContent {
+            // Collected here: a live Glance session answers an update by
+            // recomposing, without running provideGlance again.
+            val state by states.collectAsState(initial)
             GlanceTheme {
                 Column(
                     // A tap opens the app, as on iOS.
@@ -78,8 +93,9 @@ class NextEventWidget : GlanceAppWidget() {
                         text = context.getString(R.string.widget_next_event_title),
                         style = TextStyle(fontWeight = FontWeight.Bold),
                     )
-                    if (state.title != null) {
-                        Text(text = state.title)
+                    val title = state.title
+                    if (title != null) {
+                        Text(text = title)
                         state.whenText?.let { Text(text = it) }
                     } else {
                         Text(text = context.getString(R.string.widget_next_event_empty))
@@ -89,23 +105,26 @@ class NextEventWidget : GlanceAppWidget() {
         }
     }
 
-    /**
-     * Loads the next upcoming event for the current session from Room (no
-     * network). Null when reading failed, as opposed to [WidgetState.EMPTY] when
-     * there is nothing to show.
-     */
-    private suspend fun loadState(context: Context): WidgetState? = suspendCatching {
+    /** What to draw, from the session and Room (no network), again whenever either changes or on [redraw]. */
+    private fun states(context: Context): Flow<WidgetState> {
         val koin = GlobalContext.get()
-        val session = koin.get<SessionStateRepository>().observeSession().first()
-            ?: return@suspendCatching WidgetState.EMPTY
-        val db = koin.get<AppDatabase>()
-        val now = System.currentTimeMillis() / 1000
-        val event = nextWidgetEvent(
-            db.eventDao().getInRange(now, now + HORIZON_SECONDS, session.orgId).first(),
-            now,
-        ) ?: return@suspendCatching WidgetState.EMPTY
-        NextEventWidgetRefreshWorker.scheduleAt(context, event.end, now)
-        WidgetState(
+        val events = nextEvents(
+            redraws = redraws,
+            session = koin.get<SessionStateRepository>().observeSession(),
+            stored = { from, to, orgId -> koin.get<AppDatabase>().eventDao().getInRange(from, to, orgId) },
+        )
+        return events.map { read ->
+            val state = suspendCatching {
+                read?.let { it.event?.let { event -> drawn(context, event) } ?: WidgetState.EMPTY }
+            }
+            shownState(state.getOrNull())
+        }
+    }
+
+    /** The texts for [event]; also plans the redraw for its end. */
+    private fun drawn(context: Context, event: EventEntity): WidgetState {
+        NextEventWidgetRefreshWorker.scheduleAt(context, event.end, System.currentTimeMillis() / 1000)
+        return WidgetState(
             // Strip the internal Stud.IP course code from the widget title too.
             title = event.title?.let { EventTitleCleaner.clean(it) },
             whenText = DateUtils.formatDateTime(
@@ -115,11 +134,19 @@ class NextEventWidget : GlanceAppWidget() {
                     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR or DateUtils.FORMAT_SHOW_TIME,
             ),
         )
-    }.getOrNull()
+    }
 
     companion object {
-        private const val HORIZON_SECONDS = 14L * 24 * 3600
         private const val SETTLE_MILLIS = 1_000L
+
+        // Counts the requests to draw again, so a live session reads the clock anew.
+        private val redraws = MutableStateFlow(0)
+
+        /** Draws every placed widget again from what is stored now. */
+        suspend fun redraw(context: Context) {
+            redraws.update { it + 1 }
+            NextEventWidget().updateAll(context)
+        }
 
         // What the widget drew last in this process. Kept in memory only, so no
         // course data is written outside the database the sign-out wipes.
@@ -147,11 +174,40 @@ class NextEventWidget : GlanceAppWidget() {
                 .collectLatest {
                     // A sync writes in bursts; wait for it to settle before drawing.
                     delay(SETTLE_MILLIS)
-                    suspendCatching { NextEventWidget().updateAll(context) }
+                    suspendCatching { redraw(context) }
                 }
         }
     }
 }
+
+private const val HORIZON_SECONDS = 14L * 24 * 3600
+
+/** A successful read; [event] is null when there is nothing to show. */
+internal data class NextEventRead(val event: EventEntity?)
+
+/**
+ * The next event of the signed-in site, read again on each of [redraws] and
+ * whenever the session or the [stored] events change; null when reading failed.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun nextEvents(
+    redraws: Flow<Int>,
+    session: Flow<SessionState?>,
+    stored: (from: Long, to: Long, orgId: String) -> Flow<List<EventEntity>>,
+    nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+): Flow<NextEventRead?> = redraws.flatMapLatest {
+    session.map { it?.orgId }.distinctUntilChanged().flatMapLatest { orgId ->
+        val now = nowSeconds()
+        if (orgId == null) {
+            flowOf(NextEventRead(null))
+        } else {
+            stored(now, now + HORIZON_SECONDS, orgId).map { NextEventRead(nextWidgetEvent(it, nowSeconds())) }
+        }
+    }
+        // The inner flow only: the next redraw reads again after a failure.
+        .map<NextEventRead, NextEventRead?> { it }
+        .catch { emit(null) }
+}.distinctUntilChanged()
 
 /** The event the widget shows: the soonest stored one that is neither cancelled nor over at [now]. */
 internal fun nextWidgetEvent(events: List<EventEntity>, now: Long): EventEntity? =
@@ -160,7 +216,7 @@ internal fun nextWidgetEvent(events: List<EventEntity>, now: Long): EventEntity?
 /** Draws [NextEventWidget] again; scheduled for the end of the event it shows. */
 class NextEventWidgetRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        suspendCatching { NextEventWidget().updateAll(applicationContext) }
+        suspendCatching { NextEventWidget.redraw(applicationContext) }
         return Result.success()
     }
 
