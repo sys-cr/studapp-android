@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-/** The calendar route as the app-connect contract defines it (`contract/user-events.md`). */
+/** The calendar route as the app-connect contract defines it. */
 class UserEventsClientTest {
 
     private val base = "https://studip.example.org/jsonapi.php/v1"
