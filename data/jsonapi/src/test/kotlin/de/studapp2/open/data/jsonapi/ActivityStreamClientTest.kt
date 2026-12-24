@@ -15,6 +15,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -73,7 +74,7 @@ class ActivityStreamClientTest {
             }
         }
         val acts = c.newSince(sinceEpochSeconds = 1_781_000_000, nowEpochSeconds = 1_781_400_000)
-        assertEquals(2, acts.size)
+        assertEquals(2, acts!!.size)
         assertEquals("a1", acts[0].id)
         assertEquals("c-9", acts[0].courseId)
         assertEquals("news", acts[0].activityType)
@@ -107,23 +108,36 @@ class ActivityStreamClientTest {
             }
         }
 
-        val acts = c.newSince(0, 1)
+        val acts = c.newSince(0, 1).orEmpty()
 
         assertEquals(listOf("other", "system"), acts.map { it.id })
         assertEquals(listOf("u2", null), acts.map { it.actorId })
     }
 
     @Test
-    fun `missing activitystream endpoint yields empty list`() = runTest {
+    fun `an answered request without activities is an empty list`() = runTest {
         val (c, _) = client { path, _ ->
-            if (path.endsWith("/users/me")) HttpStatusCode.OK to me else HttpStatusCode.NotFound to ""
+            HttpStatusCode.OK to if (path.endsWith("/users/me")) me else """{"data":[]}"""
         }
-        assertTrue(c.newSince(0, 1).isEmpty())
+        assertEquals(emptyList<Any>(), c.newSince(0, 1))
     }
 
     @Test
-    fun `no user id yields empty list`() = runTest {
+    fun `a request without a usable answer is told apart from nothing new`() = runTest {
+        for (answer in listOf(
+            HttpStatusCode.NotFound to "",
+            HttpStatusCode.InternalServerError to "",
+            HttpStatusCode.OK to "<html>",
+            HttpStatusCode.OK to """{"meta":{}}""",
+        )) {
+            val (c, _) = client { path, _ -> if (path.endsWith("/users/me")) HttpStatusCode.OK to me else answer }
+            assertNull(c.newSince(0, 1), "$answer")
+        }
+    }
+
+    @Test
+    fun `without a user id there is no answer`() = runTest {
         val (c, _) = client { _, _ -> HttpStatusCode.NotFound to "" }
-        assertTrue(c.newSince(0, 1).isEmpty())
+        assertNull(c.newSince(0, 1))
     }
 }

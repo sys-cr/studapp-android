@@ -18,8 +18,8 @@ import java.time.OffsetDateTime
  * (`filter[start]`/`filter[end]`) over all of the user's courses; explicitly NOT
  * the inperformant per-course-per-tool "Meine Veranstaltungen" icon path.
  *
- * Fail-soft: any error, missing endpoint (404) or parse failure → empty list, so
- * a background poll never crashes and simply produces no notification.
+ * Fail-soft: any error, missing endpoint (404) or unreadable answer → `null`, so
+ * a background poll never crashes and can ask for the same span again.
  */
 class ActivityStreamClient(private val jsonApiClient: JsonApiClient) {
 
@@ -27,11 +27,11 @@ class ActivityStreamClient(private val jsonApiClient: JsonApiClient) {
      * New activities in `[sinceEpochSeconds, nowEpochSeconds]` across the
      * authenticated user's courses, without the user's own actions. Resolves the
      * user id via `/users/me` first (the stream route needs the real id, not the
-     * literal "me").
+     * literal "me"). `null` when the site gave no usable answer, which is not
+     * the same as nothing new.
      */
-    suspend fun newSince(sinceEpochSeconds: Long, nowEpochSeconds: Long, limit: Int = 50): List<Activity> {
-        val userId = jsonApiClient.currentUserId()
-            ?: return emptyList()
+    suspend fun newSince(sinceEpochSeconds: Long, nowEpochSeconds: Long, limit: Int = 50): List<Activity>? {
+        val userId = jsonApiClient.currentUserId() ?: return null
 
         val obj = suspendCatching {
             jsonApiClient.getJsonObject(
@@ -42,9 +42,9 @@ class ActivityStreamClient(private val jsonApiClient: JsonApiClient) {
                     "page[limit]" to limit.toString(),
                 ),
             )
-        }.getOrNull() ?: return emptyList()
+        }.getOrNull() ?: return null
 
-        val data = obj["data"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
+        val data = obj["data"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return null
 
         return data.mapNotNull { element ->
             runCatching {
