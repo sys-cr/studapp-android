@@ -139,6 +139,40 @@ class EventsViewModelTest {
     }
 
     @Test
+    fun `a failed sync on an empty store is an error until a retry gets through`() = runTest {
+        coEvery { eventRepository.syncEvents("org") } throws IOException("offline")
+        val vm = viewModel()
+        backgroundScope.launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(EventsUiState.Error, vm.uiState.value)
+
+        coEvery { eventRepository.syncEvents("org") } returns Unit
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(EventsUiState.Loaded(emptyList()), vm.uiState.value)
+    }
+
+    @Test
+    fun `a failed sync keeps the stored sessions`() = runTest {
+        coEvery { eventRepository.syncEvents("org") } throws IOException("offline")
+        storedEvents = listOf(event("cached", start = at(10, 15), end = at(11, 45)))
+        val vm = viewModel(now = at(10, 30))
+        backgroundScope.launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(listOf("cached"), (vm.uiState.value as EventsUiState.Loaded).events.map { it.id })
+    }
+
+    @Test
+    fun `a jump to today is gone once the list took it`() = runTest {
+        val vm = viewModel()
+        vm.jumpToToday()
+        assertEquals(1, vm.jumpToday.value)
+        vm.jumpHandled()
+        assertEquals(0, vm.jumpToday.value)
+    }
+
+    @Test
     fun `stored sessions show at once while the sync runs`() = runTest {
         coEvery { eventRepository.syncEvents("org") } coAnswers { awaitCancellation() }
         storedEvents = listOf(event("cached", start = at(10, 15), end = at(11, 45)))

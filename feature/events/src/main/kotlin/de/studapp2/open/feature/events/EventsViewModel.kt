@@ -97,15 +97,26 @@ class EventsViewModel(
         _jumpToday.value++
     }
 
-    /** True while the events sync runs; an empty store then means "not there yet", not "none". */
-    private val eventsSyncing = MutableStateFlow(true)
+    /** The list took the request, so coming back to it does not scroll again. */
+    fun jumpHandled() {
+        _jumpToday.value = 0
+    }
+
+    private enum class EventsSync { RUNNING, DONE, FAILED }
+
+    /** Where the events sync stands: only after a complete one does an empty store mean "none". */
+    private val eventsSync = MutableStateFlow(EventsSync.RUNNING)
 
     // Cache first, like iOS: stored sessions show at once, and only an empty
-    // store waits for the sync with the loading state.
+    // store waits for the sync with the loading state or reports its failure.
     val uiState: StateFlow<EventsUiState> = flow { emit(eventListWindow(nowSec())) }
         .flatMapLatest { window -> repository.getEventsInRange(window.from, window.until, orgId) }
-        .combine(eventsSyncing) { events, syncing ->
-            if (events.isEmpty() && syncing) EventsUiState.Loading else EventsUiState.Loaded(events)
+        .combine(eventsSync) { events, sync ->
+            when {
+                events.isNotEmpty() || sync == EventsSync.DONE -> EventsUiState.Loaded(events)
+                sync == EventsSync.RUNNING -> EventsUiState.Loading
+                else -> EventsUiState.Error
+            }
         }
         .catch { emit(EventsUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventsUiState.Loading)
@@ -156,9 +167,9 @@ class EventsViewModel(
     }
 
     private suspend fun syncEvents() {
-        eventsSyncing.value = true
-        suspendCatching { repository.syncEvents(orgId) }
-        eventsSyncing.value = false
+        eventsSync.value = EventsSync.RUNNING
+        val result = suspendCatching { repository.syncEvents(orgId) }
+        eventsSync.value = if (result.isSuccess) EventsSync.DONE else EventsSync.FAILED
     }
 
     fun refresh() {

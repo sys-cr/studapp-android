@@ -42,7 +42,6 @@
     <string name="events_save_pdf">Save schedule as PDF …</string>
     <string name="events_print">Print schedule …</string>
     <string name="event_detail_back">Events</string>
-    <string name="event_detail_open_course">Open course</string>
     <string name="event_detail_ongoing">Happening now</string>
     <string name="event_detail_past">Already past</string>
     <string name="events_day_today">Today</string>

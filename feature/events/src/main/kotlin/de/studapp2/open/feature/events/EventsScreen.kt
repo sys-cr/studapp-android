@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +52,9 @@ import de.studapp2.open.ui.components.StudAppSemesterPicker
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import java.time.LocalDate
+
+/** Names [EventsContent] in the state holder of [EventsScreen]. */
+private const val EVENTS_CONTENT_KEY = "events"
 
 /** Top-level switch: personal appointment list vs. recurring timetable. */
 private enum class EventsTab { LIST, TIMETABLE }
@@ -91,6 +95,8 @@ fun EventsScreen(
     val selectedPlaces by produceState(emptyList<EventPlace>(), selectedEvent?.id) {
         value = selectedEvent?.let { viewModel.places(it) }.orEmpty()
     }
+    // Keeps the tab and the scroll position while the detail covers the list.
+    val listStates = rememberSaveableStateHolder()
     selectedEvent?.let { ev ->
         BackHandler { selectedEventId = null }
         EventDetailScreen(
@@ -130,34 +136,37 @@ fun EventsScreen(
     // The block whose course colour is being picked.
     var colorSlot by remember { mutableStateOf<ScheduleSlot?>(null) }
 
-    EventsContent(
-        state = state,
-        schedule = EventsSchedule(
-            slots = slots,
-            semesters = semesters,
-            selectedSemester = selectedSemester,
-            courseAccents = courseAccents,
-            status = scheduleStatus,
-        ),
-        showPast = showPast,
-        jumpTrigger = jumpTrigger,
-        actions = EventsActions(
-            onRefresh = viewModel::refresh,
-            onEventClick = { selectedEventId = it.id },
-            onSlotTap = resolveSlotTap(events, onOpenCourse) { selectedEventId = it.id },
-            onSlotColor = { colorSlot = it },
-            onSemesterSelect = { viewModel.selectSemester(it.id) },
-            onJumpToday = viewModel::jumpToToday,
-            onTogglePast = viewModel::toggleShowPast,
-            onSubscribe = { showSubscribe = true },
-            // The entries stay in the menu as on iOS; with nothing to hand over they do nothing.
-            onExport = { exportEventsToCalendar(context, events) },
-            onSavePdf = { exportSchedulePdf(context, scheduleTitle, slots, scheduleLabels) },
-            onPrint = { printSchedule(context, scheduleTitle, slots, scheduleLabels) },
-            onSettings = onOpenSettings,
-        ),
-        modifier = modifier,
-    )
+    listStates.SaveableStateProvider(EVENTS_CONTENT_KEY) {
+        EventsContent(
+            state = state,
+            schedule = EventsSchedule(
+                slots = slots,
+                semesters = semesters,
+                selectedSemester = selectedSemester,
+                courseAccents = courseAccents,
+                status = scheduleStatus,
+            ),
+            showPast = showPast,
+            jumpTrigger = jumpTrigger,
+            actions = EventsActions(
+                onRefresh = viewModel::refresh,
+                onEventClick = { selectedEventId = it.id },
+                onSlotTap = resolveSlotTap(events, onOpenCourse) { selectedEventId = it.id },
+                onSlotColor = { colorSlot = it },
+                onSemesterSelect = { viewModel.selectSemester(it.id) },
+                onJumpToday = viewModel::jumpToToday,
+                onJumpHandled = viewModel::jumpHandled,
+                onTogglePast = viewModel::toggleShowPast,
+                onSubscribe = { showSubscribe = true },
+                // The entries stay in the menu as on iOS; with nothing to hand over they do nothing.
+                onExport = { exportEventsToCalendar(context, events) },
+                onSavePdf = { exportSchedulePdf(context, scheduleTitle, slots, scheduleLabels) },
+                onPrint = { printSchedule(context, scheduleTitle, slots, scheduleLabels) },
+                onSettings = onOpenSettings,
+            ),
+            modifier = modifier,
+        )
+    }
     SlotColorSheet(
         slot = colorSlot,
         accents = courseAccents,
@@ -213,6 +222,7 @@ data class EventsActions(
     val onSavePdf: () -> Unit,
     val onPrint: () -> Unit,
     val onSettings: (() -> Unit)?,
+    val onJumpHandled: () -> Unit = {},
 )
 
 /**
@@ -295,6 +305,7 @@ private fun EventsModeContent(
                 onRefresh = actions.onRefresh,
                 onTogglePast = actions.onTogglePast,
                 onEventClick = actions.onEventClick,
+                onJumpHandled = actions.onJumpHandled,
             ),
         )
         EventsTab.TIMETABLE -> {
