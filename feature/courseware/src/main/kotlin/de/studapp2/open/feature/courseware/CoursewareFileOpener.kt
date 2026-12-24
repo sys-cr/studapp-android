@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.courseware.CoursewareFileKind
+import de.studapp2.open.core.util.RunningKeys
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FilterOutputStream
@@ -50,6 +51,9 @@ internal fun rememberCoursewareFileOpener(
 ): (String, CoursewareFileKind?) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // A second tap neither asks nor downloads again while the first one is on its way.
+    val checks = remember { RunningKeys() }
+    val downloads = remember { RunningKeys() }
     var pending by remember { mutableStateOf<Pair<FileRef, CoursewareFileKind?>?>(null) }
     val messages = FileMessages(
         loading = stringResource(R.string.courseware_file_loading),
@@ -62,14 +66,12 @@ internal fun rememberCoursewareFileOpener(
 
     fun download(file: FileRef, kind: CoursewareFileKind?) {
         scope.launch {
-            launch { snackbar.showSnackbar(messages.loading, duration = SnackbarDuration.Short) }
-            val outcome = downloadAndOpen(context, viewModel, file, kind)
+            val outcome = downloads.runOnce(file.id) {
+                launch { snackbar.showSnackbar(messages.loading, duration = SnackbarDuration.Short) }
+                downloadAndOpen(context, viewModel, file, kind)
+            } ?: return@launch
             snackbar.currentSnackbarData?.dismiss()
-            when (outcome) {
-                FileOutcome.Opened -> Unit
-                FileOutcome.NoViewer -> snackbar.showSnackbar(messages.noViewer, duration = SnackbarDuration.Long)
-                FileOutcome.Failed -> snackbar.showSnackbar(messages.failed, duration = SnackbarDuration.Long)
-            }
+            snackbar.report(outcome, messages)
         }
     }
 
@@ -87,7 +89,7 @@ internal fun rememberCoursewareFileOpener(
 
     return { fileId, kind ->
         scope.launch {
-            when (val check = viewModel.checkFile(fileId, kind)) {
+            when (val check = checks.runOnce(fileId) { viewModel.checkFile(fileId, kind) }) {
                 is CoursewareFileCheck.Ready -> download(check.file, kind)
                 is CoursewareFileCheck.Confirm -> pending = check.file to kind
                 else -> snackbar.report(check, messages, onOpenWeb)
@@ -96,13 +98,26 @@ internal fun rememberCoursewareFileOpener(
     }
 }
 
-/** Tells why a file did not open; a file too large for the app offers the web. */
+/** Tells what kept a downloaded file from opening; nothing when it opened. */
+private suspend fun SnackbarHostState.report(outcome: FileOutcome, messages: FileMessages) {
+    when (outcome) {
+        FileOutcome.Opened -> Unit
+        FileOutcome.NoViewer -> showSnackbar(messages.noViewer, duration = SnackbarDuration.Long)
+        FileOutcome.Failed -> showSnackbar(messages.failed, duration = SnackbarDuration.Long)
+    }
+}
+
+/**
+ * Tells why a file did not open; a file too large for the app offers the web.
+ * Null stands for a tap while the file was already being checked.
+ */
 private suspend fun SnackbarHostState.report(
-    check: CoursewareFileCheck,
+    check: CoursewareFileCheck?,
     messages: FileMessages,
     onOpenWeb: () -> Unit,
 ) {
     when (check) {
+        null -> Unit
         CoursewareFileCheck.TooLarge -> {
             val result = showSnackbar(messages.tooLarge, messages.openInBrowser, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) onOpenWeb()
