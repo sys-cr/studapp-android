@@ -4,9 +4,13 @@
 
 package de.studapp2.open.feature.files
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -31,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +58,7 @@ internal sealed interface CapturePhase {
     data class Recognised(val text: String) : CapturePhase
     data object Writing : CapturePhase
     data object NoCamera : CapturePhase
+    data object CameraDenied : CapturePhase
     data object Failed : CapturePhase
     data object RecogniseFailed : CapturePhase
     data object NoText : CapturePhase
@@ -76,6 +82,10 @@ internal class DocumentCapture(
     private val context: Context,
     photoPaths: List<String>,
     pendingPath: String?,
+    private val uriFor: (File) -> Uri = { file ->
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    },
+    private val writePdf: (List<File>, File) -> Boolean = ::writeScanPdf,
 ) {
     private val photos = photoPaths.map(::File).filter { it.exists() }.toMutableList()
     private var pending: File? = pendingPath?.let(::File)
@@ -83,6 +93,9 @@ internal class DocumentCapture(
 
     /** Hands a target URI to the camera; set by [rememberDocumentCapture]. */
     internal var launchCamera: (Uri) -> Unit = {}
+
+    /** Asks for the camera permission; the answer comes back through [onPermissionResult]. */
+    internal var requestCameraPermission: () -> Unit = {}
     internal var scope: CoroutineScope? = null
     internal var onFile: (Uri) -> Unit = {}
 
@@ -102,12 +115,31 @@ internal class DocumentCapture(
         val file = File(scanDir(), "page-${System.nanoTime()}.jpg")
         pending = file
         phase = CapturePhase.Capturing
+        // The app declares the camera permission for its QR scanner, and Android
+        // then refuses the camera app's intent as long as it is not granted.
+        val state = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
+        if (state == PackageManager.PERMISSION_GRANTED) openCamera(file) else requestCameraPermission()
+    }
+
+    /** The person's answer to the permission request of [takeNextPage]. */
+    fun onPermissionResult(granted: Boolean) {
+        val file = pending ?: return
+        if (granted) openCamera(file) else stopCapturing(CapturePhase.CameraDenied)
+    }
+
+    private fun openCamera(file: File) {
         try {
-            launchCamera(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
+            launchCamera(uriFor(file))
         } catch (_: ActivityNotFoundException) {
-            pending = null
-            phase = CapturePhase.NoCamera
+            stopCapturing(CapturePhase.NoCamera)
+        } catch (_: SecurityException) {
+            stopCapturing(CapturePhase.CameraDenied)
         }
+    }
+
+    private fun stopCapturing(reason: CapturePhase) {
+        pending = null
+        phase = reason
     }
 
     /** Result of the camera: [saved] is false when the user backed out of it. */
@@ -126,16 +158,19 @@ internal class DocumentCapture(
         scope.launch {
             val pdf = withContext(Dispatchers.IO) {
                 val target = File(scanDir(), scanFileName("pdf", System.currentTimeMillis()))
-                runCatching { writeScanPdf(pages, target) }.getOrDefault(false).let { ok -> target.takeIf { ok } }
+                val written = runCatching { writePdf(pages, target) }.getOrDefault(false)
+                if (!written) target.delete()
+                target.takeIf { written }
+            }
+            // Without a PDF the photos are all there is; they stay for another try.
+            if (pdf == null) {
+                phase = CapturePhase.Failed
+                return@launch
             }
             pages.forEach { it.delete() }
             photos.clear()
-            if (pdf == null) {
-                phase = CapturePhase.Failed
-            } else {
-                phase = CapturePhase.Idle
-                onFile(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf))
-            }
+            phase = CapturePhase.Idle
+            onFile(uriFor(pdf))
         }
     }
 
@@ -174,7 +209,7 @@ internal class DocumentCapture(
             pages.forEach { it.delete() }
             photos.clear()
             phase = CapturePhase.Idle
-            onFile(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
+            onFile(uriFor(file))
         }
     }
 
@@ -219,8 +254,14 @@ internal fun rememberDocumentCapture(scope: CoroutineScope, onFile: (Uri) -> Uni
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         capture.onPhotoResult(saved)
     }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // An answer that arrives with a recreated screen comes before the effect below.
+        capture.launchCamera = { uri -> camera.launch(uri) }
+        capture.onPermissionResult(granted)
+    }
     SideEffect {
         capture.launchCamera = { uri -> camera.launch(uri) }
+        capture.requestCameraPermission = { permission.launch(Manifest.permission.CAMERA) }
         capture.scope = scope
         capture.onFile = onFile
     }
@@ -235,11 +276,20 @@ internal fun DocumentCaptureDialog(capture: DocumentCapture) {
         CapturePhase.Recognising -> WorkingDialog(R.string.files_scan_recognising)
         is CapturePhase.Recognised -> RecognisedDialog(capture, phase.text)
         CapturePhase.Writing -> WorkingDialog(R.string.files_scan_writing)
+        CapturePhase.CameraDenied -> CameraDeniedDialog(onDismiss = capture::acknowledge)
+        CapturePhase.Idle, CapturePhase.Capturing -> Unit
+        else -> FailureStep(capture, phase)
+    }
+}
+
+@Composable
+private fun FailureStep(capture: DocumentCapture, phase: CapturePhase) {
+    when (phase) {
         CapturePhase.NoCamera -> FailureDialog(capture, R.string.files_scan_no_camera)
         CapturePhase.Failed -> FailureDialog(capture, R.string.files_scan_failed)
         CapturePhase.RecogniseFailed -> FailureDialog(capture, R.string.files_scan_recognise_failed)
         CapturePhase.NoText -> FailureDialog(capture, R.string.files_scan_no_text)
-        CapturePhase.Idle, CapturePhase.Capturing -> Unit
+        else -> Unit
     }
 }
 
@@ -298,6 +348,33 @@ private fun WorkingDialog(@StringRes title: Int) {
         text = { CircularProgressIndicator() },
         confirmButton = {},
     )
+}
+
+/** The camera permission is missing; it can be given in the app's system settings. */
+@Composable
+private fun CameraDeniedDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.files_scan_camera_denied_title)) },
+        text = { Text(stringResource(R.string.files_scan_camera_denied)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                openAppSettings(context)
+            }) { Text(stringResource(R.string.files_scan_camera_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.files_scan_close)) } },
+    )
+}
+
+/** The app's own page in the system settings, where the camera permission is switched. */
+private fun openAppSettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    )
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Something did not work; [message] says what. */

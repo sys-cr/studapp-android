@@ -39,7 +39,6 @@
     <string name="files_expand_more">Mehr laden</string>
     <string name="files_save">In „Downloads“ sichern</string>
     <string name="files_save_done">In „Downloads“ gesichert</string>
-    <string name="files_more_actions">Weitere Aktionen für %1$s</string>
     <string name="files_preview_title">Dateivorschau</string>
     <string name="files_preview_loading">Datei wird geladen …</string>
     <string name="files_preview_loading_a11y">Datei wird geladen</string>
@@ -50,7 +49,6 @@
     <string name="files_preview_close">Schließen</string>
     <string name="files_download_failed">Datei konnte nicht geladen werden.</string>
     <string name="files_download_retry">Erneut versuchen</string>
-    <string name="files_download_loading">Datei wird geladen …</string>
     <string name="files_download_saved">In „Downloads“ gespeichert.</string>
     <string name="files_open_no_app">Keine App zum Öffnen dieses Dateityps gefunden.</string>
     <string name="files_download_channel_name">Downloads</string>
@@ -77,6 +75,9 @@
     <string name="files_scan_writing">Datei wird erstellt …</string>
     <string name="files_scan_failed_title">Scannen nicht möglich</string>
     <string name="files_scan_no_camera">Auf diesem Gerät ist keine Kamera-App verfügbar.</string>
+    <string name="files_scan_camera_denied_title">Kein Zugriff auf die Kamera</string>
+    <string name="files_scan_camera_denied">Zum Fotografieren braucht die App Zugriff auf die Kamera. Du kannst den Kamerazugriff in den Einstellungen erlauben.</string>
+    <string name="files_scan_camera_settings">Einstellungen öffnen</string>
     <string name="files_scan_failed">Aus den Fotos ließ sich kein PDF erstellen. Versuche es erneut.</string>
     <string name="files_scan_recognise">Text erkennen</string>
     <string name="files_scan_recognising">Text wird gelesen …</string>

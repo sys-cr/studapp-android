@@ -61,12 +61,12 @@ class ScanPdfWriterTest {
     }
 
     @Test
-    fun anUnreadablePhotoIsSkippedAndNothingReadableMeansNoPdf() {
+    fun anUnreadablePhotoMeansNoPdf() {
         val broken = File(dir, "broken.jpg").apply { writeText("not an image") }
         val target = File(dir, "out.pdf")
 
         assertFalse(writeScanPdf(listOf(broken), target))
+        assertFalse(writeScanPdf(listOf(photo("c.jpg", 800, 1000), broken), target))
         assertFalse(target.exists())
-        assertTrue(writeScanPdf(listOf(broken, photo("c.jpg", 800, 1000)), target))
     }
 }
