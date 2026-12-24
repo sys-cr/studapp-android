@@ -173,6 +173,26 @@ class CoursesViewModelTest {
     }
 
     @Test
+    fun `taught courses missing after an offline start are read once the server answers`() = runTest {
+        coEvery { courses.teachingCourseIds(ORG) } returns emptySet()
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(emptySet<String>(), vm.teachingCourseIds.value)
+
+        coEvery { courses.teachingCourseIds(ORG) } returns setOf("c-taught")
+        coEvery { courses.courseLecturers("c-taught") } returns listOf(mockk())
+        vm.loadCourseExtras("c-taught")
+        advanceUntilIdle()
+        assertEquals(setOf("c-taught"), vm.teachingCourseIds.value)
+
+        // A later failure reads as empty and takes nothing away.
+        coEvery { courses.teachingCourseIds(ORG) } returns emptySet()
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(setOf("c-taught"), vm.teachingCourseIds.value)
+    }
+
+    @Test
     fun `blank input sends nothing`() = runTest {
         val vm = viewModel()
         vm.submitComposer(isMassMail = true, courseId = "c1", title = " ", body = "Text", expiresAt = null)

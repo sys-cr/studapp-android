@@ -27,6 +27,7 @@ import de.studapp2.open.core.repository.SemesterRepository
 import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.core.util.suspendCatching
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +47,7 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val upcomingEvents: List<Event> = emptyList(),
     val topAnnouncements: List<Announcement> = emptyList(),
+    /** Every stored course: the current one is looked up by the next session. */
     val courses: List<Course> = emptyList(),
     val topMessages: List<Message> = emptyList(),
     val recentFiles: List<FileRef> = emptyList(),
@@ -67,7 +69,7 @@ class HomeViewModel(
     private val orgId: String,
     private val eventRepository: EventRepository,
     private val announcementRepository: AnnouncementRepository,
-    courseRepository: CourseRepository,
+    private val courseRepository: CourseRepository,
     semesterRepository: SemesterRepository,
     private val appPreferences: AppPreferences,
     private val messageRepository: MessageRepository,
@@ -192,7 +194,7 @@ class HomeViewModel(
         HomeUiState(
             upcomingEvents = events.take(ListWindow.HOME),
             topAnnouncements = announcements.newest,
-            courses = courses.take(4),
+            courses = courses,
             topMessages = messages.newest,
             recentFiles = files,
             totalUnreadAnnouncements = announcements.total,
@@ -206,6 +208,8 @@ class HomeViewModel(
     private val teachingState = MutableStateFlow<Set<String>>(emptySet())
     val teachingCourseIds: StateFlow<Set<String>> = teachingState.asStateFlow()
 
+    private var identityJob: Job? = null
+
     init {
         // The widgets' data (events, announcements, messages, courses) is pulled
         // by the cold-start bootstrap and read back through the Room flows above –
@@ -213,19 +217,35 @@ class HomeViewModel(
         // the identity and the first files, which the bootstrap leaves out, are
         // fetched here.
         viewModelScope.launch { firstFiles.run() }
-        viewModelScope.launch {
-            val profile = suspendCatching { userRepository.fetchProfile(orgId) }.getOrNull()
-            currentUserIdState.value = profile?.id
-            profileState.value = profile
-        }
-        viewModelScope.launch {
-            teachingState.value = suspendCatching { courseRepository.teachingCourseIds(orgId) }.getOrDefault(emptySet())
-        }
+        loadIdentity()
         viewModelScope.launch {
             // Registry gate: without the `mensa` feature no tile, so no request to OpenMensa.
             mensaProviderState.value = suspendCatching { organizationRepository.getOrganizationById(orgId) }
                 .getOrNull()?.enabledMensaProvider
         }
+    }
+
+    /** Who is signed in and what they teach. A failed read never takes away what is known. */
+    private fun loadIdentity() {
+        if (identityJob?.isActive == true) return
+        identityJob = viewModelScope.launch {
+            launch {
+                suspendCatching { userRepository.fetchProfile(orgId) }.getOrNull()?.let {
+                    currentUserIdState.value = it.id
+                    profileState.value = it
+                }
+            }
+            launch {
+                suspendCatching { courseRepository.teachingCourseIds(orgId) }.getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { teachingState.value = it }
+            }
+        }
+    }
+
+    /** Reads the identity again while it is unknown, e.g. after an offline start. */
+    fun loadIdentityIfMissing() {
+        if (profileState.value == null) loadIdentity()
     }
 
     /** Pins a course (keeps insertion order, de-duplicates). */
@@ -249,6 +269,7 @@ class HomeViewModel(
         viewModelScope.launch {
             // Not waited for: a crawl over every course takes a while.
             viewModelScope.launch { firstFiles.run() }
+            loadIdentity()
             _refreshing.value = true
             reloadTick.update { it + 1 }
             suspendCatching { eventRepository.syncEvents(orgId) }

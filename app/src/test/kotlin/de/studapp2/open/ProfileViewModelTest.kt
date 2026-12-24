@@ -111,6 +111,26 @@ class ProfileViewModelTest {
         coVerify(exactly = 2) { users.fetchProfile(ORG, true) }
     }
 
+    @Test
+    fun `returning reads again only while the server has not answered`() = runTest(dispatcher) {
+        coEvery { users.storedProfile(ORG) } returns STORED
+        coEvery { users.fetchProfile(ORG, true) } returns null
+        val vm = ProfileViewModel(ORG, users)
+        // The first read is still running.
+        vm.loadIfMissing()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { users.fetchProfile(ORG, true) }
+
+        coEvery { users.fetchProfile(ORG, true) } returns LIVE
+        vm.loadIfMissing()
+        advanceUntilIdle()
+        assertEquals(LIVE, vm.profile.value)
+
+        vm.loadIfMissing()
+        advanceUntilIdle()
+        coVerify(exactly = 2) { users.fetchProfile(ORG, true) }
+    }
+
     private companion object {
         const val ORG = "org"
         val STORED = UserProfile("u1", "dev", "Dev Student", "Dev", "Student", null, null, setOf("autor"), ORG)

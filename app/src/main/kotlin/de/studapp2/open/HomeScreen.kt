@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.HomeWidgetSetting
@@ -85,6 +86,11 @@ fun HomeScreen(
     val pinned by viewModel.pinnedCourses.collectAsStateWithLifecycle()
     val teaching by viewModel.teachingCourseIds.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.loadIdentityIfMissing()
+        onPauseOrDispose { }
+    }
 
     // Widget order + visibility, persisted in AppPreferences.
     val prefs: AppPreferences = org.koin.compose.koinInject()

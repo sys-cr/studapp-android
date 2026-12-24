@@ -308,11 +308,19 @@ class CoursesViewModel(
             viewModelScope.launch {
                 val loaded = suspendCatching { courseRepository.courseLecturers(courseId) }.getOrDefault(emptyList())
                 _lecturers.value = CourseLecturers(courseId, loaded)
+                // The server answers: ask once more for what an offline start could not learn.
+                if (loaded.isNotEmpty() && !teachingAnswered) {
+                    teachingAnswered = true
+                    loadTeaching()
+                }
             },
         )
     }
 
-    /** Course ids where the user teaches . Loaded once. */
+    /** Whether the taught courses were asked for while the server was known to answer. */
+    private var teachingAnswered = false
+
+    /** Course ids where the user teaches. */
     private val teachingState = MutableStateFlow<Set<String>>(emptySet())
     val teachingCourseIds: StateFlow<Set<String>> = teachingState
 
@@ -321,9 +329,15 @@ class CoursesViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
-        viewModelScope.launch {
-            teachingState.value = suspendCatching { courseRepository.teachingCourseIds(orgId) }.getOrDefault(emptySet())
-        }
+        viewModelScope.launch { loadTeaching() }
+    }
+
+    /** Reads the taught courses. A failed read comes back empty and never takes away known ones. */
+    private suspend fun loadTeaching() {
+        val teaching = suspendCatching { courseRepository.teachingCourseIds(orgId) }.getOrDefault(emptySet())
+        if (teaching.isEmpty()) return
+        teachingAnswered = true
+        teachingState.value = teaching
     }
 
     fun isTeaching(courseId: String): Boolean = courseId in teachingState.value
@@ -438,6 +452,7 @@ class CoursesViewModel(
     }
 
     fun refresh() {
+        viewModelScope.launch { loadTeaching() }
         viewModelScope.launch {
             val semId = selectedSemester.value?.id ?: ""
             suspendCatching { courseRepository.syncCoursesForSemester(semId, orgId) }
@@ -449,6 +464,7 @@ class CoursesViewModel(
 
     /** Pull-to-refresh for the course-detail screen: course metadata + its news. */
     fun refreshCourseDetail() {
+        viewModelScope.launch { loadTeaching() }
         viewModelScope.launch {
             _detailRefreshing.value = true
             val semId = selectedSemester.value?.id ?: ""

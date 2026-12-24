@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.UserProfile
 import de.studapp2.open.ui.components.StudAppProfilePicture
@@ -60,6 +61,10 @@ fun ProfileCard(
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.loadIfMissing()
+        onPauseOrDispose { }
+    }
     val p = profile
     when {
         p != null -> LoadedProfileCard(

@@ -302,6 +302,43 @@ class CatalogueViewModelTest {
         assertFalse(vm.isMember.value)
     }
 
+    @Test
+    fun `a late membership answer does not land on the course opened next`() = runTest {
+        val answers = ArrayDeque(listOf(CompletableDeferred<Set<String>?>(), CompletableDeferred()))
+        val (first, second) = answers.toList()
+        coEvery { courses.enrolledCourseIds(ORG) } coAnswers { answers.removeFirst().await() }
+        val vm = viewModel()
+        vm.refreshMembership("c1")
+        advanceUntilIdle()
+        vm.clearMembership()
+        vm.refreshMembership("c2")
+        advanceUntilIdle()
+
+        first.complete(setOf("c1"))
+        advanceUntilIdle()
+        assertFalse(vm.isMember.value)
+
+        second.complete(setOf("c2"))
+        advanceUntilIdle()
+        assertTrue(vm.isMember.value)
+    }
+
+    @Test
+    fun `a retry after an offline start loads the semesters too and scopes the tree`() = runTest {
+        coEvery { repository.semesters(ORG) } returns emptyList()
+        val vm = viewModel()
+        vm.ensureTreeLoaded()
+        advanceUntilIdle()
+        assertTrue(vm.semesters.value.isEmpty())
+
+        coEvery { repository.semesters(ORG) } returns listOf(current, next)
+        vm.retryTree()
+        advanceUntilIdle()
+
+        assertEquals(listOf(current, next), vm.semesters.value)
+        assertEquals("s-next", vm.selectedSemesterId.value)
+    }
+
     private fun course(id: String) = Course(
         id = id,
         number = null,

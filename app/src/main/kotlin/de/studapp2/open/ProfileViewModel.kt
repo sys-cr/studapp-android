@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.UserProfile
 import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,19 +32,32 @@ class ProfileViewModel(
     private val _loading = MutableStateFlow(true)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
+    private var loadJob: Job? = null
+
+    /** Whether the shown profile was read from the server. */
+    private var isLive = false
+
     init {
         load()
     }
 
+    /** Reads again unless the server has answered or is being asked, e.g. after an offline start. */
+    fun loadIfMissing() {
+        if (!isLive && loadJob?.isActive != true) load()
+    }
+
     /** Shows the stored profile, then reads `/users/me` live: the user is looking straight at this data. */
     fun load() {
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _loading.value = true
             if (_profile.value == null) {
                 _profile.value = suspendCatching { userRepository.storedProfile(orgId) }.getOrNull()
             }
             suspendCatching { userRepository.fetchProfile(orgId, refresh = true) }.getOrNull()
-                ?.let { _profile.value = it }
+                ?.let {
+                    _profile.value = it
+                    isLive = true
+                }
             _loading.value = false
         }
     }
