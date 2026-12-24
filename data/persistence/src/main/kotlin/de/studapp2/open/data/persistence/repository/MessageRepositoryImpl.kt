@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 
 class MessageRepositoryImpl(
     private val dao: MessageDao,
@@ -63,12 +64,13 @@ class MessageRepositoryImpl(
         } else {
             emptySet()
         }
-        deltaSync.run(
+        val complete = deltaSync.run(
             orgId = orgId,
             resource = SyncResource.MESSAGES,
             fetch = { filter -> fetchBoxes(userId, orgId, filter, known) },
             apply = { items, reconcile -> if (reconcile) dao.reconcile(orgId, items) else dao.insertAll(items) },
         )
+        if (!complete && dao.getAllIds(orgId).isEmpty()) throw IOException("mailbox not read")
         return userId
     }
 

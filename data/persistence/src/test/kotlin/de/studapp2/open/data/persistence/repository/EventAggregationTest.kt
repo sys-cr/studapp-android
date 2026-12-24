@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.io.IOException
 
 /**
  * Locks down the event aggregation: lecture dates live in `courses/{id}/events`,
@@ -121,7 +123,7 @@ class EventAggregationTest {
             ),
         )
 
-        repo.syncEvents("org")
+        assertThrows<IOException> { repo.syncEvents("org") }
 
         assertEquals(setOf("g1", "e1"), captured.captured.map { it.id }.toSet())
         // The fetch is incomplete, so the failed course's cached events must survive.

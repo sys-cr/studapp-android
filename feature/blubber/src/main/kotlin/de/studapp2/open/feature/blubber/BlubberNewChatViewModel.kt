@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.UserProfile
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.blubber.BlubberConversationService
 import de.studapp2.open.data.sync.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.data.sync.blubber.BlubberStartResult
@@ -65,7 +66,8 @@ class BlubberNewChatViewModel(
         }
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MILLIS)
-            _state.value = _state.value.copy(candidates = userRepository.searchUsers(query, orgId))
+            val found = suspendCatching { userRepository.searchUsers(query, orgId) }.getOrDefault(emptyList())
+            _state.value = _state.value.copy(candidates = found)
         }
     }
 

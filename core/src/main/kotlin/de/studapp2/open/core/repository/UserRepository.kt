@@ -20,6 +20,9 @@ interface UserRepository {
      */
     suspend fun storedProfile(orgId: String): UserProfile?
 
-    /** Full-text user search (`GET /users?filter[search]=`, min 3 chars) for the message composer. */
+    /**
+     * Full-text user search (`GET /users?filter[search]=`, min 3 chars) for the
+     * message composer. Throws when the search fails.
+     */
     suspend fun searchUsers(query: String, orgId: String): List<UserProfile>
 }

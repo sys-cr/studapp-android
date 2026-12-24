@@ -21,6 +21,7 @@ import de.studapp2.open.data.persistence.toCourseEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 class CourseRepositoryImpl(
     private val courseDao: CourseDao,
@@ -48,7 +49,7 @@ class CourseRepositoryImpl(
 
     override suspend fun syncCoursesForSemester(semesterId: String, orgId: String) {
         // Stud.IP scopes courses under the real user id; "me" 404s on sub-routes.
-        val userId = jsonApiClient.currentUserId() ?: return
+        val userId = jsonApiClient.currentUserId() ?: throw IOException("user id not resolved")
         val fresh = mutableListOf<CourseEntity>()
         jsonApiClient.paginate("/users/$userId/courses", extraParams = courseListParams(semesterId)) { res ->
             res.toCourseEntity(orgId, semesterId.ifBlank { null })

@@ -36,7 +36,8 @@ interface MessageRepository {
      * the two separate routes (`/users/{id}/inbox` + `/users/{id}/outbox`) and
      * merged; the inbox/sent/unread split happens client-side by comparing each
      * message's sender against the returned user id. The outbox is best-effort –
-     * an instance without an outbox route degrades to inbox-only.
+     * an instance without an outbox route degrades to inbox-only. Throws when
+     * the mailbox could not be read and none of it is stored.
      */
     suspend fun syncMessages(orgId: String): String?
 

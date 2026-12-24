@@ -6,13 +6,16 @@ package de.studapp2.open.data.persistence.repository
 
 import de.studapp2.open.core.domain.AnnouncementEditResult
 import de.studapp2.open.core.domain.LecturerSendResult
+import de.studapp2.open.core.domain.Semester
 import de.studapp2.open.core.domain.UploadDocument
 import de.studapp2.open.core.repository.FileTreeSyncSession
+import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.persistence.dao.AnnouncementDao
 import de.studapp2.open.data.persistence.dao.CourseDao
 import de.studapp2.open.data.persistence.dao.EventDao
 import de.studapp2.open.data.persistence.dao.FileDao
 import de.studapp2.open.data.persistence.dao.MessageDao
+import de.studapp2.open.data.persistence.dao.ScheduleDao
 import de.studapp2.open.data.persistence.sync.DeltaSyncRunner
 import de.studapp2.open.data.persistence.sync.SyncResource
 import de.studapp2.open.data.persistence.sync.SyncStamp
@@ -24,14 +27,19 @@ import de.studapp2.open.data.testing.assertCancellationPropagates
 import de.studapp2.open.data.testing.assertSurvives
 import de.studapp2.open.data.testing.recordingFake
 import de.studapp2.open.data.testing.thrownUnder
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.io.ByteArrayInputStream
+import java.io.IOException
 
 /**
  * The repositories that talk to Stud.IP, against every [TransportFault].
@@ -67,7 +75,7 @@ class RepositoryFaultToleranceTest {
         val server = FaultyServer(fault)
         val repo = MessageRepositoryImpl(dao.instance, server.client(), deltaSync)
 
-        assertSurvives(fault) { repo.syncMessages(ORG) }
+        thrownUnder(fault) { repo.syncMessages(ORG) }
         assertNull(assertSurvives(fault) { repo.fetchMessageBody("m1") })
         assertTrue(assertSurvives(fault) { repo.sendCourseMassMail("c1", "S", "B") } is LecturerSendResult.Failed)
         assertEquals(fault.acceptedByServer, assertSurvives(fault) { repo.sendMessage("u2", "S", "B") })
@@ -109,7 +117,7 @@ class RepositoryFaultToleranceTest {
         val dao = recordingFake<EventDao>()
         val repo = EventRepositoryImpl(dao.instance, FaultyServer(fault).client(), deltaSync, EnrolledCourseIdsCache())
 
-        assertSurvives(fault) { repo.syncEvents(ORG) }
+        assertNotNull(thrownUnder(fault) { repo.syncEvents(ORG) }, "a failed run looked complete")
         assertSurvives(fault) { repo.syncCourseEvents("c1", ORG) }
 
         assertCacheUntouched(fault, dao)
@@ -162,7 +170,7 @@ class RepositoryFaultToleranceTest {
         thrownUnder(fault) { repo.syncCourseRoot("c1", ORG) }
         thrownUnder(fault) { repo.syncUserRoot(ORG) }
         thrownUnder(fault) { repo.syncFolder("f1", "c1", ORG) }
-        assertSurvives(fault) { repo.syncCourseFilesPreview("c1", ORG) }
+        assertNotNull(thrownUnder(fault) { repo.syncCourseFilesPreview("c1", ORG) }, "a failed crawl looked complete")
         val uploaded = assertSurvives(fault) { repo.uploadFile("f1", "c1", document(), ORG) }
 
         assertEquals(fault.acceptedByServer, uploaded)
@@ -179,6 +187,25 @@ class RepositoryFaultToleranceTest {
                 .syncCourseFilesPreview("c1", ORG, force = false)
         }
         assertTrue(session.claim(session.key(ORG, "c1"), force = false), "the cancelled crawl kept its claim")
+    }
+
+    @Test
+    fun `an unresolved user is a failure, not an empty answer`() = runTest {
+        val client = mockk<JsonApiClient> { coEvery { currentUserId() } returns null }
+        val semester = Semester("s1", "s1", "s1", 0, 1, isCurrent = true, visible = true, orgId = ORG)
+
+        assertThrows<IOException> {
+            FileRepositoryImpl(recordingFake<FileDao>().instance, client, FileTreeSyncSession()).syncUserRoot(ORG)
+        }
+        assertThrows<IOException> {
+            ScheduleRepositoryImpl(recordingFake<ScheduleDao>().instance, client).syncSchedule(ORG, semester)
+        }
+        assertThrows<IOException> {
+            EventRepositoryImpl(recordingFake<EventDao>().instance, client, deltaSync).syncEvents(ORG)
+        }
+        assertThrows<IOException> {
+            CourseRepositoryImpl(recordingFake<CourseDao>().instance, client).syncCoursesForSemester("s1", ORG)
+        }
     }
 
     @Test

@@ -15,7 +15,10 @@ interface EventRepository {
     /** Observes the cached events of one course. */
     fun getEventsForCourse(courseId: String, orgId: String): Flow<List<Event>>
 
-    /** Fetches the user's events from the server into the cache. */
+    /**
+     * Fetches the user's events from the server into the cache. Throws when a
+     * part of them could not be fetched; what arrived is stored all the same.
+     */
     suspend fun syncEvents(orgId: String)
 
     /** Pulls a single course's events (`/courses/{id}/events`) into the cache (CourseDetail Ablaufplan). */

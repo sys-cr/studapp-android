@@ -46,12 +46,13 @@ class DeltaSyncRunner(
     private val fullReconcileIntervalMillis: Long? = null,
 ) {
 
+    /** Runs the sync of [resource]; false when a part of it could not be fetched. */
     suspend fun <T> run(
         orgId: String,
         resource: SyncResource,
         fetch: suspend (filter: Map<String, String>) -> SyncBatch<T>,
         apply: suspend (items: List<T>, reconcile: Boolean) -> Unit,
-    ) {
+    ): Boolean {
         val startedAt = clock()
         val prior = store?.read(orgId, resource)
         val since = deltaSince(prior, startedAt, resource)
@@ -69,8 +70,8 @@ class DeltaSyncRunner(
 
         apply(batch.items, full && !batch.failed)
 
-        val next = nextStamp(prior, startedAt, full, batch.failed, rejected) ?: return
-        store?.write(orgId, resource, next)
+        nextStamp(prior, startedAt, full, batch.failed, rejected)?.let { store?.write(orgId, resource, it) }
+        return !batch.failed
     }
 
     /** The `updated_since` start for a delta fetch, or null when a full fetch is due. */

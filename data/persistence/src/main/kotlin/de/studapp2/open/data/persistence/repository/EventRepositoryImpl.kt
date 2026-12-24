@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 
@@ -76,19 +77,21 @@ class EventRepositoryImpl(
      * live in the per-course feeds, so a global-only sync left "Heute"/the
      * timetable near-empty. Per-course pulls run in parallel + capped,
      * best-effort per course (mirrors iOS). Incremental via [DeltaSyncRunner];
-     * only a complete full fetch deletes.
+     * only a complete full fetch deletes. What arrived is stored even when a
+     * part failed; the failure is then thrown.
      */
     override suspend fun syncEvents(orgId: String) {
         val route = userEventsRoute(orgId)
         if (route != null && syncFromCalendarRoute(route, orgId)) return
         // Events are scoped under the real user id; "me" 404s on sub-routes.
-        val userId = jsonApiClient.currentUserId() ?: return
-        deltaSync.run(
+        val userId = jsonApiClient.currentUserId() ?: throw IOException("user id not resolved")
+        val complete = deltaSync.run(
             orgId = orgId,
             resource = SyncResource.EVENTS,
             fetch = { filter -> fetchAggregated(userId, orgId, filter) },
             apply = { items, reconcile -> if (reconcile) dao.reconcile(orgId, items) else upsert(items) },
         )
+        if (!complete) throw IOException("events fetched in part")
     }
 
     private suspend fun fetchAggregated(
@@ -159,6 +162,7 @@ class EventRepositoryImpl(
         if (colorGroups.isNotEmpty()) {
             courseDao?.let { courses -> suspendCatching { courses.setServerColorGroups(orgId, colorGroups) } }
         }
+        if (outcomes.any { it is WindowOutcome.Failed }) throw IOException("calendar fetched in part")
         return true
     }
 

@@ -32,6 +32,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Collections
@@ -235,7 +237,7 @@ class UserEventsSyncTest {
             }
         }
 
-        repo.syncEvents(ORG)
+        assertThrows<IOException> { repo.syncEvents(ORG) }
 
         coVerify(exactly = 0) { dao.reconcile(any(), any()) }
         coVerify { dao.insertAll(match { list -> list.map { it.id } == listOf("d1") }) }

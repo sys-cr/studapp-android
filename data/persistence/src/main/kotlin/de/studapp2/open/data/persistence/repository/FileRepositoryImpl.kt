@@ -99,7 +99,8 @@ class FileRepositoryImpl(
         if (!treeSession.claim(key, force)) return
         var crawled = false
         try {
-            crawled = suspendCatching { syncCourseTree(courseId, orgId) }.isSuccess
+            syncCourseTree(courseId, orgId)
+            crawled = true
         } finally {
             // Also when the person leaves the screen halfway.
             if (!crawled) treeSession.release(key)
@@ -162,7 +163,7 @@ class FileRepositoryImpl(
         // Personal files live under the real user id; cache them under the
         // synthetic PERSONAL_FILES_COURSE_ID so the course-scoped browser reuses
         // the same tree drill-down + file-ref logic.
-        val userId = jsonApiClient.currentUserId() ?: return
+        val userId = jsonApiClient.currentUserId() ?: throw IOException("user id not resolved")
         val fresh = jsonApiClient.withNegotiatedPageSize { size ->
             val rows = mutableListOf<FolderEntity>()
             jsonApiClient.paginate("/users/$userId/folders", pageSize = size) { res ->
