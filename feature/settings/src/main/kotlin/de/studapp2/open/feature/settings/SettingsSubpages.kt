@@ -106,6 +106,7 @@ fun NotificationSettingsScreen(
                 onCheckedChange = actions.onNotificationsChange,
                 enabled = state.backgroundSyncEnabled,
             )
+            if (state.notificationsRefused) PermissionRefusedNote("settings.notifications.refused")
         }
         SessionRemindersGroup(state, actions)
     }
@@ -135,15 +136,19 @@ private fun SessionRemindersGroup(state: SettingsUiState, actions: SettingsPrefe
                 modifier = Modifier.testTag("settings.reminders.lead"),
             )
         }
-        if (state.sessionRemindersRefused) {
-            Text(
-                stringResource(R.string.settings_reminders_refused),
-                style = MaterialTheme.typography.labelMedium,
-                color = studAppColors().dangerOnSurface,
-                modifier = Modifier.padding(bottom = Spacing.xs).testTag("settings.reminders.refused"),
-            )
-        }
+        if (state.sessionRemindersRefused) PermissionRefusedNote("settings.reminders.refused")
     }
+}
+
+/** Why a switch stayed off: the system does not allow the app to notify. */
+@Composable
+private fun PermissionRefusedNote(tag: String) {
+    Text(
+        stringResource(R.string.settings_reminders_refused),
+        style = MaterialTheme.typography.labelMedium,
+        color = studAppColors().dangerOnSurface,
+        modifier = Modifier.padding(bottom = Spacing.xs).testTag(tag),
+    )
 }
 
 /** "30 minutes before" for a lead time. */

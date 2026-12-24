@@ -296,9 +296,11 @@ private fun rememberPreferenceActions(
     viewModel: SettingsViewModel?,
     onFollowLanguageChange: ((Boolean) -> Unit)?,
 ): SettingsPreferenceActions {
-    val requestNotifications = rememberNotificationRequest { granted -> viewModel?.setNotifications(granted) }
-    val requestReminders = rememberNotificationRequest { granted ->
-        viewModel?.setSessionReminders(granted, requested = true)
+    val requestNotifications = rememberNotificationRequest { granted, requested ->
+        viewModel?.setNotifications(granted, requested)
+    }
+    val requestReminders = rememberNotificationRequest { granted, requested ->
+        viewModel?.setSessionReminders(granted, requested)
     }
     val storeFollowLanguage: (Boolean) -> Unit = { viewModel?.setFollowLanguage(it) }
     return SettingsPreferenceActions(
@@ -653,16 +655,16 @@ private fun SettingsDialogs(
  * denial keeps the switch off (mirrors the iOS permission flow).
  */
 @Composable
-private fun rememberNotificationRequest(store: (Boolean) -> Unit): (Boolean) -> Unit {
+private fun rememberNotificationRequest(store: (enabled: Boolean, requested: Boolean) -> Unit): (Boolean) -> Unit {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { store(it) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { store(it, true) }
     return { enable ->
         when {
-            !enable -> store(false)
+            !enable -> store(false, false)
             ContextCompat.checkSelfPermission(
                 context,
                 android.Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED -> store(true)
+            ) == PackageManager.PERMISSION_GRANTED -> store(true, true)
             else -> launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
