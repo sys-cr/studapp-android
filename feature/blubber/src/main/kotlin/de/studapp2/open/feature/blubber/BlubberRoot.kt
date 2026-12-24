@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 /**
  * The chat surface: the conversation list, with a channel on top of it.
  *
@@ -21,6 +22,7 @@ import androidx.compose.ui.res.stringResource
  * so it would be asking the server for something nobody can see – and the
  * channel is already polling for itself. On the way back the list re-reads
  * the local store, so the unread counts are right the moment it reappears.
+ * Neither polls while the app is in the background.
  *
  * @param viewModels Builds the screen models; supplied where the app's dependencies live.
  * @param onClose Leaves the chat surface.
@@ -42,9 +44,9 @@ fun BlubberRoot(
         listViewModel.start()
         onDispose { listViewModel.stop() }
     }
-    DisposableEffect(openThreadId) {
+    LifecycleStartEffect(listViewModel, openThreadId) {
         if (openThreadId != null) listViewModel.stop() else listViewModel.resume()
-        onDispose { }
+        onStopOrDispose { listViewModel.stop() }
     }
     BackHandler(enabled = openThreadId == null, onBack = onClose)
 

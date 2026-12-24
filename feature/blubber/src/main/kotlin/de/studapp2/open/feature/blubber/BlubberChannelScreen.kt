@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.ContentReport
 import de.studapp2.open.core.domain.blubber.BlubberComment
@@ -60,6 +61,7 @@ import de.studapp2.open.core.domain.blubber.BlubberRange
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.domain.blubber.BlubberTimelineRow
 import de.studapp2.open.ui.components.StudAppEmptyState
+import de.studapp2.open.ui.components.StudAppErrorState
 import de.studapp2.open.ui.components.StudAppHidePersonDialog
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.blubber.BlubberComposer
@@ -103,6 +105,10 @@ fun BlubberChannelScreen(
         viewModel.open()
         onDispose { if (context.findActivity()?.isChangingConfigurations != true) viewModel.close() }
     }
+    LifecycleStartEffect(viewModel) {
+        viewModel.resume()
+        onStopOrDispose { viewModel.pause() }
+    }
     BackHandler(onBack = onBack)
 
     BlubberChannelContent(
@@ -136,6 +142,7 @@ fun BlubberChannelScreen(
             onLoadOlder = viewModel::loadOlder,
             onFillGap = viewModel::fillGap,
             onScrollTargetConsumed = viewModel::consumeScrollTarget,
+            onRetryLoad = viewModel::retryLoad,
         ),
         rowCallbacks = BlubberRowCallbacks(
             onEdit = viewModel::beginEdit,
@@ -243,6 +250,12 @@ private fun BlubberChannelBody(
             title = stringResource(R.string.blubber_channel_unavailable_title),
             description = stringResource(R.string.blubber_channel_unavailable_desc),
         )
+        state.rows.isEmpty() && state.loadFailed -> StudAppErrorState(
+            title = stringResource(R.string.blubber_list_error_title),
+            message = stringResource(R.string.blubber_list_error_message),
+            retryLabel = stringResource(R.string.blubber_retry),
+            onRetry = actions.onRetryLoad,
+        )
         state.rows.isEmpty() && state.hasLoadedOnce -> StudAppEmptyState(
             icon = Icons.Outlined.Forum,
             title = stringResource(R.string.blubber_channel_empty_title),
@@ -348,9 +361,11 @@ private fun BlubberTimelineList(
 ) {
     val listState = rememberLazyListState()
     val rows = state.rows
+    val offersOlder = !state.historyExhausted && state.hasLoadedOnce
     BlubberTimelinePositioning(
         listState = listState,
         rows = rows,
+        rowsBefore = if (offersOlder) 1 else 0,
         hasLoadedOnce = state.hasLoadedOnce,
         scrollTarget = scrollTarget,
         onScrollTargetConsumed = actions.onScrollTargetConsumed,
@@ -367,7 +382,7 @@ private fun BlubberTimelineList(
         contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.m),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        if (!state.historyExhausted && state.hasLoadedOnce) {
+        if (offersOlder) {
             item(key = "load-older") {
                 BlubberGapRow(
                     title = stringResource(R.string.blubber_channel_load_older),
@@ -395,11 +410,14 @@ private fun BlubberTimelineList(
  * end when there is none - and stays there afterwards. A later message only
  * follows the reader when they are already at the end; otherwise reading
  * further up would be yanked away with every poll.
+ *
+ * @param rowsBefore List items above the first of [rows], such as the one that loads older messages.
  */
 @Composable
 private fun BlubberTimelinePositioning(
     listState: LazyListState,
     rows: List<BlubberTimelineRow>,
+    rowsBefore: Int,
     hasLoadedOnce: Boolean,
     scrollTarget: String?,
     onScrollTargetConsumed: () -> Unit,
@@ -409,12 +427,13 @@ private fun BlubberTimelinePositioning(
     BlubberOpenPosition(
         listState = listState,
         rows = rows,
+        rowsBefore = rowsBefore,
         ready = hasLoadedOnce && !positioned,
         onPositioned = { positioned = true },
         onReachedEnd = onReachedEnd,
     )
-    BlubberFollowNewMessages(listState, rows, positioned, onReachedEnd)
-    BlubberJumpToTarget(listState, rows, scrollTarget, onScrollTargetConsumed)
+    BlubberFollowNewMessages(listState, rows, rowsBefore, positioned, onReachedEnd)
+    BlubberJumpToTarget(listState, rows, rowsBefore, scrollTarget, onScrollTargetConsumed)
 }
 
 /** Opens the channel at the first unseen message, or at its end. */
@@ -422,6 +441,7 @@ private fun BlubberTimelinePositioning(
 private fun BlubberOpenPosition(
     listState: LazyListState,
     rows: List<BlubberTimelineRow>,
+    rowsBefore: Int,
     ready: Boolean,
     onPositioned: () -> Unit,
     onReachedEnd: () -> Unit,
@@ -430,7 +450,7 @@ private fun BlubberOpenPosition(
         if (!ready || rows.isEmpty()) return@LaunchedEffect
         onPositioned()
         val unreadIndex = rows.indexOfFirst { it is BlubberTimelineRow.UnreadDivider }
-        listState.scrollToItem(if (unreadIndex >= 0) unreadIndex else rows.lastIndex)
+        listState.scrollToItem(rowsBefore + if (unreadIndex >= 0) unreadIndex else rows.lastIndex)
         if (unreadIndex < 0) onReachedEnd()
     }
 }
@@ -440,6 +460,7 @@ private fun BlubberOpenPosition(
 private fun BlubberFollowNewMessages(
     listState: LazyListState,
     rows: List<BlubberTimelineRow>,
+    rowsBefore: Int,
     positioned: Boolean,
     onReachedEnd: () -> Unit,
 ) {
@@ -447,8 +468,8 @@ private fun BlubberFollowNewMessages(
     LaunchedEffect(lastKey) {
         if (!positioned || lastKey == null) return@LaunchedEffect
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@LaunchedEffect
-        if (lastVisible < rows.lastIndex - 1) return@LaunchedEffect
-        listState.animateScrollToItem(rows.lastIndex)
+        if (lastVisible < rowsBefore + rows.lastIndex - 1) return@LaunchedEffect
+        listState.animateScrollToItem(rowsBefore + rows.lastIndex)
         onReachedEnd()
     }
 }
@@ -458,13 +479,14 @@ private fun BlubberFollowNewMessages(
 private fun BlubberJumpToTarget(
     listState: LazyListState,
     rows: List<BlubberTimelineRow>,
+    rowsBefore: Int,
     scrollTarget: String?,
     onScrollTargetConsumed: () -> Unit,
 ) {
     LaunchedEffect(scrollTarget) {
         val target = scrollTarget ?: return@LaunchedEffect
         val index = rows.indexOfFirst { it.key == target }
-        if (index >= 0) listState.animateScrollToItem(index)
+        if (index >= 0) listState.animateScrollToItem(rowsBefore + index)
         onScrollTargetConsumed()
     }
 }
