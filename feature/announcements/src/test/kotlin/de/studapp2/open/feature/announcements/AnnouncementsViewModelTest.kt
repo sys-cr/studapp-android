@@ -46,11 +46,36 @@ class AnnouncementsViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
+    private var synced = true
+
+    private fun viewModel() = AnnouncementsViewModel(repository, courses, ORG, hasSynced = { synced })
+
+    @Test
+    fun `an empty store is loading, then an error while the server was never reached`() = runTest {
+        synced = false
+        every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
+        val gate = CompletableDeferred<Unit>()
+        coEvery { repository.syncAnnouncements(ORG) } coAnswers { gate.await() }
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(AnnouncementsUiState.Loading, vm.uiState.value)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(AnnouncementsUiState.Error, vm.uiState.value)
+
+        coEvery { repository.syncAnnouncements(ORG) } answers { synced = true }
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(AnnouncementsUiState.Loaded(emptyList()), vm.uiState.value)
+    }
+
     @Test
     fun `the cached page is shown`() = runTest {
         val item = news("a1")
         every { repository.getAnnouncements(ORG, ListWindow.PAGE) } returns flowOf(listOf(item))
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
@@ -60,7 +85,7 @@ class AnnouncementsViewModelTest {
     @Test
     fun `a failing store is an error, not an empty list`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flow { throw IOException("disk") }
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
@@ -71,7 +96,7 @@ class AnnouncementsViewModelTest {
     fun `course titles are resolved for the cluster headers`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
         every { courses.getAllCourses(ORG) } returns flowOf(listOf(course("c1", "12345 Logik")))
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.courseTitles.collect {} }
         advanceUntilIdle()
 
@@ -82,7 +107,7 @@ class AnnouncementsViewModelTest {
     fun `a refresh that fails offline does not crash`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
         coEvery { repository.syncAnnouncements(ORG) } throws IOException("offline")
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
 
         vm.refresh()
         advanceUntilIdle()
@@ -95,7 +120,7 @@ class AnnouncementsViewModelTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
         val gate = CompletableDeferred<Unit>()
         coEvery { repository.syncAnnouncements(ORG) } coAnswers { gate.await() }
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
 
         vm.refresh()
         advanceUntilIdle()
@@ -109,7 +134,7 @@ class AnnouncementsViewModelTest {
     @Test
     fun `the selection is marked read in one write`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
 
         vm.markRead(listOf("a1", "a3"))
         vm.markRead(emptyList())
@@ -122,7 +147,7 @@ class AnnouncementsViewModelTest {
     @Test
     fun `marking read is handed to the store`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
 
         vm.markRead("a1")
         advanceUntilIdle()
@@ -140,7 +165,7 @@ class AnnouncementsViewModelTest {
         )
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(items)
         every { courses.getAllCourses(ORG) } returns flowOf(listOf(course("c1", "Klausurtraining")))
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.courseTitles.collect {} }
         advanceUntilIdle()
@@ -156,7 +181,7 @@ class AnnouncementsViewModelTest {
     @Test
     fun `mark all read without a filter covers the whole loaded list`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(listOf(news("a1"), news("a2")))
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
@@ -169,7 +194,7 @@ class AnnouncementsViewModelTest {
     @Test
     fun `mark all read with nothing unread in the filter writes nothing`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(listOf(news("a1", isRead = true), news("a2")))
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
@@ -183,7 +208,7 @@ class AnnouncementsViewModelTest {
     fun `a failing bulk mark does not crash`() = runTest {
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(listOf(news("a1")))
         coEvery { repository.markRead(any<Collection<String>>(), ORG) } throws IOException("disk")
-        val vm = AnnouncementsViewModel(repository, courses, ORG)
+        val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 

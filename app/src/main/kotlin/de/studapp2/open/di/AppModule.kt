@@ -98,6 +98,7 @@ import de.studapp2.open.data.persistence.repository.SemesterRepositoryImpl
 import de.studapp2.open.data.persistence.repository.UserRepositoryImpl
 import de.studapp2.open.data.persistence.sync.DeltaSyncRunner
 import de.studapp2.open.data.persistence.sync.RoomSyncStampStore
+import de.studapp2.open.data.persistence.sync.SyncResource
 import de.studapp2.open.data.persistence.sync.SyncStampStore
 import de.studapp2.open.data.sync.BootstrapSyncCoordinator
 import de.studapp2.open.data.sync.blubber.BlubberCommentEditor
@@ -611,6 +612,7 @@ val appModule = module {
             repository = get(parameters = { parametersOf(baseUrl, orgId) }),
             courseRepository = get(parameters = { parametersOf(baseUrl, orgId) }),
             orgId = orgId,
+            hasSynced = { get<SyncStampStore>().read(orgId, SyncResource.NEWS)?.lastSuccessAt != null },
         )
     }
 
