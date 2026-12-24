@@ -77,7 +77,7 @@ fun CourseDetailScreen(
     // cross-tab push may target a course outside the selected semester.
     val detailLookup by viewModel.detailCourse.collectAsStateWithLifecycle()
     val course = (state as? CoursesUiState.Loaded)?.courses?.find { it.id == courseId }
-        ?: (detailLookup as? CoursesViewModel.DetailCourse.Resolved)?.course
+        ?: detailLookup.courseWithId(courseId)
     val semesters by viewModel.semesters.collectAsStateWithLifecycle()
     val announcements by viewModel.courseAnnouncements(courseId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -95,6 +95,10 @@ fun CourseDetailScreen(
     // record itself is resolved from the loaded list.
     var openAnnouncementId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingAnnouncementId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Remembered before the announcement surface returns early, so going back
+    // from an announcement leads to the page it was opened from.
+    var composerMode by rememberSaveable { mutableStateOf<CoursesViewModel.ComposerMode?>(null) }
+    var page by rememberSaveable { mutableStateOf<CoursePageKind?>(null) }
     val shown = CourseAnnouncementSurface(
         nav = AnnouncementNav(
             openId = openAnnouncementId,
@@ -107,16 +111,15 @@ fun CourseDetailScreen(
         modifier = modifier,
     )
     if (shown) return
-    var composerMode by rememberSaveable { mutableStateOf<CoursesViewModel.ComposerMode?>(null) }
-    var page by rememberSaveable { mutableStateOf<CoursePageKind?>(null) }
     var showColorSheet by rememberSaveable { mutableStateOf(false) }
     var showCardsSheet by rememberSaveable { mutableStateOf(false) }
     val members by viewModel.members.collectAsStateWithLifecycle()
     // Lecturers see how many take part; the roster load serves the count.
     LaunchedEffect(courseId, isTeaching) { if (isTeaching) viewModel.loadMembers(courseId) }
     // A quick-action arriving from a Home pinned card auto-opens the matching
-    // surface. Upload routes to the course's files.
-    LaunchedEffect(courseId, pendingAction) {
+    // surface. Upload routes to the course's files and waits for the course.
+    LaunchedEffect(courseId, pendingAction, course?.id, detailLookup) {
+        if (!pendingAction.isReady(course, viewModel.detailCourse.value)) return@LaunchedEffect
         applyPendingAction(
             pendingAction = pendingAction,
             targets = PendingActionTargets(
@@ -125,7 +128,7 @@ fun CourseDetailScreen(
                 onOpenFiles = { course?.let { onOpenFiles(it.id, it.displayTitle) } },
             ),
         )
-        if (pendingAction != null) onActionConsumed()
+        onActionConsumed()
     }
     composerMode?.let { mode ->
         BackHandler { composerMode = null }
@@ -514,4 +517,15 @@ private fun CourseDetailNavStrip(
             )
         }
     }
+}
+
+/** The looked-up course, unless the lookup is open, found nothing or belongs to the course shown before. */
+private fun CoursesViewModel.DetailCourse.courseWithId(courseId: String): Course? =
+    (this as? CoursesViewModel.DetailCourse.Resolved)?.course?.takeIf { it.id == courseId }
+
+/** Whether there is a shortcut to follow; an upload needs [course] and waits while [lookup] is searching it. */
+private fun CourseQuickAction?.isReady(course: Course?, lookup: CoursesViewModel.DetailCourse): Boolean = when (this) {
+    null -> false
+    CourseQuickAction.Upload -> course != null || lookup !is CoursesViewModel.DetailCourse.Pending
+    else -> true
 }
