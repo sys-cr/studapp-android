@@ -24,6 +24,20 @@ class ExternalLinkSanitizerTest {
     }
 
     @Test
+    fun `a public second level is not the institution's domain`() {
+        assertTrue(ExternalLinkSanitizer.isAllowed("https://www.tuwien.ac.at/x", "studip.tuwien.ac.at"))
+        assertFalse(ExternalLinkSanitizer.isAllowed("https://www.univie.ac.at/x", "studip.tuwien.ac.at"))
+        assertFalse(ExternalLinkSanitizer.isAllowed("https://evil.co.uk/", "studip.example.co.uk"))
+        assertEquals("ac.at", ExternalLinkSanitizer.registrableDomain("ac.at"))
+    }
+
+    @Test
+    fun `an address matches only itself`() {
+        assertTrue(ExternalLinkSanitizer.isAllowed("https://10.0.0.1/x", "10.0.0.1"))
+        assertFalse(ExternalLinkSanitizer.isAllowed("https://192.168.0.1/x", "10.0.0.1"))
+    }
+
+    @Test
     fun `rejects http`() {
         assertFalse(ExternalLinkSanitizer.isAllowed("http://studip.uni-beispiel.de/", orgHost))
         assertFalse(ExternalLinkSanitizer.isSafe("http://studip.uni-beispiel.de/"))
