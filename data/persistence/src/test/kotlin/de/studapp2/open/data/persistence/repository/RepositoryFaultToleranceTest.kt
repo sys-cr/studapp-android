@@ -172,6 +172,16 @@ class RepositoryFaultToleranceTest {
     }
 
     @Test
+    fun `a cancelled file crawl gives its claim back`() = runTest {
+        val session = FileTreeSyncSession()
+        assertCancellationPropagates { client ->
+            FileRepositoryImpl(recordingFake<FileDao>().instance, client, session)
+                .syncCourseFilesPreview("c1", ORG, force = false)
+        }
+        assertTrue(session.claim(session.key(ORG, "c1"), force = false), "the cancelled crawl kept its claim")
+    }
+
+    @Test
     fun `a cancelled sync is not swallowed`() = runTest {
         assertCancellationPropagates { client ->
             MessageRepositoryImpl(recordingFake<MessageDao>().instance, client, deltaSync).syncMessages(ORG)

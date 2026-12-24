@@ -97,8 +97,13 @@ class FileRepositoryImpl(
         // per session is enough, since the previews render from the cache.
         val key = treeSession.key(orgId, courseId)
         if (!treeSession.claim(key, force)) return
-        val crawled = suspendCatching { syncCourseTree(courseId, orgId) }
-        if (crawled.isFailure) treeSession.release(key)
+        var crawled = false
+        try {
+            crawled = suspendCatching { syncCourseTree(courseId, orgId) }.isSuccess
+        } finally {
+            // Also when the person leaves the screen halfway.
+            if (!crawled) treeSession.release(key)
+        }
     }
 
     /**
