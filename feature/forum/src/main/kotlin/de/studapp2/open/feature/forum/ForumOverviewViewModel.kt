@@ -113,12 +113,16 @@ class ForumOverviewViewModel(
     private var results: Map<String, ForumSyncResult>? = null
     private var loadJob: Job? = null
 
+    /** Which courses to ask once the running load is through; null when nothing waits. */
+    private var waiting: ((Course) -> Boolean)? = null
+
     /** Asks every course again. */
     fun load() = loadCourses { true }
 
     /** Asks one course again, after one of its threads was read: that moved its counts. */
     fun reload(courseId: String) {
-        if (results == null) load() else loadCourses { it.id == courseId }
+        val firstLoadDue = results == null && loadJob?.isActive != true
+        if (firstLoadDue) load() else loadCourses { it.id == courseId }
     }
 
     fun onSearchChange(text: String) = change { it.copy(searchText = text) }
@@ -133,18 +137,31 @@ class ForumOverviewViewModel(
     }
 
     private fun loadCourses(isAsked: (Course) -> Boolean) {
-        if (loadJob?.isActive == true) return
+        if (loadJob?.isActive == true) {
+            val earlier = waiting
+            waiting = { course -> earlier?.invoke(course) == true || isAsked(course) }
+            return
+        }
         loadJob = viewModelScope.launch {
             _state.update { it.copy(isRefreshing = true) }
-            courses = forumCourses.current(orgId)
-            readStore()
-            show()
-            val answers = ask(courses.filter(isAsked))
-            results = (results.orEmpty() + answers).filterKeys { id -> courses.any { it.id == id } }
-            readStore()
+            var next: ((Course) -> Boolean)? = isAsked
+            while (next != null) {
+                loadOnce(next)
+                next = waiting
+                waiting = null
+            }
             _state.update { it.copy(isRefreshing = false) }
-            show()
         }
+    }
+
+    private suspend fun loadOnce(isAsked: (Course) -> Boolean) {
+        courses = forumCourses.current(orgId)
+        readStore()
+        show()
+        val answers = ask(courses.filter(isAsked))
+        results = (results.orEmpty() + answers).filterKeys { id -> courses.any { it.id == id } }
+        readStore()
+        show()
     }
 
     private suspend fun ask(asked: List<Course>): Map<String, ForumSyncResult> = coroutineScope {

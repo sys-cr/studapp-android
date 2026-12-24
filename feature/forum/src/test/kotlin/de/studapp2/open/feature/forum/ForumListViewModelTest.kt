@@ -56,13 +56,25 @@ class ForumListViewModelTest {
         coEvery { discussions.ofCourse(COURSE, ORG) } returns listOf(discussion())
 
         viewModel.load()
-        viewModel.load()
 
         assertEquals(listOf(THREAD), shown())
         assertTrue(viewModel.state.value.isRefreshing)
         answer.complete(ForumSyncResult.Synced)
         assertEquals(false, viewModel.state.value.isRefreshing)
         coVerify(exactly = 1) { syncService.syncDiscussions(COURSE, ORG) }
+    }
+
+    @Test
+    fun `refreshes asked for while loading are followed by exactly one more`() {
+        val answer = CompletableDeferred<ForumSyncResult>()
+        coEvery { syncService.syncDiscussions(COURSE, ORG) } coAnswers { answer.await() }
+
+        repeat(3) { viewModel.load() }
+        coVerify(exactly = 1) { syncService.syncDiscussions(COURSE, ORG) }
+        answer.complete(ForumSyncResult.Synced)
+
+        coVerify(exactly = 2) { syncService.syncDiscussions(COURSE, ORG) }
+        assertEquals(false, viewModel.state.value.isRefreshing)
     }
 
     @Test
