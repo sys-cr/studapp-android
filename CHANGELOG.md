@@ -120,6 +120,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   speichern, bleibt dein Text im Eingabefeld stehen und die App sagt es dir.
 - Beim Verbinden verdeckt die Tastatur das Adressfeld nicht mehr, und während
   der Anmeldung im Browser lässt sich dahinter nichts mehr antippen.
+- Nach dem Anmelden füllt sich die Kachel „Neuste Dateien“ auf der Startseite
+  von selbst, nicht erst nach dem Öffnen des Dateibereichs. Bis dahin steht
+  dort, dass die Dateien geladen werden.
 
 ## [1.0.3] – 2026-11-08
 
@@ -444,6 +447,9 @@ project follows [Semantic Versioning](https://semver.org/).
   stays in the input field and the app tells you.
 - While connecting, the keyboard no longer covers the address field, and
   nothing behind the browser sign-in can be tapped any more.
+- After signing in, the "Recent files" tile on the home screen fills on its
+  own, not only after the files section is opened. Until then it says that the
+  files are being loaded.
 
 ### [1.0.3] – 2026-11-08
 

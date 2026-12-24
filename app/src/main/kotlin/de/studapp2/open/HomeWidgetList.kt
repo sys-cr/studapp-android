@@ -129,7 +129,11 @@ private fun HomeWidgetByKey(
         )
         // Recent-files widget opens the dedicated overview (mirrors iOS), not the
         // course-list Files tab.
-        WIDGET_FILES -> RecentFilesHomeWidget(files = state.recentFiles, onClick = callbacks.onNavigateToRecentFiles)
+        WIDGET_FILES -> RecentFilesHomeWidget(
+            files = state.recentFiles,
+            loading = state.loadingFiles,
+            onClick = callbacks.onNavigateToRecentFiles,
+        )
         WIDGET_MENSA -> mensaWidget()
         WIDGET_BLUBBER -> blubberWidget()
         WIDGET_PINNED -> pinnedCourses()
