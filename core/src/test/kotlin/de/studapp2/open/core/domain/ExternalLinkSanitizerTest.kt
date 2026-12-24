@@ -11,16 +11,16 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ExternalLinkSanitizerTest {
-    private val orgHost = "studip.uni-beispiel.de"
+    private val orgHost = "studip.example.org"
 
     @Test
     fun `accepts https on the org domain`() {
-        assertTrue(ExternalLinkSanitizer.isAllowed("https://studip.uni-beispiel.de/x", orgHost))
+        assertTrue(ExternalLinkSanitizer.isAllowed("https://studip.example.org/x", orgHost))
     }
 
     @Test
     fun `accepts https on a sibling subdomain`() {
-        assertTrue(ExternalLinkSanitizer.isAllowed("https://qis.uni-beispiel.de/q", orgHost))
+        assertTrue(ExternalLinkSanitizer.isAllowed("https://qis.example.org/q", orgHost))
     }
 
     @Test
@@ -39,8 +39,8 @@ class ExternalLinkSanitizerTest {
 
     @Test
     fun `rejects http`() {
-        assertFalse(ExternalLinkSanitizer.isAllowed("http://studip.uni-beispiel.de/", orgHost))
-        assertFalse(ExternalLinkSanitizer.isSafe("http://studip.uni-beispiel.de/"))
+        assertFalse(ExternalLinkSanitizer.isAllowed("http://studip.example.org/", orgHost))
+        assertFalse(ExternalLinkSanitizer.isSafe("http://studip.example.org/"))
     }
 
     @Test
@@ -50,7 +50,7 @@ class ExternalLinkSanitizerTest {
 
     @Test
     fun `rejects embedded credentials`() {
-        val url = "https://user:secret@studip.uni-beispiel.de/"
+        val url = "https://user:secret@studip.example.org/"
         assertFalse(ExternalLinkSanitizer.isSafe(url))
         assertFalse(ExternalLinkSanitizer.isAllowed(url, orgHost))
     }
@@ -65,8 +65,8 @@ class ExternalLinkSanitizerTest {
     @Test
     fun `allowedLinks drops foreign and suppresses mensa`() {
         val links = listOf(
-            ExternalLink(ExternalLinkType.Mensa, url = "https://uni-beispiel.de/mensa"),
-            ExternalLink(ExternalLinkType.Homepage, url = "https://uni-beispiel.de/"),
+            ExternalLink(ExternalLinkType.Mensa, url = "https://example.org/mensa"),
+            ExternalLink(ExternalLinkType.Homepage, url = "https://example.org/"),
             ExternalLink(ExternalLinkType.Other, url = "https://evil.example.com/"),
         )
         val suppressed = ExternalLinkSanitizer.allowedLinks(links, orgHost, suppressMensa = true)

@@ -152,25 +152,25 @@ class BlubberSnapshotTest {
     /** The iOS sample conversation: a gap, two read messages, the divider, three new ones. */
     private fun conversation(): List<BlubberTimelineRow> = listOf(
         BlubberTimelineRow.Gap(BlubberRange(from = at(DAYS_119), to = at(DAYS_100))),
-        foreign("c1", "Loretta Textor", "Hat jemand die Folien von <strong>Kapitel 4</strong> schon?", 180),
+        foreign("c1", "Lena Testfeld", "Hat jemand die Folien von <strong>Kapitel 4</strong> schon?", 180),
         own("c2", "Liegen im Dateibereich unter <em>Materialien</em>.", minutesAgo = 170),
         BlubberTimelineRow.UnreadDivider(3),
         foreign(
             "c3",
-            "Alfred Mitschke",
+            "Alex Muster",
             "Danke! Übungsblatt 3, Aufgabe 2(b) ist kniffliger als gedacht:" +
                 "<ul><li>Induktion</li><li>Randfall n = 0</li></ul>",
             45,
         ),
         foreign(
             "c4",
-            "Traugott Loos",
+            "Timo Beispiel",
             "Treffen wir uns Mittwoch im Lernraum? <a href=\"https://studip.example.org/\">Raumplan</a>",
             30,
         ),
         foreign(
             "c5",
-            "Alfred Mitschke",
+            "Alex Muster",
             "Bei mir läuft's so, vielleicht hilft euch das auch." +
                 "<img src=\"https://$HOST/sendfile.php?id=1\">",
             5,
