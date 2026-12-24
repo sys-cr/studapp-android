@@ -48,6 +48,6 @@ class DocIdTest {
         assertEquals(DocId.Root, DocId.parse(null))
         assertEquals(DocId.Root, DocId.parse(""))
         assertEquals(DocId.Root, DocId.parse("bogus"))
-        assertEquals(DocId.Root, DocId.parse("courseonly-one-field"))
+        assertEquals(DocId.Root, DocId.parse("course\u001Fonly-one-field"))
     }
 }
