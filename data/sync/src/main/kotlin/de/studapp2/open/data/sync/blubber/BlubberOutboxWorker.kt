@@ -17,8 +17,10 @@ import de.studapp2.open.data.jsonapi.holdingProblemNotices
 import de.studapp2.open.data.persistence.blubberAuthors
 import de.studapp2.open.data.persistence.toBlubberComment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
@@ -83,7 +85,8 @@ class BlubberOutboxWorker(
                 holdingProblemNotices(failed = { rejected -> rejected }) { deliver(next) }
             }
         } finally {
-            drainingLock.withLock { draining.remove(orgId) }
+            // Also when cancelled: a mark left behind would stop the outbox until the app restarts.
+            withContext(NonCancellable) { drainingLock.withLock { draining.remove(orgId) } }
         }
     }
 
