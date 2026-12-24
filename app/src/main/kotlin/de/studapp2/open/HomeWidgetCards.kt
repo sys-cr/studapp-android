@@ -128,12 +128,13 @@ internal fun MessagesHomeWidget(
 @Composable
 internal fun RecentFilesHomeWidget(
     files: List<FileRef>,
+    loading: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = studAppColors()
     StudAppBlock(title = stringResource(R.string.home_files), onClick = onClick) {
         if (files.isEmpty()) {
-            EmptyLine(stringResource(R.string.home_files_empty))
+            EmptyLine(stringResource(if (loading) R.string.home_files_loading else R.string.home_files_empty))
             return@StudAppBlock
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {

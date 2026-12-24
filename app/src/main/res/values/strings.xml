@@ -91,7 +91,8 @@
     <string name="home_messages">Neuste Nachrichten</string>
     <string name="home_messages_empty">Keine neuen Nachrichten.</string>
     <string name="home_files">Neuste Dateien</string>
-    <string name="home_files_empty">Keine zuletzt geöffneten Dateien.</string>
+    <string name="home_files_empty">Noch keine Dateien.</string>
+    <string name="home_files_loading">Dateien werden geladen …</string>
     <string name="profile_role_autor">Studierende:r</string>
     <string name="profile_role_tutor">Tutor:in</string>
     <string name="profile_role_dozent">Lehrende:r</string>

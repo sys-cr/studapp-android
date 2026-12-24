@@ -49,6 +49,8 @@ data class HomeUiState(
     val courses: List<Course> = emptyList(),
     val topMessages: List<Message> = emptyList(),
     val recentFiles: List<FileRef> = emptyList(),
+    /** True while the first files are fetched; the empty tile then says so. */
+    val loadingFiles: Boolean = false,
     // Total unread counts across the whole org/inbox – drive the widget
     // header overflow badges (shown only when more unread than the 3 rows).
     val totalUnreadAnnouncements: Int = 0,
@@ -129,27 +131,34 @@ class HomeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
+     * Courses of the semester Stud.IP flags `is-current`; the app does not guess
+     * one, so without it the list is empty.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val currentSemesterCourses: Flow<List<Course>> = semesterRepository.getVisibleSemesters(orgId)
+        .map { semesters -> semesters.firstOrNull { it.isCurrent }?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { semesterId ->
+            if (semesterId == null) {
+                flowOf(emptyList())
+            } else {
+                courseRepository.getCoursesForSemester(semesterId, orgId)
+            }
+        }
+
+    private val firstFiles = FirstFilesSync(orgId, fileRepository, appPreferences, currentSemesterCourses)
+
+    /**
      * Candidate list for the pin editor: the courses of the current semester
      * plus every study group, plus any still-pinned course from another
      * semester so it can be unpinned there. Independent of the semester browsed
      * in the Courses tab – the membership read keeps a course filed under each
      * semester that lists it.
      *
-     * The current semester is the one Stud.IP flags `is-current`; the app does
-     * not guess one. Without it the editor offers study groups and pins only.
+     * Without a current semester the editor offers study groups and pins only.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
     val pinCandidates: StateFlow<CourseSections> = combine(
-        semesterRepository.getVisibleSemesters(orgId)
-            .map { semesters -> semesters.firstOrNull { it.isCurrent }?.id }
-            .distinctUntilChanged()
-            .flatMapLatest { semesterId ->
-                if (semesterId == null) {
-                    flowOf(emptyList())
-                } else {
-                    courseRepository.getCoursesForSemester(semesterId, orgId)
-                }
-            },
+        currentSemesterCourses,
         courseRepository.getStudyGroups(orgId),
         pinnedCachedCourses,
         ::pinCandidateSections,
@@ -190,17 +199,20 @@ class HomeViewModel(
             totalUnreadMessages = messages.total,
             courseColorGroups = courses.associate { it.id to it.colorGroup },
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.combine(firstFiles.running) { state, loading -> state.copy(loadingFiles = loading) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     /** Course ids the current user teaches – drives the lecturer quick-action strip. */
     private val teachingState = MutableStateFlow<Set<String>>(emptySet())
     val teachingCourseIds: StateFlow<Set<String>> = teachingState.asStateFlow()
 
     init {
-        // Only the identity is resolved here. The widgets' data (events,
-        // announcements, messages, courses) is pulled by the cold-start
-        // bootstrap and read back through the Room flows above – syncing it
-        // again from this view model just doubled every request.
+        // The widgets' data (events, announcements, messages, courses) is pulled
+        // by the cold-start bootstrap and read back through the Room flows above –
+        // syncing it again from this view model just doubled every request. Only
+        // the identity and the first files, which the bootstrap leaves out, are
+        // fetched here.
+        viewModelScope.launch { firstFiles.run() }
         viewModelScope.launch {
             val profile = suspendCatching { userRepository.fetchProfile(orgId) }.getOrNull()
             currentUserIdState.value = profile?.id
@@ -232,9 +244,11 @@ class HomeViewModel(
         }
     }
 
-    /** Pull-to-refresh: re-pulls events, news and the inbox (matching iOS coverage). */
+    /** Pull-to-refresh: re-pulls events, news and the inbox, and the files while there are none. */
     fun refresh() {
         viewModelScope.launch {
+            // Not waited for: a crawl over every course takes a while.
+            viewModelScope.launch { firstFiles.run() }
             _refreshing.value = true
             reloadTick.update { it + 1 }
             suspendCatching { eventRepository.syncEvents(orgId) }
