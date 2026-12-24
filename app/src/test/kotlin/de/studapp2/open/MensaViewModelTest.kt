@@ -12,7 +12,9 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -63,6 +65,21 @@ class MensaViewModelTest {
     private val wednesday = LocalDate.of(2026, 9, 16)
     private val monday = LocalDate.of(2026, 9, 14)
     private val nextMonday = LocalDate.of(2026, 9, 21)
+
+    @Test
+    fun `the day changes at midnight`() = runTest {
+        val vm = vmOn(wednesday)
+        val seen = mutableListOf<LocalDate>()
+        val noon = nowMillis
+        val job = launch { vm.days().collect { seen += it } }
+        advanceTimeBy(HALF_DAY_MILLIS - 1)
+        assertEquals(listOf(wednesday), seen)
+
+        nowMillis = noon + HALF_DAY_MILLIS
+        advanceTimeBy(2)
+        assertEquals(listOf(wednesday, wednesday.plusDays(1)), seen)
+        job.cancel()
+    }
 
     @Test
     fun `weekday opens the current week on today`() {
@@ -209,5 +226,6 @@ class MensaViewModelTest {
 
     private companion object {
         const val ORG = "studip.example.org"
+        const val HALF_DAY_MILLIS = 12 * 60 * 60 * 1_000L
     }
 }
