@@ -8,12 +8,16 @@ import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberOutboxState
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
+import de.studapp2.open.data.jsonapi.JsonApiResourceObject
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 class BlubberOutboxWorkerTest {
@@ -21,6 +25,9 @@ class BlubberOutboxWorkerTest {
     private val outbox = FakeOutboxRepository()
     private val comments = FakeCommentRepository()
     private val worker = BlubberOutboxWorker(client, outbox, comments, now = { START }, jitter = { 0.5 })
+
+    @BeforeEach
+    fun setUp() = givenOnServer()
 
     @Test
     fun `a delivered message leaves the queue and appears in the channel`() = runTest {
@@ -70,6 +77,37 @@ class BlubberOutboxWorkerTest {
 
         assertTrue(outbox.all(ORG).isEmpty())
         assertEquals(listOf("server-1"), comments.all(THREAD, ORG).map { it.id })
+    }
+
+    @Test
+    fun `a retry asks the server for a message whose answer was lost`() = runTest {
+        coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } throws SocketTimeoutException("timeout")
+        val queued = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
+        worker.drain(ORG)
+        givenOnServer(commentResource("server-1", START + 1, authorId = "u-me", text = "Hallo"))
+
+        worker.retry(queued.id, ORG)
+        worker.drain(ORG)
+
+        coVerify(exactly = 1) { client.postForResource<BlubberComment>(any(), any(), any()) }
+        assertTrue(outbox.all(ORG).isEmpty())
+        assertEquals(listOf("server-1"), comments.all(THREAD, ORG).map { it.id })
+    }
+
+    @Test
+    fun `a retry that cannot ask the server waits instead of posting`() = runTest {
+        coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } throws SocketTimeoutException("timeout")
+        val queued = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
+        worker.drain(ORG)
+        coEvery { client.fetchAllWithIncluded(any(), any(), any(), any()) } throws UnknownHostException("offline")
+
+        worker.retry(queued.id, ORG)
+        worker.drain(ORG)
+
+        coVerify(exactly = 1) { client.postForResource<BlubberComment>(any(), any(), any()) }
+        val stored = outbox.items.getValue(queued.id)
+        assertEquals(2, stored.attempt)
+        assertEquals(BlubberOutboxState.Pending(START + 4), stored.state)
     }
 
     @Test
@@ -140,6 +178,11 @@ class BlubberOutboxWorkerTest {
         val queued = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
         worker.discard(queued.id, ORG)
         assertTrue(outbox.all(ORG).isEmpty())
+    }
+
+    private fun givenOnServer(vararg resources: JsonApiResourceObject) {
+        coEvery { client.fetchAllWithIncluded(any(), any(), any(), any()) } returns
+            (resources.toList() to emptyIncluded())
     }
 
     private fun comment(id: String, mkdate: Long, authorId: String = "u-me", text: String = "Hallo") = BlubberComment(
