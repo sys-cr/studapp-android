@@ -9,6 +9,7 @@ import de.studapp2.open.core.domain.Organization
 import de.studapp2.open.core.repository.HiddenAuthorRepository
 import de.studapp2.open.core.repository.MessageRepository
 import de.studapp2.open.core.repository.OrganizationRepository
+import de.studapp2.open.core.repository.UserRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.IOException
 
 /**
  * Send lifecycle of the shared messages ViewModel: after a
@@ -40,6 +42,7 @@ class MessageSendLifecycleTest {
 
     private val repository = mockk<MessageRepository>(relaxed = true)
     private val organizations = mockk<OrganizationRepository>(relaxed = true)
+    private val users = mockk<UserRepository>(relaxed = true)
 
     @BeforeEach
     fun setUp() {
@@ -55,16 +58,19 @@ class MessageSendLifecycleTest {
 
     private fun viewModel() = MessagesViewModel(
         repository,
-        mockk(relaxed = true),
+        users,
         organizations,
         ORG,
         mockk<HiddenAuthorRepository> { every { observe(any()) } returns flowOf(emptyList()) },
     )
 
     /** Listens like an open composer; eager so the background collector keeps up. */
-    private fun TestScope.listen(vm: MessagesViewModel): MutableList<Unit> {
+    private fun TestScope.listen(vm: MessagesViewModel, id: String = "composer"): MutableList<Unit> {
         val heard = mutableListOf<Unit>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.sent.collect { heard += it } }
+        vm.openComposer(id)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.sentComposer.collect { if (it == id) heard += Unit }
+        }
         return heard
     }
 
@@ -80,9 +86,8 @@ class MessageSendLifecycleTest {
         assertEquals(1, first.size)
         assertEquals(SendState.Idle, vm.sendState.value)
 
-        // "Forward" opens the next composer: it resets and listens from now on.
-        vm.resetSend()
-        val next = listen(vm)
+        // "Forward" opens the next composer, which has an id of its own.
+        val next = listen(vm, id = "next")
         advanceUntilIdle()
 
         assertEquals(emptyList<Unit>(), next)
@@ -127,6 +132,58 @@ class MessageSendLifecycleTest {
         gate.complete(true)
         advanceUntilIdle()
         assertEquals(SendState.Idle, vm.sendState.value)
+    }
+
+    @Test
+    fun `a composer recreated during the send keeps it running and hears that it went out`() = runTest {
+        val gate = CompletableDeferred<Boolean>()
+        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } coAnswers { gate.await() }
+        val vm = viewModel()
+        vm.openComposer("composer")
+        vm.send(listOf("u1"), "Betreff", "Text")
+        advanceUntilIdle()
+
+        // The message goes out while no composer listens; the recreated one comes after.
+        vm.openComposer("composer")
+        assertEquals(SendState.Sending, vm.sendState.value)
+        gate.complete(true)
+        advanceUntilIdle()
+
+        assertEquals(1, listen(vm).size)
+    }
+
+    @Test
+    fun `a failed recipient search is told apart from no matches`() = runTest {
+        coEvery { users.searchUsers("Müller", ORG) } throws IOException("offline")
+        coEvery { users.searchUsers("Meier", ORG) } returns emptyList()
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.recipientSearch.collect {} }
+
+        vm.setComposeQuery("Müller")
+        advanceUntilIdle()
+        assertEquals(RecipientSearchState("Müller", failed = true), vm.recipientSearch.value)
+        vm.setComposeQuery("Meier")
+        advanceUntilIdle()
+        assertEquals(RecipientSearchState("Meier"), vm.recipientSearch.value)
+    }
+
+    @Test
+    fun `an empty store loads, reports a failed sync and recovers on retry`() = runTest {
+        val first = CompletableDeferred<String?>()
+        coEvery { repository.syncMessages(ORG) } coAnswers { first.await() }
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(MessagesUiState.Loading, vm.uiState.value)
+
+        first.completeExceptionally(IOException("offline"))
+        advanceUntilIdle()
+        assertEquals(MessagesUiState.Error, vm.uiState.value)
+
+        coEvery { repository.syncMessages(ORG) } returns ME
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(emptyList<Message>(), (vm.uiState.value as MessagesUiState.Loaded).messages)
     }
 
     @Test
@@ -177,9 +234,10 @@ class MessageSendLifecycleTest {
     @Test
     fun `a clean inbox opens on all messages instead of an empty unread list`() = runTest {
         val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        assertEquals(MessageFilter.Inbox, vm.filter.value)
+        assertEquals(MessageFilter.Inbox, (vm.uiState.value as MessagesUiState.Loaded).filter)
     }
 
     @Test

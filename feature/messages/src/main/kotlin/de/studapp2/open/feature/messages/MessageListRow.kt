@@ -191,7 +191,7 @@ private fun MessageRowBody(msg: Message, sender: String?, asRead: Boolean) {
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(
-                text = msg.subject.ifBlank { stringResource(R.string.message_unknown_sender) },
+                text = msg.subject.ifBlank { stringResource(R.string.message_no_subject) },
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (asRead) FontWeight.Normal else FontWeight.SemiBold,
                 color = colors.onBackground,

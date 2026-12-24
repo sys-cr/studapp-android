@@ -133,12 +133,33 @@ class ComposeDraft(prefill: ComposePrefill) {
     fun remove(user: UserProfile) {
         recipients.removeAll { it.id == user.id }
     }
+
+    companion object {
+        /** Keeps what was written into a composer opened with [prefill] across recreation. */
+        fun saver(prefill: ComposePrefill): Saver<ComposeDraft, Any> = listSaver<ComposeDraft, String>(
+            save = { draft ->
+                listOf(draft.subject, draft.body) + draft.recipients.flatMap { listOf(it.id, it.fullName, it.username) }
+            },
+            restore = { saved ->
+                ComposeDraft(prefill).apply {
+                    subject = saved[0]
+                    body = saved[1]
+                    recipients.clear()
+                    saved.drop(2).chunked(RECIPIENT_FIELDS).forEach { (id, name, username) ->
+                        recipients.add(stubRecipient(id, name, username))
+                    }
+                }
+            },
+        )
+    }
 }
 
-/** A recipient known only by id and name (reply, contact entry). */
-private fun stubRecipient(id: String, name: String) = UserProfile(
+private const val RECIPIENT_FIELDS = 3
+
+/** A recipient known only by what the composer shows (reply, contact entry, restored draft). */
+private fun stubRecipient(id: String, name: String, username: String = "") = UserProfile(
     id = id,
-    username = "",
+    username = username,
     fullName = name,
     firstName = "",
     lastName = "",

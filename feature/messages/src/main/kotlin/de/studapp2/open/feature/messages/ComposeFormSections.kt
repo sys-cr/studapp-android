@@ -97,6 +97,7 @@ private fun RecipientSuggestions(search: RecipientSearchUi, chosen: List<UserPro
             SearchStatus(stringResource(R.string.compose_recipients_searching), spinner = true)
         typed.length < MIN_RECIPIENT_QUERY -> SearchStatus(stringResource(R.string.compose_recipients_too_short))
         !current -> Unit
+        state.failed -> SearchStatus(stringResource(R.string.compose_recipients_failed))
         else -> {
             val shown = state.results.filter { user -> chosen.none { it.id == user.id } }
             if (shown.isEmpty()) SearchStatus(stringResource(R.string.compose_recipients_no_results))

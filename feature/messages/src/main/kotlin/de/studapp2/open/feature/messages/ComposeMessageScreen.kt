@@ -44,6 +44,8 @@ import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
+import kotlinx.coroutines.flow.first
+import java.util.UUID
 
 /**
  * Message composer, the twin of the iOS `MessageComposerView`: a bar with
@@ -62,12 +64,14 @@ fun ComposeMessageScreen(
     val sendState by viewModel.sendState.collectAsStateWithLifecycle()
     val search by viewModel.recipientSearch.collectAsStateWithLifecycle()
     val query by viewModel.composeQuery.collectAsStateWithLifecycle()
-    val draft = remember(prefill) { ComposeDraft(prefill) }
+    // Both survive a rotation, a theme change and the end of the process.
+    val composerId = rememberSaveable(prefill) { UUID.randomUUID().toString() }
+    val draft = rememberSaveable(prefill, saver = ComposeDraft.saver(prefill)) { ComposeDraft(prefill) }
     val close by rememberUpdatedState(onClose)
-    LaunchedEffect(viewModel) {
-        viewModel.resetSend()
-        viewModel.setComposeQuery("")
-        viewModel.sent.collect { close() }
+    LaunchedEffect(viewModel, composerId) {
+        viewModel.openComposer(composerId)
+        viewModel.sentComposer.first { it == composerId }
+        close()
     }
     ComposeMessageContent(
         draft = draft,

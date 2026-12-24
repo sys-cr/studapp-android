@@ -13,6 +13,7 @@
     <string name="messages_error_message">Nachrichten konnten nicht geladen werden.</string>
     <string name="messages_retry">Erneut versuchen</string>
     <string name="message_unknown_sender">Unbekannter Absender</string>
+    <string name="message_no_subject">Kein Betreff</string>
     <string name="message_detail_title">Nachricht</string>
     <string name="message_body_loading">Nachricht wird geladen …</string>
     <string name="message_body_error">Die Nachricht konnte nicht geladen werden. Bitte später erneut versuchen.</string>
@@ -50,6 +51,7 @@
     <string name="compose_recipients_searching">Suche läuft …</string>
     <string name="compose_recipients_too_short">Mindestens 3 Zeichen für die Suche.</string>
     <string name="compose_recipients_no_results">Keine Treffer.</string>
+    <string name="compose_recipients_failed">Suche nicht möglich. Bitte prüfe deine Internetverbindung.</string>
     <string name="compose_subject_header">Betreff</string>
     <string name="compose_subject_hint">Worum geht es?</string>
     <string name="compose_body_header">Nachricht</string>
