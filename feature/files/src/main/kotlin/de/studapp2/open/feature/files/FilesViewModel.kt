@@ -18,6 +18,7 @@ import de.studapp2.open.core.repository.FileRepository
 import de.studapp2.open.core.repository.PERSONAL_FILES_COURSE_ID
 import de.studapp2.open.core.repository.SemesterRepository
 import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.core.util.RunningKeys
 import de.studapp2.open.core.util.suspendCatching
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -106,25 +108,53 @@ class FilesViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** True when the last course sync failed and the list is empty – the Files
-     *  root then shows an error + retry instead of a false "no courses" empty state. */
-    private val _loadError = MutableStateFlow(false)
-    val loadError: StateFlow<Boolean> = _loadError.asStateFlow()
+    private val coursesFailed = MutableStateFlow(false)
+    private val previewsFailed = MutableStateFlow(false)
+
+    /**
+     * True when the last fetch of the courses or of a course's files failed. With
+     * an empty list the Files root then shows an error and a retry instead of a
+     * false "no files" state.
+     */
+    val loadError: StateFlow<Boolean> = combine(coursesFailed, previewsFailed) { courses, previews ->
+        courses || previews
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Switch the Files-root semester filter. */
     fun switchSemester(semesterId: String) {
         overrideSemesterIdState.value = semesterId
-        viewModelScope.launch {
-            _loadError.value = suspendCatching { courseRepository.syncCoursesForSemester(semesterId, orgId) }.isFailure
+        viewModelScope.launch { syncCourses(semesterId) }
+    }
+
+    private suspend fun syncCourses(semesterId: String) {
+        previewsFailed.value = false
+        runningSyncs.update { it + 1 }
+        try {
+            val result = suspendCatching { courseRepository.syncCoursesForSemester(semesterId, orgId) }
+            coursesFailed.value = result.isFailure
+        } finally {
+            runningSyncs.update { it - 1 }
         }
+    }
+
+    /**
+     * The semester on screen; fetches the semesters when none are stored yet.
+     * Blank when there is none, which stands for the courses of every semester.
+     */
+    private suspend fun semesterIdToSync(): String {
+        selectedSemester.value?.let { return it.id }
+        if (semesterRepository.getVisibleSemesters(orgId).first().isEmpty()) {
+            suspendCatching { semesterRepository.syncSemesters(orgId) }
+        }
+        val stored = semesterRepository.getVisibleSemesters(orgId).first()
+        return SemesterSelector.currentSemester(stored, System.currentTimeMillis() / 1000)?.id.orEmpty()
     }
 
     /** Pull-to-refresh for the Files root: re-syncs the selected semester's courses. */
     fun refreshCourses() {
-        val semesterId = selectedSemester.value?.id ?: return
         viewModelScope.launch {
             _refreshing.value = true
-            _loadError.value = suspendCatching { courseRepository.syncCoursesForSemester(semesterId, orgId) }.isFailure
+            syncCourses(semesterIdToSync())
             // Pull-to-refresh means "give me current data", so the per-session
             // skip is bypassed for the courses actually on screen.
             courses.value.forEach { syncCoursePreview(it.id, force = true) }
@@ -160,10 +190,10 @@ class FilesViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val previewSyncs = MutableStateFlow(0)
+    private val runningSyncs = MutableStateFlow(0)
 
-    /** True while the files of the Files root's courses are being fetched. */
-    val loadingFiles: StateFlow<Boolean> = previewSyncs
+    /** True while the Files root's courses or their files are being fetched. */
+    val loadingFiles: StateFlow<Boolean> = runningSyncs
         .map { it > 0 }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -172,22 +202,20 @@ class FilesViewModel(
         courseIds.forEach { syncCoursePreview(it) }
     }
 
-    /** Most recently changed cached files for the recent-files overview screen. */
-    fun recentFiles(limit: Int): Flow<List<FileRef>> = fileRepository.getRecentFiles(orgId, limit)
-
     /** Lazily syncs a course's root folders + their files for the inline preview.
      *  Skipped when this session already crawled the course; [force] (pull-to-
      *  refresh) crawls again. */
     fun syncCoursePreview(courseId: String, force: Boolean = false) {
-        previewSyncs.update { it + 1 }
+        runningSyncs.update { it + 1 }
         viewModelScope.launch {
             try {
                 // Bounded: a refresh over many courses must not fan out unbounded crawls.
-                crawlGate.withPermit {
+                val result = crawlGate.withPermit {
                     suspendCatching { fileRepository.syncCourseFilesPreview(courseId, orgId, force) }
                 }
+                if (result.isFailure) previewsFailed.value = true
             } finally {
-                previewSyncs.update { it - 1 }
+                runningSyncs.update { it - 1 }
             }
         }
     }
@@ -208,6 +236,9 @@ class FilesViewModel(
             else -> fileRepository.syncCourseRoot(courseId, orgId)
         }
     }.isSuccess
+
+    /** The files being saved to Downloads; a save outlives the screen, so this does too. */
+    internal val runningSaves = RunningKeys()
 
     /** Streams [file] into the stream [sink] opens; false on any failure. */
     suspend fun download(file: FileRef, sink: (String) -> OutputStream) = fileRepository.downloadContent(file, sink)
@@ -249,6 +280,14 @@ class FilesViewModel(
             _refreshing.value = true
             syncLevel(courseId, folderId)
             _refreshing.value = false
+        }
+    }
+
+    init {
+        // Courses normally arrive with the first sync after sign-in; fetch them if that has not happened.
+        viewModelScope.launch {
+            val stored = suspendCatching { courseRepository.getAllCourses(orgId).first() }.getOrNull()
+            if (stored?.isEmpty() == true) syncCourses(semesterIdToSync())
         }
     }
 }

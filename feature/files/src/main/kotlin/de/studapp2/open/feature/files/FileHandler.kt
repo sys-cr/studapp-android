@@ -6,6 +6,7 @@ package de.studapp2.open.feature.files
 
 import android.Manifest
 import android.content.ClipData
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -35,6 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 
 /**
  * What the Files screens do with a file, through the app's own hardened client.
@@ -100,7 +102,10 @@ internal fun rememberFileHandler(viewModel: FilesViewModel, snackbar: SnackbarHo
 
     fun save(file: FileRef, onResult: (Boolean) -> Unit) {
         viewModel.viewModelScope.launch {
-            val ok = saveWithNotification(appContext, viewModel, notifier, file)
+            // A second tap while the file is being saved starts nothing.
+            val ok = viewModel.runningSaves.runOnce(file.id) {
+                saveWithNotification(appContext, viewModel, notifier, file)
+            } ?: return@launch
             onResult(ok)
             scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
@@ -182,22 +187,33 @@ internal fun shareChooserIntent(uri: Uri, mimeType: String, title: String): Inte
     return Intent.createChooser(send, title)
 }
 
+/** Creates the Downloads entry a file is written to; other apps see it once it is complete. */
+private fun insertPendingDownload(resolver: ContentResolver, name: String, mimeType: String): Uri {
+    val values = ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, name)
+        put(MediaStore.Downloads.MIME_TYPE, mimeType)
+        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        put(MediaStore.Downloads.IS_PENDING, 1)
+    }
+    return resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        ?: throw IOException("Downloads entry not created")
+}
+
 private suspend fun saveToDownloads(context: Context, viewModel: FilesViewModel, file: FileRef): SavedFile? {
     val resolver = context.contentResolver
     var item: Uri? = null
     var mimeType = GENERIC_MIME
-    val ok = viewModel.download(file) { name ->
+    val sink: (String) -> OutputStream = { name ->
         mimeType = mimeTypeFor(name)
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, mimeType)
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IOException("Downloads entry not created")
+        val uri = insertPendingDownload(resolver, name, mimeType)
         item = uri
         resolver.openOutputStream(uri) ?: throw IOException("Downloads entry not writable")
+    }
+    val ok = try {
+        viewModel.download(file, sink)
+    } catch (cancelled: CancellationException) {
+        item?.let { uri -> runCatching { resolver.delete(uri, null, null) } }
+        throw cancelled
     }
     val uri = item ?: return null
     val finished = runCatching {
