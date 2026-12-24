@@ -28,6 +28,8 @@ import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.repository.OrganizationRepository
 import de.studapp2.open.core.repository.SessionStateRepository
 import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -130,9 +132,15 @@ class ConnectViewModel(
     private val _authorizing = MutableStateFlow<Organization?>(savedOrganization())
     val authorizing: StateFlow<Organization?> = _authorizing.asStateFlow()
 
-    /** Pairing code of the request being confirmed. Memory only. */
-    private var pendingCode: String? = null
+    /** A pairing code and the site it was issued for; it is never sent to another one. */
+    private class PendingCode(val siteId: String, val value: String)
+
+    /** Pairing code of the site being confirmed. Memory only. */
+    private var pendingCode: PendingCode? = null
     private var pendingEtag: String? = null
+
+    /** The discovery in flight. A newer request cancels it, so its answer cannot take the newer one's place. */
+    private var discoveryJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -172,35 +180,37 @@ class ConnectViewModel(
     /** Reads the discovery of [request]'s host; the code waits for the user's confirmation. */
     fun start(request: ConnectRequest) {
         if (_step.value is ConnectStep.Connecting || _authorizing.value != null) return
-        pendingCode = request.code
+        discoveryJob?.cancel()
+        pendingCode = null
         _message.value = null
         _address.value = request.address
         _step.value = ConnectStep.Discovering(request.address)
-        viewModelScope.launch {
+        discoveryJob = viewModelScope.launch {
             val outcome = discovery.discover(request.withoutCode())
+            // A discovery that ignores cancellation still must not show a site the user left.
+            ensureActive()
             _step.value = when (outcome) {
-                is DiscoveryOutcome.Found -> confirmStep(outcome)
-                else -> {
-                    pendingCode = null
+                is DiscoveryOutcome.Found -> confirmStep(outcome, request.code)
+                else ->
                     ConnectStep.Address(discoveryErrorRes(outcome), request.address.takeIf { offersRequest(outcome) })
-                }
             }
         }
     }
 
-    private fun confirmStep(found: DiscoveryOutcome.Found): ConnectStep {
+    private fun confirmStep(found: DiscoveryOutcome.Found, code: String?): ConnectStep {
         pendingEtag = found.etag
         val org = found.organization
-        if (pendingCode != null && !org.pairingAvailable) {
-            pendingCode = null
+        if (code != null && !org.pairingAvailable) {
             _message.value = ConnectMessage(R.string.connect_pairing_off_title, R.string.connect_pairing_off_body)
         }
+        pendingCode = code?.takeIf { org.pairingAvailable }?.let { PendingCode(org.id, it) }
         return ConnectStep.Confirm(org, canPair = pendingCode != null)
     }
 
     /** Back to the address entry; a waiting code is dropped. */
     fun back() {
         if (_step.value is ConnectStep.Connecting) return
+        discoveryJob?.cancel()
         pendingCode = null
         _message.value = null
         _step.value = ConnectStep.Address()
@@ -209,13 +219,13 @@ class ConnectViewModel(
     /** The user confirmed the site: redeem the pairing code. */
     fun connectWithCode() {
         val confirm = _step.value as? ConnectStep.Confirm ?: return
-        val code = pendingCode ?: return
         val org = confirm.organization
+        val code = pendingCode?.takeIf { it.siteId == org.id } ?: return
         _message.value = null
         _step.value = ConnectStep.Connecting(org)
         viewModelScope.launch {
             try {
-                val confirmedNotice = authGateway.redeemPairingCode(org, code)
+                val confirmedNotice = authGateway.redeemPairingCode(org, code.value)
                 pendingCode = null
                 connected(org, confirmedNotice)
             } catch (e: PairingException) {
@@ -228,13 +238,16 @@ class ConnectViewModel(
         }
     }
 
-    /** The user confirmed the site: sign in in the system browser. */
+    /**
+     * The user confirmed the site: sign in in the system browser. A waiting
+     * code stays usable until the browser returns with a result, so leaving
+     * the browser leads back to a confirmation whose buttons all work.
+     */
     fun signInWithBrowser() {
         val org = when (val step = _step.value) {
             is ConnectStep.Confirm -> step.organization
             else -> return
         }
-        pendingCode = null
         _message.value = null
         _authRequest.value = org
     }
@@ -261,6 +274,7 @@ class ConnectViewModel(
             setAuthorizing(null)
             return
         }
+        pendingCode = null
         viewModelScope.launch {
             suspendCatching {
                 authGateway.completeAuthorization(org, resultIntent)
