@@ -246,7 +246,7 @@
     <string name="home_blubber_unread">New messages</string>
     <string name="course_blubber_empty">No messages yet</string>
     <string name="teardown_done_title">Local data deleted</string>
-    <string name="teardown_done_body">All data of this university on this device has been deleted. Files saved to Downloads and the sign-in in your browser stay until you remove them yourself.</string>
+    <string name="teardown_done_body">All data of this university on this device has been deleted. Files saved to Downloads and your browser’s sign-in stay until you remove them yourself.</string>
     <string name="teardown_incomplete_title">Not everything was deleted</string>
     <string name="teardown_incomplete_body">Some steps failed (%1$s). Parts of the session may still be on the device. Try again, or clear the app data in the system settings.</string>
     <string name="teardown_ok">OK</string>

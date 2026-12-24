@@ -27,7 +27,6 @@ data class CoursewareActions(
 data class PageHandlers(
     val onBack: () -> Unit,
     val onGoTo: (elementId: String) -> Unit,
-    val onOpenPage: (elementId: String) -> Unit,
     val onRetry: () -> Unit,
     val onOpenWeb: (elementId: String?) -> Unit,
     val onOpenUnitInWeb: () -> Unit,

@@ -48,7 +48,6 @@ fun CoursewareRoot(
                 handlers = PageHandlers(
                     onBack = back,
                     onGoTo = viewModel::goTo,
-                    onOpenPage = viewModel::goTo,
                     onRetry = viewModel::retry,
                     onOpenWeb = { elementId -> viewModel.webPath(elementId)?.let(actions.openWeb) },
                     onOpenUnitInWeb = { state.unit?.let(viewModel::webPath)?.let(actions.openWeb) },

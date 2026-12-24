@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="catalogue_title">Catalogue</string>
-    <string name="catalogue_back">Back</string>
     <string name="catalogue_search_placeholder">Search courses or lecturers</string>
     <string name="catalogue_search_clear">Clear search</string>
     <string name="catalogue_empty_title">No results</string>

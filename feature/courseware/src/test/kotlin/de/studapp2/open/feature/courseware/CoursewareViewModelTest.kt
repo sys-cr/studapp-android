@@ -68,7 +68,6 @@ class CoursewareViewModelTest {
                 null,
                 unit.rootCanVisit,
                 CoursewarePurpose.Content,
-                false,
             )
             return CoursewareTreeAnswer.Changed(
                 CoursewareDecoder.tree(unit.id, root, data("descendants-unit${unit.id}.json"), more = false),

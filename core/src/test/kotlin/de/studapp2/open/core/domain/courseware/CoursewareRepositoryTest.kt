@@ -7,7 +7,6 @@ package de.studapp2.open.core.domain.courseware
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -105,7 +104,6 @@ class CoursewareRepositoryTest {
         repository.tree(unit)
         source.failure = failure
         assertEquals(CoursewareResult.Failed(failure), repository.page("2"))
-        assertNull(repository.cachedPage("2"))
         assertEquals(CoursewareResult.Failed(failure), repository.tree(unit))
         source.failure = CoursewareFailure.Offline
         assertTrue(repository.page("2") is CoursewareResult.Failed)
@@ -134,16 +132,21 @@ class CoursewareRepositoryTest {
     @Test
     fun `the page cache keeps the last 30 pages`() = runTest {
         val fakeCache = CoursewareSessionCache()
+        var offline = false
         val many = CoursewareRepository(
             object : CoursewareSource by source {
-                override suspend fun page(elementId: String) = CoursewareFixtures.page("element-2.json")
+                override suspend fun page(elementId: String): CoursewarePage {
+                    if (offline) throw CoursewareException(CoursewareFailure.Offline)
+                    return CoursewareFixtures.page("element-2.json")
+                }
             },
             fakeCache,
             "org",
         )
         (1..31).forEach { many.page(it.toString()) }
-        assertNull(many.cachedPage("1"))
-        assertTrue(many.cachedPage("31") != null)
+        offline = true
+        assertTrue(many.page("1") is CoursewareResult.Failed)
+        assertTrue(many.page("31") is CoursewareResult.Stale)
     }
 
     @Test
@@ -175,7 +178,8 @@ class CoursewareRepositoryTest {
     fun `clear forgets every site`() = runTest {
         repository.page("2")
         cache.clear()
-        assertNull(repository.cachedPage("2"))
+        source.failure = CoursewareFailure.Offline
+        assertTrue(repository.page("2") is CoursewareResult.Failed)
     }
 
     @Test

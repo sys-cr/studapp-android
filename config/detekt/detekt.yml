@@ -15,8 +15,7 @@ complexity:
   CyclomaticComplexMethod:
     active: true
     # Methods (incl. @Composable) must stay at or below 10. No exception.
-    # detekt flags complexity >= threshold, so 11 enforces a max of 10
-    # (matches the backend's gocyclo -over 10).
+    # detekt flags complexity >= threshold, so 11 enforces a max of 10.
     threshold: 11
     ignoreSingleWhenExpression: false
     ignoreSimpleWhenEntries: false
@@ -24,7 +23,7 @@ complexity:
     active: true
     # Plain-function body length cap. @Composable builders are exempt (their
     # length is declarative layout, not logic); their cyclomatic complexity is
-    # still capped at 15 above.
+    # still capped at 10 above.
     threshold: 60
     ignoreAnnotated:
       - 'Composable'
@@ -46,7 +45,7 @@ complexity:
     threshold: 15
     # @Composable UIs read top-to-bottom; their when/if dispatch inflates
     # cognitive score without genuine branching logic. Keep the cyclomatic
-    # cap (15) as the hard gate for composables and exempt them here.
+    # cap (10) as the hard gate for composables and exempt them here.
     ignoreAnnotated:
       - 'Composable'
   NestedBlockDepth:

@@ -44,7 +44,6 @@ data class CoursewareElement(
     val parentId: String?,
     val canVisit: Boolean,
     val purpose: CoursewarePurpose,
-    val isLink: Boolean,
 )
 
 /** How a section lays out its groups of blocks. */

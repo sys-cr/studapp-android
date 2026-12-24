@@ -51,7 +51,7 @@ class DocumentCaptureDialogTest {
         composeRule.onNodeWithText(context.getString(R.string.files_scan_discard)).assertIsDisplayed()
         composeRule.onNode(isDialog()).tryPerformAccessibilityChecks()
 
-        // Kept for the design review of this dialog; lives only in the test app's cache.
+        // A picture of the dialog for looking at after the run; lives only in the test app's cache.
         val image = composeRule.onNode(isDialog()).captureToImage().asAndroidBitmap()
         File(context.cacheDir, "document-capture-dialog.png").outputStream().use {
             image.compress(Bitmap.CompressFormat.PNG, 100, it)

@@ -83,7 +83,6 @@ object CoursewareDecoder {
                 "task" -> CoursewarePurpose.Task
                 else -> CoursewarePurpose.Other
             },
-            isLink = attributes.flag("is-link") ?: false,
         )
     }
 

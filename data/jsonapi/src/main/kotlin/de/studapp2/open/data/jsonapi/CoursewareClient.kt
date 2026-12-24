@@ -77,7 +77,6 @@ class CoursewareClient(private val client: JsonApiClient) : CoursewareSource {
             parentId = null,
             canVisit = unit.rootCanVisit,
             purpose = CoursewarePurpose.Content,
-            isLink = false,
         )
         val tree = CoursewareDecoder.tree(unit.id, root, pages.data, pages.more)
         // Only a tree that fits one answer can be revalidated by its first page's tag.

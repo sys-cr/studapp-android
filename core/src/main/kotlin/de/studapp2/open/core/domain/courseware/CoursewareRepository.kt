@@ -158,9 +158,6 @@ class CoursewareRepository(
         }
     }
 
-    /** The page this session last loaded for [elementId], without asking. */
-    fun cachedPage(elementId: String): CoursewarePage? = cache.site(orgId) { pages[elementId] }
-
     /** Metadata of a file; not kept. */
     suspend fun file(fileId: String): CoursewareResult<CoursewareFileInfo> {
         if (!CoursewareIds.isFileId(fileId)) return CoursewareResult.Failed(CoursewareFailure.NotFound)
