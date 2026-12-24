@@ -15,6 +15,7 @@ import de.studapp2.open.data.jsonapi.JsonApiServerProblem
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -107,6 +108,29 @@ class RootViewModelTest {
         )
         advanceUntilIdle()
         assertEquals(AppRoute.StoreUnavailable(StoreRecoveryPhase.Idle), vm.route.first { it !is AppRoute.Loading })
+    }
+
+    @Test
+    fun `no screen opens before the database is checked`() = runTest {
+        val checked = CompletableDeferred<Boolean>()
+        val health = object : LocalStoreHealth(mockk(relaxed = true), { mockk(relaxed = true) }) {
+            override suspend fun isReadable() = checked.await()
+        }
+        val vm = RootViewModel(
+            repoWith(session),
+            authMock(),
+            teardownMock(),
+            mockk(relaxed = true),
+            appPrefsMock(),
+            storeHealth = health,
+        )
+        backgroundScope.launch { vm.route.collect {} }
+        advanceUntilIdle()
+        assertEquals(AppRoute.Loading, vm.route.value)
+
+        checked.complete(true)
+        advanceUntilIdle()
+        assertEquals(AppRoute.LoggedIn(session), vm.route.value)
     }
 
     @Test
