@@ -21,7 +21,7 @@
     <string name="course_detail_help_title">Course detail</string>
     <string name="course_detail_help_body">The head in the course colour shows the type, lecturers and semester; “Description” opens the course text. Below follow the next session, the schedule plan (tap to see every session) and tiles for lecturers, participants (for lecturers), files and announcements, plus the forum, and the chat and Courseware when the course offers them. The menu rearranges or hides the cards under “Manage cards …” – for this course or for all of them – pins the course to “Latest”, changes its colour or, for lecturers, writes an announcement or group mail; “Open in Stud.IP” takes you to the course’s web page.</string>
     <string name="profile_help_title">Profile &amp; Settings</string>
-    <string name="profile_help_body">Your profile card at the top shows the name, university, role and e-mail address from Stud.IP. Below follow quick access and the pages for appearance, notifications, privacy and language. Under “Legal &amp; data” you can export your data as PDF or JSON or wipe all local app data at any time.</string>
+    <string name="profile_help_body">Your profile card at the top shows the name, university, role and e-mail address from Stud.IP. Below follow the pages for appearance, notifications, privacy and language and the quick access. Under “Legal &amp; data” you can export your data as PDF or JSON or wipe all local app data at any time.</string>
     <string name="home_edit_done">Done</string>
     <string name="home_widget_up">Move up</string>
     <string name="home_widget_down">Move down</string>

@@ -25,11 +25,7 @@ fun SettingsAboutSection(
     onOpenUrl: (String) -> Unit,
     onOpenLicenses: () -> Unit,
 ) {
-    // Website opened from the app: marker plus the app's language, so the
-    // site can show its donation prompt in the right language.
-    val websiteUrl = AppAttribution.websiteFromApp(
-        english = LocalConfiguration.current.locales[0].language == "en",
-    )
+    val websiteUrl = websiteUrlFromApp()
     SettingsGroup(
         title = stringResource(R.string.settings_section_about),
         footer = stringResource(
@@ -61,3 +57,12 @@ fun SettingsAboutSection(
         )
     }
 }
+
+/**
+ * Website opened from the app: marker plus the app's language, so the site
+ * can show its donation prompt in the right language.
+ */
+@Composable
+internal fun websiteUrlFromApp(): String = AppAttribution.websiteFromApp(
+    english = LocalConfiguration.current.locales[0].language == "en",
+)

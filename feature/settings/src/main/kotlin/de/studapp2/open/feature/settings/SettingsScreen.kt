@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
@@ -92,10 +93,10 @@ internal enum class SettingsSubScreen {
 }
 
 /**
- * Settings, ordered like the iOS app: profile, quick access (the
- * university's support, help, the app's support and the university's links),
- * the settings pages with a short summary each, legal & data (with the hidden
- * people), account, and About with the attribution. Persists every switch
+ * Settings, ordered like the iOS app: profile, the settings pages with a
+ * short summary each, quick access (the university's tiles, then the app's),
+ * legal & data (with the hidden people), account, and About with the
+ * attribution. Persists every switch
  * through [SettingsViewModel]; the pages render in place with their own back
  * handling.
  */
@@ -345,8 +346,8 @@ fun SettingsContent(
                 verticalArrangement = Arrangement.spacedBy(Spacing.l),
             ) {
                 profileCard()
-                QuickAccess(info, actions)
                 SettingsPages(state, info, actions.onOpenPage)
+                QuickAccess(info, actions)
                 LegalAndData(info, actions, onDelete = { showDeleteDialog = true })
                 AccountGroup(
                     info = info,
@@ -383,47 +384,12 @@ fun SettingsContent(
 private data class QuickTile(val title: String, val icon: ImageVector, val id: String, val onClick: () -> Unit)
 
 /**
- * Quick access, ordered like iOS: first who to ask about studies and IT (the
- * university's support address and its IT help), then the app's help topics
- * and its own support, then the university's other links.
+ * Quick access, ordered like iOS: first the university's tiles, the ones
+ * needed most often at the top, then the app's.
  */
 @Composable
 private fun QuickAccess(info: SettingsInfo, actions: SettingsActions) {
-    val orgSubject = stringResource(R.string.support_mail_subject_org)
-    val appSubject = stringResource(R.string.support_mail_subject_app)
-    val (itHelp, otherLinks) = info.hochschulLinks.partition { it.type == ExternalLinkType.ItHelp }
-    val linkTile: @Composable (ExternalLink) -> QuickTile = { link ->
-        val title = link.label?.takeIf { it.isNotBlank() } ?: stringResource(link.type.defaultLabelRes())
-        QuickTile(title, link.type.settingsIcon(), "link.${link.type.name}") { actions.onOpenUrl(link.url) }
-    }
-    val tiles = buildList {
-        info.orgSupportEmail?.let { address ->
-            add(
-                QuickTile(
-                    stringResource(R.string.settings_quick_org_support),
-                    Icons.Outlined.AccountBalance,
-                    "org_support",
-                ) { actions.onSendSupportMail(address, orgSubject) },
-            )
-        }
-        itHelp.forEach { add(linkTile(it)) }
-        if (info.hasHelp) {
-            add(
-                QuickTile(
-                    stringResource(R.string.settings_quick_help),
-                    Icons.AutoMirrored.Outlined.HelpOutline,
-                    "help",
-                ) { actions.onOpenPage(SettingsPage.Help) },
-            )
-        }
-        // Questions about the app itself go to its maintainers, on every site.
-        add(
-            QuickTile(stringResource(R.string.settings_quick_app_support), Icons.Outlined.Smartphone, "app_support") {
-                actions.onSendSupportMail(AppAttribution.SUPPORT_EMAIL, appSubject)
-            },
-        )
-        otherLinks.forEach { add(linkTile(it)) }
-    }
+    val tiles = institutionTiles(info, actions) + appTiles(info, actions)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         StudAppSectionHeading(stringResource(R.string.settings_quick_header))
         val openLabel = stringResource(UiR.string.ui_a11y_open)
@@ -438,6 +404,57 @@ private fun QuickAccess(info: SettingsInfo, actions: SettingsActions) {
         }
         SettingsNote(stringResource(R.string.settings_support_footer))
     }
+}
+
+/** The university's links and its support address, by how often they are likely to be needed. */
+@Composable
+private fun institutionTiles(info: SettingsInfo, actions: SettingsActions): List<QuickTile> {
+    val subject = stringResource(R.string.support_mail_subject_org)
+    val support = info.orgSupportEmail?.let { address ->
+        QuickTile(
+            stringResource(R.string.settings_quick_org_support),
+            Icons.Outlined.AccountBalance,
+            "org_support",
+        ) { actions.onSendSupportMail(address, subject) }
+    }
+    return linkTiles(QUICK_LINKS_BEFORE_SUPPORT, info, actions) +
+        listOfNotNull(support) +
+        linkTiles(QUICK_LINKS_AFTER_SUPPORT, info, actions)
+}
+
+/** The university's links of these types, in the order of [types]. */
+@Composable
+private fun linkTiles(
+    types: List<ExternalLinkType>,
+    info: SettingsInfo,
+    actions: SettingsActions,
+): List<QuickTile> = types
+    .flatMap { type -> info.hochschulLinks.filter { it.type == type } }
+    .map { link ->
+        val title = link.label?.takeIf { it.isNotBlank() } ?: stringResource(link.type.defaultLabelRes())
+        QuickTile(title, link.type.settingsIcon(), "link.${link.type.name}") { actions.onOpenUrl(link.url) }
+    }
+
+/** The app's help topics, its own support and its website. */
+@Composable
+private fun appTiles(info: SettingsInfo, actions: SettingsActions): List<QuickTile> {
+    val subject = stringResource(R.string.support_mail_subject_app)
+    val websiteUrl = websiteUrlFromApp()
+    val help = QuickTile(
+        stringResource(R.string.settings_quick_help),
+        Icons.AutoMirrored.Outlined.HelpOutline,
+        "help",
+    ) { actions.onOpenPage(SettingsPage.Help) }
+    return listOfNotNull(
+        help.takeIf { info.hasHelp },
+        // Questions about the app itself go to its maintainers, on every site.
+        QuickTile(stringResource(R.string.settings_quick_app_support), Icons.Outlined.Smartphone, "app_support") {
+            actions.onSendSupportMail(AppAttribution.SUPPORT_EMAIL, subject)
+        },
+        QuickTile(stringResource(R.string.settings_quick_app_website), Icons.Outlined.Explore, "app_website") {
+            actions.onOpenUrl(websiteUrl)
+        },
+    )
 }
 
 /** The four settings pages, each with a short summary of its state. */

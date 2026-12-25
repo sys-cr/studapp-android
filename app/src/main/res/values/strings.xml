@@ -25,7 +25,7 @@
     <string name="course_detail_help_title">Kurs-Detail</string>
     <string name="course_detail_help_body">Der Kopf in der Farbe der Veranstaltung zeigt Art, Lehrende und Semester; „Beschreibung“ öffnet den Text der Veranstaltung. Darunter folgen die nächste Sitzung, der Ablaufplan (Tippen zeigt alle Sitzungen) und Kacheln für Lehrende, Teilnehmende (für Lehrende), Dateien und Ankündigungen, dazu das Forum sowie Chat und Courseware, wenn die Veranstaltung sie anbietet. Über das Menü ordnest du die Karten unter „Karten verwalten …“ neu an oder blendest sie aus – für diese Veranstaltung oder für alle –, pinnst die Veranstaltung in „Aktuelles“, änderst ihre Farbe oder schreibst als Lehrende:r eine Ankündigung oder Rundmail; „In Stud.IP öffnen“ führt zur Webseite der Veranstaltung.</string>
     <string name="profile_help_title">Profil &amp; Einstellungen</string>
-    <string name="profile_help_body">Deine Profil-Karte oben zeigt Name, Hochschule, Rolle und E-Mail-Adresse aus Stud.IP. Darunter folgen der Schnellzugriff und die Seiten für Darstellung, Mitteilungen, Datenschutz und Sprache. Unter „Rechtliches &amp; Daten“ exportierst du jederzeit deine Daten als PDF oder JSON oder löschst alle lokalen App-Daten.</string>
+    <string name="profile_help_body">Deine Profil-Karte oben zeigt Name, Hochschule, Rolle und E-Mail-Adresse aus Stud.IP. Darunter folgen die Seiten für Darstellung, Mitteilungen, Datenschutz und Sprache und der Schnellzugriff. Unter „Rechtliches &amp; Daten“ exportierst du jederzeit deine Daten als PDF oder JSON oder löschst alle lokalen App-Daten.</string>
     <string name="home_edit_done">Fertig</string>
     <string name="home_widget_up">Nach oben</string>
     <string name="home_widget_down">Nach unten</string>

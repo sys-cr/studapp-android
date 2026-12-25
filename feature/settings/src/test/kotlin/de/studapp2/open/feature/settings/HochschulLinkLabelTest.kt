@@ -18,6 +18,15 @@ class HochschulLinkLabelTest {
         assertEquals(labels.size, labels.toSet().size)
     }
 
+    /** A type missing from the order would drop its tile without a trace. */
+    @Test
+    fun `the quick access names every link type once`() {
+        val order = QUICK_LINKS_BEFORE_SUPPORT + QUICK_LINKS_AFTER_SUPPORT
+
+        assertEquals(ExternalLinkType.entries.size, order.size)
+        assertEquals(ExternalLinkType.entries.toSet(), order.toSet())
+    }
+
     @Test
     fun `the privacy link reuses the label of the privacy screen`() {
         assertEquals(R.string.privacy_institution_link, ExternalLinkType.PrivacyPolicy.defaultLabelRes())

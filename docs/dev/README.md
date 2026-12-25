@@ -148,9 +148,9 @@ Tippen einen `geo:`-Link.
 `MainActivity` hält den Compose-Baum. Ein Root-ViewModel entscheidet zwischen der
 Anmeldung (Standort-Auswahl + OAuth über den System-Browser) und der
 angemeldeten `MainShell`. Die Shell hat fünf Tabs – Aktuelles, Termine, Dateien,
-Nachrichten, Veranstaltungen – mit Einstellungen (Profilkarte, Schnellzugriff,
-die Seiten Erscheinungsbild, Mitteilungen & Aktualisierung, Privatsphäre und
-Sprache) und Ankündigungen als Overlays. Veranstaltungsfarben sind die
+Nachrichten, Veranstaltungen – mit Einstellungen (Profilkarte, die Seiten
+Erscheinungsbild, Mitteilungen & Aktualisierung, Privatsphäre und Sprache,
+Schnellzugriff) und Ankündigungen als Overlays. Veranstaltungsfarben sind die
 Stud.IP-Farbgruppen 0–8 in der Room-Tabelle `courses` (`colorGroup`,
 `colorChosen` für eine Wahl in der App, die spätere Syncs behalten); den Ton
 liefert das aktive Schema.
@@ -472,8 +472,8 @@ the free-text room. The map entry opens a `geo:` link on tap only.
 hosts the Compose tree. A root view model decides between the sign-in flow (site
 picker + OAuth via the system browser) and the authenticated `MainShell`. The
 shell is a five-tab layout (Latest, Events, Files, Messages, Courses) with
-settings (profile card, quick access, the pages Appearance, Notifications &
-refresh, Privacy and Language) and announcements shown as overlays. Course
+settings (profile card, the pages Appearance, Notifications & refresh, Privacy
+and Language, quick access) and announcements shown as overlays. Course
 colours are Stud.IP colour groups 0–8 in the Room table `courses`
 (`colorGroup`, `colorChosen` for a choice made in the app, which later syncs
 keep); the active scheme supplies the tone.

@@ -52,6 +52,8 @@ class SettingsPagesSnapshotTest {
                 hochschulLinks = listOf(
                     ExternalLink(type = ExternalLinkType.ItHelp, url = "https://example.org/it"),
                     ExternalLink(type = ExternalLinkType.Library, url = "https://example.org/library"),
+                    ExternalLink(type = ExternalLinkType.Homepage, url = "https://example.org"),
+                    ExternalLink(type = ExternalLinkType.CampusManagement, url = "https://example.org/campus"),
                 ),
                 orgSupportEmail = "support@example.org",
                 hasHelp = true,

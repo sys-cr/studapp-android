@@ -143,6 +143,7 @@
     <string name="settings_quick_header">Quick access</string>
     <string name="settings_quick_help">Help &amp; guides</string>
     <string name="settings_quick_app_support">Stud.App support</string>
+    <string name="settings_quick_app_website">Stud.App website</string>
     <string name="settings_quick_org_support">University support</string>
     <string name="settings_section_settings">Settings</string>
     <string name="settings_notifications_page">Notifications &amp; refresh</string>
