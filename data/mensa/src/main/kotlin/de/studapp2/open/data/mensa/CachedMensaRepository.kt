@@ -33,11 +33,15 @@ import java.time.LocalDate
  *   copy is shown, marked with its fetch time. Any other 4xx shows the error.
  * - Days before the current week's Monday and beyond [KEEP_WEEKS] weeks are
  *   pruned after every refresh.
+ *
+ * @param beforeFetch Runs in the coroutine that will store the answer, so a
+ *   sign-out can stop it before it wipes the cache.
  */
 class CachedMensaRepository(
     private val client: MensaDataProvider,
     private val cache: MensaCache,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val beforeFetch: suspend () -> Unit = {},
 ) : MensaMenus {
 
     override suspend fun menus(
@@ -72,6 +76,7 @@ class CachedMensaRepository(
         val now = clock.millis()
         val cached = cache.canteenNames(orgId, canteenIds)
         val outdated = canteenIds.distinct().filterNot { cached[it]?.isFresh(now) == true }
+        if (outdated.isNotEmpty()) beforeFetch()
         val fetched = coroutineScope {
             outdated.map { id -> async { id to fetchName(id) } }.awaitAll()
         }
@@ -90,6 +95,7 @@ class CachedMensaRepository(
 
     /** One `days` request for the range, then the meals of each open day in parallel. */
     private suspend fun refresh(canteenId: Int, dates: List<LocalDate>): Map<LocalDate, Fetch> {
+        beforeFetch()
         val plan = try {
             client.planDays(canteenId, dates.min(), dates.max()).associateBy { it.date }
         } catch (e: MensaException) {

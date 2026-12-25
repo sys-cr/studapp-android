@@ -21,6 +21,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -50,6 +51,25 @@ class CachedMensaRepositoryTest {
     private val cache = FakeCache()
     private val client = FakeClient()
     private val repository = CachedMensaRepository(client, cache, clock)
+
+    // MARK: sign-out
+
+    @Test
+    fun `a sign-out can stop a fetch before its answer is stored`() = runTest {
+        client.plan = listOf(MensaPlanDay(wednesday, closed = true))
+        var stopped = 0
+        val repository = CachedMensaRepository(client, cache, clock, beforeFetch = {
+            stopped++
+            throw CancellationException("signed out")
+        })
+
+        assertTrue(runCatching { repository.menus(ORG, 7, week) }.isFailure)
+        assertTrue(runCatching { repository.canteenNames(ORG, listOf(7)) }.isFailure)
+
+        assertEquals(2, stopped)
+        assertTrue(client.planCalls.isEmpty())
+        assertTrue(cache.days(ORG, 7, week).isEmpty())
+    }
 
     // MARK: fewer requests
 

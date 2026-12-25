@@ -146,6 +146,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   wo das Stud.IP das anbietet, auch wenn du die App mittendrin beendet hast.
 - Das Abmelden gelingt auch, während die App gerade ihre Anmeldung erneuert, und
   beendet dann die neue Anmeldung ebenfalls beim Server.
+- Nach dem Abmelden landen keine verspäteten Antworten mehr auf dem Gerät, etwa
+  der Speiseplan oder die Angaben zu deiner Hochschule.
 - Ist die gespeicherte Anmeldung beschädigt, startet die App abgemeldet und
   löscht die Daten auf dem Gerät, statt bei jedem Start abzustürzen.
 - Ist der Dateibereich einer Veranstaltung abgeschaltet, meldet die Dateiübersicht
@@ -522,6 +524,8 @@ project follows [Semantic Versioning](https://semver.org/).
   Stud.IP offers that, even if you quit the app half-way.
 - Signing out also works while the app is renewing its sign-in, and then ends
   the new sign-in at the server as well.
+- After signing out, late answers such as the menu or the details of your
+  institution are no longer stored on the device.
 - When the stored sign-in is damaged, the app starts signed out and deletes the
   data on the device instead of crashing at every start.
 - When the file area of a course is switched off, the files overview no longer

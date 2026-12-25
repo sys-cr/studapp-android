@@ -200,7 +200,11 @@ val appModule = module {
     // Plans and names cached in the account database: hourly refetch, offline
     // fallback, wiped with the database on sign-out.
     single<MensaMenus> {
-        CachedMensaRepository(client = get(), cache = RoomMensaCache(get<AppDatabase>().mensaDao()))
+        CachedMensaRepository(
+            client = get(),
+            cache = RoomMensaCache(get<AppDatabase>().mensaDao()),
+            beforeFetch = get<SessionWork>()::enlistCurrent,
+        )
     }
 
     // ── Organizations ────────────────────────────────────────────────────────

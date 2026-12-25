@@ -49,23 +49,21 @@ class RoomOrganizationRepository(
             val request = SiteIds.toRequest(row.id) ?: continue
             val outcome = discovery.discover(request, row.etag.takeIf { row.isFromThisVersion() })
             if (outcome is DiscoveryOutcome.Found && outcome.organization.id == row.id) {
-                save(outcome.organization, outcome.etag)
+                dao.update(entityOf(outcome.organization, outcome.etag))
             }
         }
     }
 
     override suspend fun getOrganizationById(id: String): Organization? = dao.get(id)?.toDomain()
 
-    override suspend fun save(organization: Organization, etag: String?) {
-        dao.upsert(
-            OrganizationEntity(
-                id = organization.id,
-                snapshot = snapshotOf(organization),
-                etag = etag,
-                fetchedAt = now(),
-            ),
-        )
-    }
+    override suspend fun save(organization: Organization, etag: String?) = dao.upsert(entityOf(organization, etag))
+
+    private fun entityOf(organization: Organization, etag: String?) = OrganizationEntity(
+        id = organization.id,
+        snapshot = snapshotOf(organization),
+        etag = etag,
+        fetchedAt = now(),
+    )
 
     override suspend fun delete(id: String) = dao.delete(id)
 

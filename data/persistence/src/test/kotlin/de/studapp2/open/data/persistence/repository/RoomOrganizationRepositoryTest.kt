@@ -34,9 +34,12 @@ class RoomOrganizationRepositoryTest {
     private var answer: DiscoveryOutcome = NotModified
     private var answerFor: ((etag: String?) -> DiscoveryOutcome)? = null
 
+    private var whileAsked: suspend () -> Unit = {}
+
     private val discovery = object : InstanceDiscovery {
         override suspend fun discover(request: ConnectRequest, knownEtag: String?): DiscoveryOutcome {
             asked += request to knownEtag
+            whileAsked()
             return answerFor?.invoke(knownEtag) ?: answer
         }
     }
@@ -93,6 +96,17 @@ class RoomOrganizationRepositoryTest {
         repository.refreshOrganizations()
         assertEquals("New", repository.getOrganizationById("localhost:8032")?.displayName)
         assertEquals("\"e2\"", db.organizationDao().get("localhost:8032")?.etag)
+    }
+
+    @Test
+    fun anAnswerAfterTheSignOutStoresNothing() = runBlocking {
+        repository.save(site("studip.example.org"), "\"e1\"")
+        answer = DiscoveryOutcome.Found(site("studip.example.org", name = "New"), "\"e2\"")
+        whileAsked = { db.organizationDao().delete("studip.example.org") }
+
+        repository.refreshOrganizations()
+
+        assertNull(repository.getOrganizationById("studip.example.org"))
     }
 
     @Test
