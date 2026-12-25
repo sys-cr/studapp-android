@@ -16,6 +16,21 @@ import androidx.compose.material.icons.outlined.Support
 import androidx.compose.ui.graphics.vector.ImageVector
 import de.studapp2.open.core.domain.ExternalLinkType
 
+/** Quick-access tiles above the university's support: what students open throughout the semester. */
+internal val QUICK_LINKS_BEFORE_SUPPORT = listOf(
+    ExternalLinkType.CampusManagement,
+    ExternalLinkType.Library,
+    ExternalLinkType.Mensa,
+)
+
+/** Quick-access tiles below the university's support. */
+internal val QUICK_LINKS_AFTER_SUPPORT = listOf(
+    ExternalLinkType.ItHelp,
+    ExternalLinkType.Homepage,
+    ExternalLinkType.PrivacyPolicy,
+    ExternalLinkType.Other,
+)
+
 /**
  * UI mapping for the institution's quick-access tiles: a Material icon close
  * to the iOS symbol and a localized default label per link type. Platform-identical labels to iOS.

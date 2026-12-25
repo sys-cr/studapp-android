@@ -306,8 +306,7 @@ Ankündigungen sind die News deiner Hochschule und deiner Veranstaltungen. Öffn
 
 ## Einstellungen
 
-Oben stehen dein Profil und der **Schnellzugriff**: Hilfe & Anleitungen, der
-Support deiner Hochschule und ihre Links. Darunter öffnen sich vier Seiten:
+Oben steht dein Profil. Darunter öffnen sich vier Seiten:
 
 - **Erscheinungsbild** – Hell, Dunkel oder wie das Gerät; das **Farbschema**
   (Standard ist das deiner Hochschule, wenn sie eine Farbe angibt, sonst Aurora);
@@ -319,6 +318,11 @@ Support deiner Hochschule und ihre Links. Darunter öffnen sich vier Seiten:
   und die Datenschutzerklärung.
 - **App-Sprache** – wie das Gerät, Deutsch, Englisch oder wie in deinem
   Stud.IP-Profil.
+
+Es folgt der **Schnellzugriff**: zuerst die Kacheln deiner Hochschule
+(Campus-Management, Bibliothek, Mensa, Support, IT-Hilfe und Webseite, soweit
+hinterlegt), dann Hilfe & Anleitungen, der Stud.App-Support und die
+Stud.App-Website.
 
 Danach folgen Rechtliches & Daten (Datenschutz, Impressum, Barrierefreiheit,
 Datenexport, alle lokalen Daten löschen), die ausgeblendeten Personen, das Konto und
@@ -685,8 +689,7 @@ block in Latest; you can mark several as read at once.
 
 ### Settings
 
-At the top are your profile and **quick access**: help & guides, your university's
-support and its links. Below, four pages open:
+At the top is your profile. Below it, four pages open:
 
 - **Appearance**: light, dark or like the device; the **colour scheme** (your
   university's by default when it names a colour, otherwise Aurora); the
@@ -697,6 +700,10 @@ support and its links. Below, four pages open:
 - **Privacy**: the state of the notification and camera permissions and the
   privacy policy.
 - **Language**: like the device, German, English or as in your Stud.IP profile.
+
+The **quick access** follows: first your university's tiles (campus management,
+library, cafeteria, support, IT help and website, as far as provided), then help &
+guides, the Stud.App support and the Stud.App website.
 
 Then come legal & data (privacy policy, imprint, accessibility, data export, delete
 all local data), the people you hid, the account and **About** with version, author,

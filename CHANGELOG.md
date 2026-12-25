@@ -81,6 +81,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 
 ### Geändert
 
+- Die Einstellungen beginnen mit den Seiten für Erscheinungsbild, Mitteilungen,
+  Privatsphäre und Sprache; der Schnellzugriff folgt darunter. Er zeigt zuerst
+  die Kacheln deiner Hochschule, etwa Campus-Management, Bibliothek und Support,
+  dann Hilfe, Support und die neue Kachel zur Website von Stud.App.
 - Der Abgleich der Ankündigungen prüft mit einer einzigen Anfrage, ob das
   Stud.IP nur Änderungen liefern kann, statt mit einer je Veranstaltung. Das
   spart dem Server viele abgelehnte Anfragen.
@@ -441,6 +445,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 #### Changed
 
+- The settings start with the pages for appearance, notifications, privacy and
+  language; the quick access follows below. It shows the tiles of your university
+  first, such as campus management, library and support, then help, support and
+  the new tile for the website of Stud.App.
 - The announcement sync checks with a single request whether the Stud.IP can
   deliver changes only, instead of one per course. This saves the server many
   refused requests.

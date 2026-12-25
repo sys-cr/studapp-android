@@ -143,6 +143,7 @@
     <string name="settings_quick_header">Schnellzugriff</string>
     <string name="settings_quick_help">Hilfe &amp; Anleitungen</string>
     <string name="settings_quick_app_support">Stud.App-Support</string>
+    <string name="settings_quick_app_website">Stud.App-Website</string>
     <string name="settings_quick_org_support">Hochschul-Support</string>
     <string name="settings_section_settings">Einstellungen</string>
     <string name="settings_notifications_page">Mitteilungen &amp; Aktualisierung</string>
