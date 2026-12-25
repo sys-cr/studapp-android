@@ -37,10 +37,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -88,18 +90,24 @@ internal fun HomeWidgetAddSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = studAppColors()
-    var confirmBlubberRemoval by remember { mutableStateOf(false) }
-    if (confirmBlubberRemoval) {
+    val visible = config.filter { it.visible }.map { it.key }.toSet()
+    // The arrangement without the Blubber tile that waits for the confirmation.
+    var unconfirmed by remember { mutableStateOf<List<HomeWidgetSetting>?>(null) }
+    unconfirmed?.let { arrangement ->
         BlubberRemovalDialog(
             onConfirm = {
-                confirmBlubberRemoval = false
-                onPersist(config.withVisibility(WIDGET_BLUBBER, false))
+                unconfirmed = null
+                onPersist(arrangement)
                 onBlubberRemoved()
             },
-            onDismiss = { confirmBlubberRemoval = false },
+            onDismiss = { unconfirmed = null },
         )
     }
-    val visible = config.filter { it.visible }.map { it.key }.toSet()
+    val persistOrConfirm: (List<HomeWidgetSetting>) -> Unit = { arrangement ->
+        val removesBlubber = WIDGET_BLUBBER in visible &&
+            arrangement.none { it.key == WIDGET_BLUBBER && it.visible }
+        if (removesBlubber) unconfirmed = arrangement else onPersist(arrangement)
+    }
     val offered = DEFAULT_HOME_WIDGETS.homeWidgetCatalog(mensaAvailable).map { it.key }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         Column(
@@ -124,13 +132,7 @@ internal fun HomeWidgetAddSheet(
                 WidgetSwitchRow(
                     key = key,
                     checked = on,
-                    onCheckedChange = { wanted ->
-                        if (key == WIDGET_BLUBBER && on && !wanted) {
-                            confirmBlubberRemoval = true
-                        } else {
-                            onPersist(config.withVisibility(key, wanted))
-                        }
-                    },
+                    onCheckedChange = { wanted -> persistOrConfirm(config.withVisibility(key, wanted)) },
                 )
             }
             Row(
@@ -138,7 +140,7 @@ internal fun HomeWidgetAddSheet(
                     .fillMaxWidth()
                     .padding(top = Spacing.l)
                     .heightIn(min = HitTarget.minimum)
-                    .clickable(role = Role.Button) { onPersist(DEFAULT_HOME_WIDGETS) },
+                    .clickable(role = Role.Button) { persistOrConfirm(DEFAULT_HOME_WIDGETS) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = null, tint = colors.dangerOnSurface)
@@ -188,6 +190,9 @@ internal fun HomeReorderList(
     content: @Composable (String) -> Unit,
 ) {
     val order = remember(keys) { keys.toMutableStateList() }
+    // A drag outlives recompositions, so its callbacks read the latest values.
+    val currentOrder by rememberUpdatedState(order)
+    val commit by rememberUpdatedState(onCommit)
     val heights = remember { mutableStateMapOf<String, Int>() }
     var dragging by remember { mutableStateOf<String?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
@@ -202,40 +207,42 @@ internal fun HomeReorderList(
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
         order.forEach { key ->
-            val isDragged = key == dragging
-            ReorderRow(
-                key = key,
-                canMoveUp = order.indexOf(key) > 0,
-                canMoveDown = order.indexOf(key) < order.lastIndex,
-                onMove = { step -> moveBy(key, step) },
-                modifier = Modifier
-                    .zIndex(if (isDragged) 1f else 0f)
-                    .graphicsLayer { translationY = if (isDragged) offset else 0f }
-                    .onSizeChanged { heights[key] = it.height },
-                handle = Modifier.pointerInput(key) {
-                    detectDragGestures(
-                        onDragStart = {
-                            dragging = key
-                            offset = 0f
-                        },
-                        onDragEnd = {
+            // Keyed, so a row that changes places keeps its running drag.
+            key(key) {
+                val isDragged = key == dragging
+                ReorderRow(
+                    key = key,
+                    canMoveUp = order.indexOf(key) > 0,
+                    canMoveDown = order.indexOf(key) < order.lastIndex,
+                    onMove = { step -> moveBy(key, step) },
+                    modifier = Modifier
+                        .zIndex(if (isDragged) 1f else 0f)
+                        .graphicsLayer { translationY = if (isDragged) offset else 0f }
+                        .onSizeChanged { heights[key] = it.height },
+                    handle = Modifier.pointerInput(key) {
+                        // A cancelled drag keeps the order it has reached, which is what the list shows.
+                        val finish = {
                             dragging = null
                             offset = 0f
-                            onCommit(order.toList())
-                        },
-                        onDragCancel = {
-                            dragging = null
-                            offset = 0f
-                        },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            offset += amount.y
-                            offset = order.settle(key, offset, heights, gap)
-                        },
-                    )
-                },
-                content = { content(key) },
-            )
+                            commit(currentOrder.toList())
+                        }
+                        detectDragGestures(
+                            onDragStart = {
+                                dragging = key
+                                offset = 0f
+                            },
+                            onDragEnd = finish,
+                            onDragCancel = finish,
+                            onDrag = { change, amount ->
+                                change.consume()
+                                offset += amount.y
+                                offset = currentOrder.settle(key, offset, heights, gap)
+                            },
+                        )
+                    },
+                    content = { content(key) },
+                )
+            }
         }
     }
 }

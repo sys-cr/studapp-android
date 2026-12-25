@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,8 @@ import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -116,14 +119,15 @@ private fun MensaCarousel(canteenIds: List<Int>, orgId: String, onOpenUrl: (Stri
     val mensa: MensaViewModel = koinViewModel()
     val prefs: AppPreferences = koinInject()
     val scope = rememberCoroutineScope()
-    val today = remember { mensa.today() }
+    // Collected anew on each return to the app, as a timer does not run while the device sleeps.
+    val today by remember(mensa) { mensa.days() }.collectAsStateWithLifecycle(initialValue = mensa.today())
 
     val names by mensa.names.collectAsStateWithLifecycle()
     val menus by mensa.dayMenus.collectAsStateWithLifecycle()
     val staleSince by mensa.staleSince.collectAsStateWithLifecycle()
-    val favorite by prefs.favoriteMensaId(orgId).collectAsStateWithLifecycle(initialValue = null)
+    val favorites = remember(prefs, orgId) { prefs.favoriteMensaId(orgId) }
+    val favorite by favorites.collectAsStateWithLifecycle(initialValue = null)
     val pagerState = rememberPagerState(pageCount = { canteenIds.size })
-    var didInitialScroll by remember { mutableStateOf(false) }
     var showWeek by remember { mutableStateOf(false) }
 
     LaunchedEffect(orgId, canteenIds, today) {
@@ -131,14 +135,7 @@ private fun MensaCarousel(canteenIds: List<Int>, orgId: String, onOpenUrl: (Stri
         mensa.loadMenus(orgId, canteenIds, listOf(today))
     }
 
-    // Open on the favourite once it resolves.
-    LaunchedEffect(favorite) {
-        if (!didInitialScroll) {
-            val idx = favorite?.let { canteenIds.indexOf(it) }?.takeIf { it >= 0 } ?: 0
-            pagerState.scrollToPage(idx)
-            didInitialScroll = true
-        }
-    }
+    OpenOnFavorite(favorites, canteenIds, pagerState)
 
     val currentCanteenId = canteenIds.getOrNull(pagerState.currentPage) ?: canteenIds.first()
 
@@ -166,6 +163,18 @@ private fun MensaCarousel(canteenIds: List<Int>, orgId: String, onOpenUrl: (Stri
             onOpenUrl = onOpenUrl,
             onDismiss = { showWeek = false },
         )
+    }
+}
+
+/** Opens the carousel on the favourite canteen once it has been read; afterwards the pages belong to the user. */
+@Composable
+internal fun OpenOnFavorite(favorite: Flow<Int?>, canteenIds: List<Int>, pagerState: PagerState) {
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(favorite) {
+        if (opened) return@LaunchedEffect
+        val index = canteenIds.indexOf(favorite.first())
+        if (index >= 0) pagerState.scrollToPage(index)
+        opened = true
     }
 }
 

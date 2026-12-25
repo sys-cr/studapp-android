@@ -11,9 +11,13 @@ import de.studapp2.open.core.domain.mensa.MensaDayMenu
 import de.studapp2.open.core.domain.mensa.MensaDayResult
 import de.studapp2.open.core.domain.mensa.MensaMenus
 import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -95,6 +99,16 @@ internal class MensaViewModel(
     /** Today according to the injected clock. */
     fun today(): LocalDate = LocalDate.now(clock)
 
+    /** Today, and each new day as it begins. */
+    fun days(): Flow<LocalDate> = flow {
+        while (true) {
+            val day = today()
+            emit(day)
+            val midnight = day.plusDays(1).atStartOfDay(clock.zone).toInstant().toEpochMilli()
+            delay((midnight - clock.millis()).coerceAtLeast(MIN_DAY_CHECK_MILLIS))
+        }
+    }.distinctUntilChanged()
+
     /** Starts on the current week, or on the next one when opened on a weekend. */
     fun startWeek() {
         weekState.value = MensaWeekUi.start(today())
@@ -166,6 +180,9 @@ internal class MensaViewModel(
     private companion object {
         /** Matches the cache's freshness: an older entry is asked for again (hourly). */
         const val RELOAD_AFTER_MILLIS = 60 * 60 * 1_000L
+
+        /** Shortest wait before asking for the date again, should the timer fire early. */
+        const val MIN_DAY_CHECK_MILLIS = 1_000L
     }
 }
 

@@ -5,7 +5,10 @@
 package de.studapp2.open
 
 import android.app.Application
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import de.studapp2.open.core.domain.mensa.Meal
 import de.studapp2.open.ui.theme.StudAppTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -83,5 +87,26 @@ class MensaTileTest {
         show(staleSince = mapOf(MensaDayKey(7, today) to fetchedAt))
 
         compose.onNodeWithText("As of 9:30", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the carousel opens on the favourite however late it is read, and only once`() {
+        val favorite = MutableSharedFlow<Int?>(replay = 1)
+        lateinit var pager: PagerState
+        compose.setContent {
+            StudAppTheme {
+                pager = rememberPagerState(pageCount = { 3 })
+                HorizontalPager(pager) { Text("page $it") }
+                OpenOnFavorite(favorite, listOf(7, 8, 9), pager)
+            }
+        }
+        compose.runOnIdle { assertEquals(0, pager.currentPage) }
+
+        favorite.tryEmit(9)
+        compose.runOnIdle { assertEquals(2, pager.currentPage) }
+
+        // A favourite chosen later does not turn the page.
+        favorite.tryEmit(8)
+        compose.runOnIdle { assertEquals(2, pager.currentPage) }
     }
 }
