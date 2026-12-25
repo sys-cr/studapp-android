@@ -13,17 +13,20 @@ import de.studapp2.open.core.repository.FileTreeSyncSession
 import de.studapp2.open.core.repository.PERSONAL_FILES_COURSE_ID
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.jsonapi.JsonApiClient
+import de.studapp2.open.data.jsonapi.JsonApiResourceObject
 import de.studapp2.open.data.net.openTransportConnection
 import de.studapp2.open.data.persistence.dao.FileDao
 import de.studapp2.open.data.persistence.entity.FileOpenEntity
 import de.studapp2.open.data.persistence.entity.FileRefEntity
 import de.studapp2.open.data.persistence.entity.FolderEntity
 import de.studapp2.open.data.persistence.relId
+import de.studapp2.open.data.persistence.sync.emptyIfAbsent
 import de.studapp2.open.data.persistence.toFileRefEntity
 import de.studapp2.open.data.persistence.toFolderEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -120,28 +123,30 @@ class FileRepositoryImpl(
     private suspend fun syncCourseTree(courseId: String, orgId: String) {
         val folders = fetchCourseFolders(courseId, orgId)
         val folderIds = folders.mapTo(mutableSetOf()) { it.id }
-        val files = jsonApiClient.withNegotiatedPageSize { size ->
-            val rows = mutableListOf<FileRefEntity>()
-            jsonApiClient.paginate("/courses/$courseId/file-refs", pageSize = size) { res ->
+        val files = emptyIfAbsent {
+            fetchAll("/courses/$courseId/file-refs") { res ->
                 // A file whose folder the folder route did not list sits in one
                 // the account may not read. Keeping it would show a file with no
                 // reachable place in the tree.
                 val parent = res.relId("parent")?.takeIf { it in folderIds }
                 parent?.let { res.toFileRefEntity(orgId, folderId = it, courseId = courseId) }
-            }.collect { rows.addAll(it) }
-            rows
+            }
         }
         dao.reconcileCourseTree(courseId, orgId, folders, files)
     }
 
-    /** Every folder of the course, at every depth, with its real parent. */
-    private suspend fun fetchCourseFolders(courseId: String, orgId: String): List<FolderEntity> =
+    /**
+     * Every folder of the course, at every depth, with its real parent. None
+     * for a course whose file area is switched off or closed to the account.
+     */
+    private suspend fun fetchCourseFolders(courseId: String, orgId: String): List<FolderEntity> = emptyIfAbsent {
+        fetchAll("/courses/$courseId/folders") { it.toFolderEntity(orgId, courseId = courseId) }
+    }
+
+    /** All rows of a list route. */
+    private suspend fun <T> fetchAll(path: String, decode: (JsonApiResourceObject) -> T?): List<T> =
         jsonApiClient.withNegotiatedPageSize { size ->
-            val rows = mutableListOf<FolderEntity>()
-            jsonApiClient.paginate("/courses/$courseId/folders", pageSize = size) { res ->
-                res.toFolderEntity(orgId, courseId = courseId)
-            }.collect { rows.addAll(it) }
-            rows
+            jsonApiClient.paginate(path, pageSize = size, decoder = decode).toList().flatten()
         }
 
     override suspend fun allFolders(orgId: String): List<Folder> = dao.getAllFolders(orgId).map(FolderEntity::toDomain)
@@ -164,16 +169,8 @@ class FileRepositoryImpl(
         // synthetic PERSONAL_FILES_COURSE_ID so the course-scoped browser reuses
         // the same tree drill-down + file-ref logic.
         val userId = jsonApiClient.currentUserId() ?: throw IOException("user id not resolved")
-        val fresh = jsonApiClient.withNegotiatedPageSize { size ->
-            val rows = mutableListOf<FolderEntity>()
-            jsonApiClient.paginate("/users/$userId/folders", pageSize = size) { res ->
-                res.toFolderEntity(
-                    orgId,
-                    courseId = PERSONAL_FILES_COURSE_ID,
-                    parentFolderId = null,
-                )
-            }.collect { rows.addAll(it) }
-            rows
+        val fresh = fetchAll("/users/$userId/folders") { res ->
+            res.toFolderEntity(orgId, courseId = PERSONAL_FILES_COURSE_ID, parentFolderId = null)
         }
         dao.reconcileCourseRoot(PERSONAL_FILES_COURSE_ID, orgId, fresh)
     }
@@ -183,20 +180,11 @@ class FileRepositoryImpl(
         // negotiated size instead of dozens at the documented 30, and every
         // page costs one serial round-trip because its successor is only known
         // from `links.next`.
-        val subfolders = jsonApiClient.withNegotiatedPageSize { size ->
-            val rows = mutableListOf<FolderEntity>()
-            jsonApiClient.paginate("/folders/$folderId/folders", pageSize = size) { res ->
-                res.toFolderEntity(orgId, courseId = courseId, parentFolderId = folderId)
-            }.collect { rows.addAll(it) }
-            rows
+        val subfolders = fetchAll("/folders/$folderId/folders") { res ->
+            res.toFolderEntity(orgId, courseId = courseId, parentFolderId = folderId)
         }
-
-        val files = jsonApiClient.withNegotiatedPageSize { size ->
-            val rows = mutableListOf<FileRefEntity>()
-            jsonApiClient.paginate("/folders/$folderId/file-refs", pageSize = size) { res ->
-                res.toFileRefEntity(orgId, folderId = folderId, courseId = courseId)
-            }.collect { rows.addAll(it) }
-            rows
+        val files = fetchAll("/folders/$folderId/file-refs") { res ->
+            res.toFileRefEntity(orgId, folderId = folderId, courseId = courseId)
         }
 
         dao.reconcileFolder(folderId, orgId, subfolders, files)

@@ -44,6 +44,13 @@ class BranchOutcome {
     fun <T> batch(items: List<T>): SyncBatch<T> = SyncBatch(items, failed.get(), rejected.get(), stoppedEarly.get())
 }
 
+/**
+ * Runs [fetch] for one course; empty when the site refuses it for this course
+ * or does not have it (403/404), such as a switched-off file area.
+ */
+internal suspend fun <T> emptyIfAbsent(fetch: suspend () -> List<T>): List<T> =
+    suspendCatching { fetch() }.getOrElse { if (it.isAbsentRoute()) emptyList() else throw it }
+
 private fun Throwable.isAbsentRoute(): Boolean {
     val status = (this as? JsonApiException)?.httpStatus
     return status == HTTP_FORBIDDEN || status == HTTP_NOT_FOUND

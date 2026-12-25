@@ -148,6 +148,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   beendet dann die neue Anmeldung ebenfalls beim Server.
 - Ist die gespeicherte Anmeldung beschädigt, startet die App abgemeldet und
   löscht die Daten auf dem Gerät, statt bei jedem Start abzustürzen.
+- Ist der Dateibereich einer Veranstaltung abgeschaltet, meldet die Dateiübersicht
+  keinen Ladefehler mehr.
 - Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
   Courseware bleiben erhalten, wenn du das Gerät drehst.
 - Konnten Termine, Nachrichten, Dateien, Ankündigungen oder Chats nicht
@@ -519,6 +521,8 @@ project follows [Semantic Versioning](https://semver.org/).
   the new sign-in at the server as well.
 - When the stored sign-in is damaged, the app starts signed out and deletes the
   data on the device instead of crashing at every start.
+- When the file area of a course is switched off, the files overview no longer
+  reports a loading error.
 - Drafts of messages and announcements and the place in events and Courseware
   are kept when you rotate the device.
 - When events, messages, files, announcements or chats could not be loaded,
