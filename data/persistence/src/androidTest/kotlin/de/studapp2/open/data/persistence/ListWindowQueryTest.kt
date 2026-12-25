@@ -90,20 +90,6 @@ class ListWindowQueryTest {
         assertEquals("gone", db.announcementDao().getById("gone", ORG).first()?.id)
     }
 
-    @Test
-    fun filePagesCoverEveryRowExactlyOnce() = runBlocking {
-        db.fileDao().insertFiles((1..7).map { file("f$it") })
-
-        val seen = mutableListOf<String>()
-        var offset = 0
-        do {
-            val page = db.fileDao().getFilesPage(ORG, 3, offset)
-            seen += page.map { it.id }
-            offset += page.size
-        } while (page.size == 3)
-        assertEquals((1..7).map { "f$it" }.sorted(), seen)
-    }
-
     private fun message(id: String, mkdate: Long, isRead: Boolean) = MessageEntity(
         id = id,
         orgId = ORG,

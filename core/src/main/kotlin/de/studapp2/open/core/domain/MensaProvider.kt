@@ -49,10 +49,6 @@ data class MensaProvider(
     /** Web speise-plan URL; only for [MensaProviderKind.Link]. */
     val url: String? = null,
 ) {
-    /** `true` when this yields a usable structured day card. */
-    val hasStructuredFeed: Boolean
-        get() = kind == MensaProviderKind.OpenMensa && canteenIds.isNotEmpty()
-
     /** `true` when any mensa UI should surface at all. */
     val isPresentable: Boolean
         get() = when (kind) {

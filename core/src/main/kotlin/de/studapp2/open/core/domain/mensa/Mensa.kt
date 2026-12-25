@@ -27,18 +27,12 @@ data class Meal(
     val notes: List<String>,
     val prices: Map<String, Double>,
 ) {
-    /** Price for students, or null when not listed. */
-    val studentPrice: Double? get() = prices["students"]
-
-    /** Price for employees, or null when not listed. */
-    val employeePrice: Double? get() = prices["employees"]
-
     /**
      * True for a dish of the lunch offering (main courses and the dessert),
      * false for café goods – bread rolls, cake, pastries, snacks.
      *
      * Decided on the serving counter the dish belongs to ([category]), not on
-     * its price. Hannover runs its lunch over PASTA & FRIENDS, FLEISCH & MEER,
+     * its price. One canteen runs its lunch over PASTA & FRIENDS, FLEISCH & MEER,
      * VEGGIE & VEGAN, EVERGREENS, QUERBEET and SÜSSE ECKE, and its café goods
      * over Brötchen, Kuchen und Gebäck, Snacks, Bagels, Laugengebäck and
      * Croissants – the counter says what a thing is, the price only correlates.

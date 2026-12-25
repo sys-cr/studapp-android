@@ -29,10 +29,6 @@ interface FileDao {
     @Query("SELECT * FROM file_refs WHERE folderId = :folderId AND orgId = :orgId ORDER BY name ASC")
     fun getFiles(folderId: String, orgId: String): Flow<List<FileRefEntity>>
 
-    /** One page of the org's cached files in stable id order – the system-search indexer walks these. */
-    @Query("SELECT * FROM file_refs WHERE orgId = :orgId ORDER BY id LIMIT :limit OFFSET :offset")
-    suspend fun getFilesPage(orgId: String, limit: Int, offset: Int): List<FileRefEntity>
-
     /** Every cached folder of the org – the data export. */
     @Query("SELECT * FROM folders WHERE orgId = :orgId ORDER BY courseId, name ASC")
     suspend fun getAllFolders(orgId: String): List<FolderEntity>
@@ -107,12 +103,6 @@ interface FileDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFiles(items: List<FileRefEntity>)
-
-    @Query("DELETE FROM folders WHERE orgId = :orgId")
-    suspend fun deleteAllFolders(orgId: String)
-
-    @Query("DELETE FROM file_refs WHERE orgId = :orgId")
-    suspend fun deleteAllFiles(orgId: String)
 
     @Query("DELETE FROM folders WHERE courseId = :courseId AND orgId = :orgId")
     suspend fun deleteFoldersForCourse(courseId: String, orgId: String)

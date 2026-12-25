@@ -24,8 +24,8 @@ class OpenMensaDecoderTest {
         assertEquals(42, meals[0].id)
         assertEquals("VEGAN", meals[0].category)
         assertEquals(listOf("vegan", "mit Knoblauch"), meals[0].notes)
-        assertEquals(2.1, meals[0].studentPrice)
-        assertEquals(3.5, meals[0].employeePrice)
+        assertEquals(2.1, meals[0].prices["students"])
+        assertEquals(3.5, meals[0].prices["employees"])
     }
 
     @Test
@@ -86,10 +86,10 @@ class OpenMensaDecoderTest {
 
     @Test
     fun `decodes canteen name and city`() {
-        val canteen = OpenMensaDecoder.decodeCanteen("""{"id":6,"name":"Hannover Hauptmensa","city":"Hannover"}""")
+        val canteen = OpenMensaDecoder.decodeCanteen("""{"id":6,"name":"Hauptmensa Musterstadt","city":"Musterstadt"}""")
         assertEquals(6, canteen.id)
-        assertEquals("Hannover Hauptmensa", canteen.name)
-        assertEquals("Hannover", canteen.city)
+        assertEquals("Hauptmensa Musterstadt", canteen.name)
+        assertEquals("Musterstadt", canteen.city)
     }
 
     @Test

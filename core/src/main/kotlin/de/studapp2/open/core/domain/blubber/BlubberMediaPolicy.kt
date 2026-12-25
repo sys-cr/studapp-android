@@ -5,7 +5,6 @@
 package de.studapp2.open.core.domain.blubber
 
 import java.net.URI
-import kotlin.math.ceil
 
 /**
  * Which pictures a chat may load. Only https URLs on the institution's own
@@ -39,9 +38,6 @@ object BlubberMediaPolicy {
         }
         return urls.toList()
     }
-
-    /** Longest edge in pixels an image is decoded to for [dp] at [density]. */
-    fun targetPixelSize(dp: Double, density: Double): Int = maxOf(1, ceil(dp * density).toInt())
 
     // Tag and value both stop at `<`/`>`: unbounded `[^>]*` and `[^"]+` let every
     // never-closed `<img` rescan the rest of the body – quadratic in its length.

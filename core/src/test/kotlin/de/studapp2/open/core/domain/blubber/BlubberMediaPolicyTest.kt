@@ -47,10 +47,4 @@ class BlubberMediaPolicyTest {
         val html = """<img src="https://$host/a.png"><img src="https://$host/a.png">"""
         assertEquals(1, BlubberMediaPolicy.imageSources(html).size)
     }
-
-    @Test
-    fun `the decoded size follows the screen scale`() {
-        assertEquals(84, BlubberMediaPolicy.targetPixelSize(dp = 28.0, density = 3.0))
-        assertEquals(1, BlubberMediaPolicy.targetPixelSize(dp = 0.0, density = 3.0))
-    }
 }
