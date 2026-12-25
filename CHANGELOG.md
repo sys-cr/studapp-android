@@ -123,6 +123,35 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Nach dem Anmelden füllt sich die Kachel „Neuste Dateien“ auf der Startseite
   von selbst, nicht erst nach dem Öffnen des Dateibereichs. Bis dahin steht
   dort, dass die Dateien geladen werden.
+- Das Scannen eines Dokuments fragt nach der Kameraberechtigung, statt die App
+  abstürzen zu lassen, und führt nach einer Ablehnung zu den Einstellungen.
+  Lässt sich eine Seite nicht lesen, entsteht kein unvollständiges PDF, und
+  die Fotos bleiben erhalten.
+- Ging nur die Antwort des Servers verloren, sendet die App eine
+  Blubber-Nachricht nicht noch einmal. Ein neuer Chat beginnt mit einem leeren
+  Formular.
+- Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
+- Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
+  Courseware bleiben erhalten, wenn du das Gerät drehst.
+- Konnten Termine, Nachrichten, Dateien, Ankündigungen oder Chats nicht
+  geladen werden, sagt die App das und bietet einen neuen Versuch an, statt
+  eine leere Liste zu zeigen. Nach einem Start ohne Netz lädt sie Fehlendes
+  nach.
+- Weiterleiten lässt sich eine Nachricht erst, wenn ihr Text geladen ist.
+- Ein Verbindungscode wird nur an das Stud.IP gesendet, für das er ausgestellt
+  wurde.
+- Externe Links gelten auch bei Endungen wie `ac.at` nur dann als Angebot
+  deiner Hochschule, wenn sie wirklich zu ihr gehören.
+- Blubber fragt nur nach Neuem, solange der Chat sichtbar ist, und springt
+  beim Öffnen zur richtigen Nachricht.
+- Verschobene Widgets auf der Startseite behalten ihren Platz. Verschwindet
+  beim Zurücksetzen die Chat-Kachel, fragt die App vorher nach, weil sie die
+  gespeicherten Chats löscht.
+- Die Mensa-Kachel öffnet sich mit deiner bevorzugten Mensa und wechselt um
+  Mitternacht zum neuen Tag.
+- Das Widget mit dem nächsten Termin übernimmt neue Daten sofort. Die
+  Dateiauswahl von Android erfährt vom An- und Abmelden.
+- TalkBack kann den Zurück-Knopf und die Farbkarten auslösen.
 
 ## [1.0.3] – 2026-11-08
 
@@ -450,6 +479,31 @@ project follows [Semantic Versioning](https://semver.org/).
 - After signing in, the "Recent files" tile on the home screen fills on its
   own, not only after the files section is opened. Until then it says that the
   files are being loaded.
+- Scanning a document asks for the camera permission instead of crashing the
+  app and leads to the settings after a refusal. When a page cannot be read,
+  no incomplete PDF is made and the photos are kept.
+- When only the server’s answer was lost, the app does not send a Blubber
+  message a second time. A new chat starts with an empty form.
+- An interrupted renewal of the sign-in no longer signs you out.
+- Drafts of messages and announcements and the place in events and Courseware
+  are kept when you rotate the device.
+- When events, messages, files, announcements or chats could not be loaded,
+  the app says so and offers another try instead of showing an empty list.
+  After a start without a network it loads what is missing.
+- A message can be forwarded only once its text is loaded.
+- A pairing code is sent only to the Stud.IP it was issued for.
+- With endings such as `ac.at`, too, external links count as your university’s
+  only when they really belong to it.
+- Blubber asks for news only while the chat is visible and jumps to the right
+  message when it opens.
+- Widgets you moved on the home screen keep their place. When resetting
+  removes the chat tile, the app asks first, because this deletes the stored
+  chats.
+- The canteen tile opens on your favourite canteen and moves to the new day at
+  midnight.
+- The widget with the next event takes over new data at once. Android’s file
+  picker learns about signing in and out.
+- TalkBack can trigger the back button and the colour cards.
 
 ### [1.0.3] – 2026-11-08
 
