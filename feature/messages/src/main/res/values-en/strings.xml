@@ -13,6 +13,7 @@
     <string name="messages_error_message">Could not load messages.</string>
     <string name="messages_retry">Try again</string>
     <string name="message_unknown_sender">Unknown sender</string>
+    <string name="message_no_subject">No subject</string>
     <string name="message_detail_title">Message</string>
     <string name="message_body_loading">Loading message …</string>
     <string name="message_body_error">Couldn’t load the message. Please try again later.</string>
@@ -50,6 +51,7 @@
     <string name="compose_recipients_searching">Searching …</string>
     <string name="compose_recipients_too_short">At least 3 characters required for search.</string>
     <string name="compose_recipients_no_results">No matches.</string>
+    <string name="compose_recipients_failed">Search failed. Please check your internet connection.</string>
     <string name="compose_subject_header">Subject</string>
     <string name="compose_subject_hint">What’s it about?</string>
     <string name="compose_body_header">Message</string>

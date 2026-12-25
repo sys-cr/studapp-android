@@ -21,12 +21,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -75,22 +72,23 @@ sealed interface MessagesUiState {
 enum class MessageFilter { Inbox, Sent, Unread }
 
 /**
- * Send lifecycle of the composer. Success is not a state but the one-shot
- * [MessagesViewModel.sent] event: a `Sent` state would outlive the send in this
- * shared ViewModel, and the composer opened next would close at once and lose
- * its content.
+ * Send lifecycle of the composer. Success is not a state but tied to the
+ * composer it belongs to ([MessagesViewModel.sentComposer]): a `Sent` state
+ * would outlive the send in this shared ViewModel, and the composer opened next
+ * would close at once and lose its content.
  */
 enum class SendState { Idle, Sending, Error }
 
 /**
  * Recipient search of the composer: the trimmed [query] the state belongs to,
- * whether the server search for it runs, and its [results]. Searches start at
- * [MIN_RECIPIENT_QUERY] characters, like iOS.
+ * whether the server search for it runs or [failed], and its [results].
+ * Searches start at [MIN_RECIPIENT_QUERY] characters, like iOS.
  */
 data class RecipientSearchState(
     val query: String = "",
     val searching: Boolean = false,
     val results: List<UserProfile> = emptyList(),
+    val failed: Boolean = false,
 )
 
 /** Shortest query the recipient search sends to the server. */
@@ -133,8 +131,8 @@ class MessagesViewModel(
                 emit(RecipientSearchState(q))
             } else {
                 emit(RecipientSearchState(q, searching = true))
-                val found = suspendCatching { userRepository.searchUsers(q, orgId) }.getOrDefault(emptyList())
-                emit(RecipientSearchState(q, results = found))
+                val found = suspendCatching { userRepository.searchUsers(q, orgId) }
+                emit(RecipientSearchState(q, results = found.getOrDefault(emptyList()), failed = found.isFailure))
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecipientSearchState())
@@ -144,8 +142,7 @@ class MessagesViewModel(
     // open). refresh() flips this to Inbox once on first load when there is
     // nothing unread, so a clean inbox lands on Eingang instead of an empty
     // Ungelesen list – unless the user has already picked a segment.
-    private val _filter = MutableStateFlow(MessageFilter.Unread)
-    val filter: StateFlow<MessageFilter> = _filter.asStateFlow()
+    private val selectedFilter = MutableStateFlow(MessageFilter.Unread)
 
     // Logged-in user id, resolved on the first successful sync. The filter split
     // (Sent = senderId == me) depends on it; null until a sync has run.
@@ -162,7 +159,7 @@ class MessagesViewModel(
 
     fun setFilter(f: MessageFilter) {
         userPickedFilter = true
-        _filter.value = f
+        selectedFilter.value = f
     }
 
     // Capability gate: null = unknown (assume available, like iOS on decode
@@ -180,25 +177,33 @@ class MessagesViewModel(
      */
     val reportAddress: StateFlow<String?> = _reportAddress.asStateFlow()
 
+    private enum class MailboxSync { RUNNING, DONE, FAILED }
+
+    // Where the mailbox sync stands: only after a successful one does an empty store mean "no messages".
+    private val mailboxSync = MutableStateFlow(MailboxSync.RUNNING)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<MessagesUiState> = combine(
         window.flatMapLatest { limit -> repository.getInbox(orgId, limit).map { it to limit } },
-        _filter,
+        selectedFilter,
         currentUserIdState,
-        messagingSupportedState,
+        combine(messagingSupportedState, mailboxSync, ::Pair),
         hiddenAuthors.observe(orgId).map { hidden -> hidden.mapTo(mutableSetOf()) { it.authorId } },
-    ) { (messages, limit), filter, me, supported, hidden ->
-        if (supported == false) {
-            MessagesUiState.Unsupported
-        } else {
-            // People the user hid on this device drop out of every segment.
-            val visible = messages.filter { it.senderId == null || it.senderId !in hidden }
-            MessagesUiState.Loaded(
-                applyFilter(visible, filter, me),
-                filter,
-                hasOlder = messages.size >= limit,
-                currentUserId = me,
-            )
+    ) { (messages, limit), filter, me, (supported, sync), hidden ->
+        when {
+            supported == false -> MessagesUiState.Unsupported
+            messages.isEmpty() && sync == MailboxSync.RUNNING -> MessagesUiState.Loading
+            messages.isEmpty() && sync == MailboxSync.FAILED -> MessagesUiState.Error
+            else -> {
+                // People the user hid on this device drop out of every segment.
+                val visible = messages.filter { it.senderId == null || it.senderId !in hidden }
+                MessagesUiState.Loaded(
+                    applyFilter(visible, filter, me),
+                    filter,
+                    hasOlder = messages.size >= limit,
+                    currentUserId = me,
+                )
+            }
         }
     }
         .catch { emit(MessagesUiState.Error) }
@@ -238,8 +243,11 @@ class MessagesViewModel(
         // offer the `messages` resource. Unknown features (empty set / lookup
         // failure) conservatively pass as available, like iOS.
         if (!resolveMessagingSupported()) return
+        // An inbox known to be empty stays up during a refresh; otherwise show that one runs.
+        if (mailboxSync.value != MailboxSync.DONE) mailboxSync.value = MailboxSync.RUNNING
         val userId = suspendCatching { repository.syncMessages(orgId) }.getOrNull()
         if (userId != null) currentUserIdState.value = userId
+        mailboxSync.value = if (userId != null) MailboxSync.DONE else MailboxSync.FAILED
         // Resolve the unread count freshly from the store – the public
         // `unreadCount` flow is `WhileSubscribed` and may not be collected
         // yet when this runs, so reading its `.value` could read a stale 0.
@@ -285,8 +293,8 @@ class MessagesViewModel(
      * Ungelesen screen. No-op once the user has manually picked a segment.
      */
     private fun applySmartDefaultFilterIfNeeded(unreadInboxCount: Int) {
-        if (userPickedFilter || _filter.value != MessageFilter.Unread) return
-        if (unreadInboxCount == 0) _filter.value = MessageFilter.Inbox
+        if (userPickedFilter || selectedFilter.value != MessageFilter.Unread) return
+        if (unreadInboxCount == 0) selectedFilter.value = MessageFilter.Inbox
     }
 
     fun messageFlow(id: String) = repository.getMessage(id, orgId)
@@ -357,10 +365,25 @@ class MessagesViewModel(
     private val _sendState = MutableStateFlow(SendState.Idle)
     val sendState: StateFlow<SendState> = _sendState.asStateFlow()
 
-    // No replay: only a composer that is open while the send completes hears
-    // about it; one opened later never sees an old confirmation.
-    private val _sent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val sent: SharedFlow<Unit> = _sent.asSharedFlow()
+    // The composer on screen; the send state and the recipient search belong to it.
+    private var composerId: String? = null
+
+    private val _sentComposer = MutableStateFlow<String?>(null)
+
+    /**
+     * The composer whose message went out last. It stays set, so a composer that
+     * is recreated while its message goes out still learns of it, and one opened
+     * later has another id and does not mistake the confirmation for its own.
+     */
+    val sentComposer: StateFlow<String?> = _sentComposer.asStateFlow()
+
+    /** The composer [id] is on screen: a new one starts clean, a recreated one keeps its running send. */
+    fun openComposer(id: String) {
+        if (composerId == id) return
+        composerId = id
+        resetSend()
+        setComposeQuery("")
+    }
 
     /**
      * Sends one message to [recipientIds], with subject and body trimmed. Like
@@ -371,12 +394,13 @@ class MessagesViewModel(
         val trimmedBody = body.trim()
         if (recipientIds.isEmpty() || trimmedSubject.isEmpty() || trimmedBody.isEmpty()) return
         if (_sendState.value == SendState.Sending) return
+        val composer = composerId
         viewModelScope.launch {
             _sendState.value = SendState.Sending
             val ok = repository.sendMessage(recipientIds, trimmedSubject, trimmedBody)
-            _sendState.value = if (ok) SendState.Idle else SendState.Error
+            if (composer == composerId) _sendState.value = if (ok) SendState.Idle else SendState.Error
             if (ok) {
-                _sent.tryEmit(Unit)
+                _sentComposer.value = composer
                 sync()
             }
         }

@@ -104,7 +104,8 @@ internal fun SettingsRoute(
     val hiddenPeople by remember(session.orgId) { hiddenAuthors.observe(session.orgId) }
         .collectAsStateWithLifecycle(emptyList())
     // In-progress / error state for the GDPR-export actions (mirrors iOS).
-    var exportInProgress by rememberSaveable { mutableStateOf(false) }
+    // The export ends with this composition, so its progress is not restored.
+    var exportInProgress by remember { mutableStateOf(false) }
     var exportErrorVisible by rememberSaveable { mutableStateOf(false) }
     // Pages of the PDF rendered so far, for the determinate bar under the PDF row.
     var exportProgress by remember { mutableStateOf<Float?>(null) }

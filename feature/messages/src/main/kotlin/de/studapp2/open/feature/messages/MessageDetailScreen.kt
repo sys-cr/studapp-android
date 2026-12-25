@@ -29,9 +29,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -96,7 +98,9 @@ fun MessageDetailScreen(
     var confirmHide by remember(messageId) { mutableStateOf(false) }
     var body by remember(messageId) { mutableStateOf<MessageBodyState>(MessageBodyState.Loading) }
     LaunchedEffect(messageId) { viewModel.markRead(messageId) }
-    LaunchedEffect(messageId) {
+    var attempt by remember(messageId) { mutableIntStateOf(0) }
+    LaunchedEffect(messageId, attempt) {
+        body = MessageBodyState.Loading
         body = viewModel.fetchBody(messageId)?.let { MessageBodyState.Loaded(it) } ?: MessageBodyState.Failed
     }
 
@@ -122,9 +126,8 @@ fun MessageDetailScreen(
         actions = MessageDetailActions(
             onBack = onBack,
             onReply = onCompose?.let { compose -> { m -> compose(ComposePrefill.reply(m)) } },
-            onForward = onCompose?.let { compose ->
-                { m -> compose(ComposePrefill.forward(m, (body as? MessageBodyState.Loaded)?.html.plain())) }
-            },
+            onForward = forwardAction(body, onCompose),
+            onRetryBody = { attempt++ },
             onReport = reportAction(moderate, reportAddress) { address, m ->
                 val item = ContentReport.Item(ContentReport.Kind.MESSAGE, m.id, null, m.mkdate)
                 launchContentReport(context = context, address = address, item = item)
@@ -142,7 +145,13 @@ private fun reportAction(
     report: (String, Message) -> Unit,
 ): ((Message) -> Unit)? = if (moderate && address != null) ({ m -> report(address, m) }) else null
 
-private fun String?.plain(): String = this?.let { htmlToPlainText(StudIpBody.toHtml(it)) }.orEmpty().trim()
+/** "Forward" only once the text is there: a forward without it would send an empty message. */
+private fun forwardAction(body: MessageBodyState, onCompose: ((ComposePrefill) -> Unit)?): ((Message) -> Unit)? {
+    if (onCompose == null || body !is MessageBodyState.Loaded) return null
+    return { message -> onCompose(ComposePrefill.forward(message, body.html.plain())) }
+}
+
+private fun String.plain(): String = htmlToPlainText(StudIpBody.toHtml(this)).trim()
 
 /** Callbacks of the detail; a null one hides its control. */
 class MessageDetailActions(
@@ -151,6 +160,7 @@ class MessageDetailActions(
     val onForward: ((Message) -> Unit)? = null,
     val onReport: ((Message) -> Unit)? = null,
     val onHideSender: ((Message) -> Unit)? = null,
+    val onRetryBody: (() -> Unit)? = null,
 )
 
 /** Stateless detail; previews and snapshots pass a fixed message and body state. */
@@ -176,7 +186,7 @@ fun MessageDetailContent(
                     },
                     trailing = { if (message != null) ModerationMenu(message, actions) },
                 )
-                if (message != null) MessageDetailBody(message, sender, body)
+                if (message != null) MessageDetailBody(message, sender, body, actions.onRetryBody)
             }
             if (message != null) {
                 ActionButtons(
@@ -212,7 +222,7 @@ private fun ModerationMenu(message: Message, actions: MessageDetailActions) {
 }
 
 @Composable
-private fun MessageDetailBody(message: Message, sender: String?, body: MessageBodyState) {
+private fun MessageDetailBody(message: Message, sender: String?, body: MessageBodyState, onRetry: (() -> Unit)?) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -228,18 +238,31 @@ private fun MessageDetailBody(message: Message, sender: String?, body: MessageBo
                 title = stringResource(R.string.message_body_loading),
                 modifier = Modifier.padding(top = Spacing.m),
             )
-            MessageBodyState.Failed -> Text(
-                text = stringResource(R.string.message_body_error),
-                style = MaterialTheme.typography.labelMedium,
-                color = studAppColors().onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.m),
-            )
+            MessageBodyState.Failed -> BodyError(onRetry)
             is MessageBodyState.Loaded -> SelectionContainer {
                 StudAppRichText(
                     html = StudIpBody.toHtml(body.html),
                     style = MaterialTheme.typography.bodyLarge.copy(color = studAppColors().onBackground),
                     linkColor = studAppColors().accent,
                 )
+            }
+        }
+    }
+}
+
+/** The body could not be fetched; [onRetry] asks for it again. */
+@Composable
+private fun BodyError(onRetry: (() -> Unit)?) {
+    Column {
+        Text(
+            text = stringResource(R.string.message_body_error),
+            style = MaterialTheme.typography.labelMedium,
+            color = studAppColors().onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.m),
+        )
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.messages_retry), color = studAppColors().accentOnSoft)
             }
         }
     }
@@ -256,7 +279,7 @@ private fun MessageHero(message: Message, sender: String?) {
     val colors = studAppColors()
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Text(
-            text = message.subject.ifBlank { stringResource(R.string.message_unknown_sender) },
+            text = message.subject.ifBlank { stringResource(R.string.message_no_subject) },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.SemiBold,
             color = colors.onBackground,
@@ -300,7 +323,7 @@ private const val TERTIARY_ALPHA = 0.6f
 /**
  * Forward (48 dp, light surface with a brand rim) above reply (56 dp, brand
  * fill): reply is the primary action and sits nearest the thumb. Reply needs
- * a known sender; forward works for every message.
+ * a known sender; forward needs the message's text.
  */
 @Composable
 private fun ActionButtons(message: Message, actions: MessageDetailActions, modifier: Modifier = Modifier) {

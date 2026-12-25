@@ -4,6 +4,7 @@
 
 package de.studapp2.open.feature.messages
 
+import androidx.compose.runtime.saveable.SaverScope
 import de.studapp2.open.core.domain.Message
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -80,5 +81,26 @@ class ComposeDraftTest {
 
         draft.remove(same)
         assertTrue(draft.recipients.isEmpty())
+    }
+
+    @Test
+    fun `a saved draft comes back with text and recipients`() {
+        val prefill = ComposePrefill.reply(original)
+        val draft = ComposeDraft(prefill)
+        draft.body = "Danke"
+        val sender = draft.recipients.single()
+        draft.remove(sender)
+        draft.add(sender.copy(id = "u-2", fullName = "Grace Hopper", username = "ghopper"))
+
+        val saver = ComposeDraft.saver(prefill)
+        val saved = with(saver) { SaverScope { true }.save(draft) }!!
+        val restored = saver.restore(saved)!!
+
+        assertEquals(ComposeKind.Reply, restored.kind)
+        assertEquals("Re: Klausurplan", restored.subject)
+        assertEquals("Danke", restored.body)
+        val recipient = restored.recipients.single()
+        assertEquals(listOf("u-2", "Grace Hopper", "ghopper"), recipient.run { listOf(id, fullName, username) })
+        assertTrue(restored.hasUnsavedText)
     }
 }

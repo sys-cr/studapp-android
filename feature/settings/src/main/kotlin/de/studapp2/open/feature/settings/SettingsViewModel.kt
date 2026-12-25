@@ -23,6 +23,8 @@ data class SettingsUiState(
     val followStudIpLanguage: Boolean = false,
     val backgroundSyncEnabled: Boolean = true,
     val notificationsEnabled: Boolean = false,
+    /** The last attempt to turn notifications on was refused by the permission. */
+    val notificationsRefused: Boolean = false,
     val lowBarrierMode: Boolean = false,
     /** Chosen colour scheme; `null` = the default. */
     val colorSchemeId: String? = null,
@@ -41,13 +43,16 @@ class SettingsViewModel(
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1_000 },
 ) : ViewModel() {
 
+    private val notificationsRefused = MutableStateFlow(false)
+
     private val baseState = combine(
         prefs.theme,
         prefs.followStudIpLanguage,
         prefs.backgroundSyncEnabled,
         prefs.notificationsEnabled,
-    ) { theme, lang, bgSync, notifications ->
-        SettingsUiState(theme, lang, bgSync, notifications)
+        notificationsRefused,
+    ) { theme, lang, bgSync, notifications, refused ->
+        SettingsUiState(theme, lang, bgSync, notifications, refused)
     }
 
     private val remindersRefused = MutableStateFlow(false)
@@ -81,7 +86,13 @@ class SettingsViewModel(
         // Notifications require background sync – turn them off when it goes off.
         if (!enabled) prefs.setNotificationsEnabled(false)
     }
-    fun setNotifications(enabled: Boolean) = viewModelScope.launch {
+
+    /**
+     * Stores the notification switch. [requested] marks the answer to a request
+     * to turn them on, so a refused permission can say why the switch stayed off.
+     */
+    fun setNotifications(enabled: Boolean, requested: Boolean = false) = viewModelScope.launch {
+        notificationsRefused.value = requested && !enabled
         if (enabled && !prefs.notificationsEnabled.first()) resetNewsBaseline()
         prefs.setNotificationsEnabled(enabled)
     }

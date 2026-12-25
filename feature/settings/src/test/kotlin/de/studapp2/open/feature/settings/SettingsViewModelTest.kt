@@ -162,6 +162,22 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `refused notifications say so until the switch is used again`() = runTest {
+        val vm = SettingsViewModel(prefs)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+
+        vm.setNotifications(enabled = false, requested = true)
+        advanceUntilIdle()
+        assertEquals(true, vm.uiState.value.notificationsRefused)
+        assertEquals(false, vm.uiState.value.notificationsEnabled)
+
+        // Switched off by the user: nothing was refused.
+        vm.setNotifications(enabled = false)
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.notificationsRefused)
+    }
+
+    @Test
     fun `reminders store the choice and say when the permission was refused`() = runTest {
         val vm = SettingsViewModel(prefs)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }

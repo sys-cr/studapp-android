@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,32 +70,6 @@ import de.studapp2.open.ui.format.LocalizedDateFormat
 import de.studapp2.open.ui.format.rememberDateFormat
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
-
-/**
- * Mutable input the composer collects before sending. Started from [draft]
- * when an existing announcement is edited, empty otherwise.
- */
-private class ComposerInput(private val draft: AnnouncementEditDraft?) {
-    var title by mutableStateOf(draft?.title.orEmpty())
-    var body by mutableStateOf(draft?.body.orEmpty())
-    var hasExpiry by mutableStateOf(draft?.hasExpiry == true)
-
-    // Default expiry one week out (mirrors iOS), only used in announcement mode.
-    var expiresAtMillis by mutableStateOf(
-        draft?.expiresAtMillis ?: (System.currentTimeMillis() + 7L * 24 * 3_600 * 1_000),
-    )
-
-    /**
-     * Whether leaving would lose something: any text for a new message, any
-     * difference from the stored announcement when editing.
-     */
-    fun hasChanges(): Boolean {
-        if (draft == null) return title.isNotBlank() || body.isNotBlank()
-        val expiryChanged = hasExpiry != draft.hasExpiry ||
-            (hasExpiry && expiresAtMillis != draft.expiresAtMillis)
-        return title != draft.title || body != draft.body || expiryChanged
-    }
-}
 
 /**
  * What the composer shows about its request.
@@ -124,7 +99,7 @@ internal fun LecturerComposer(
 ) {
     val isMassMail = mode == CoursesViewModel.ComposerMode.MassMail
     val draft = remember(editing?.id) { editing?.let(::announcementEditDraft) }
-    val input = remember(editing?.id) { ComposerInput(draft) }
+    val input = rememberSaveable(editing?.id, saver = ComposerInput.saver(draft)) { ComposerInput(draft) }
     val course = resolveCourse(viewModel, courseId)
     val status = composerStatus(viewModel, editing?.id)
 
