@@ -86,7 +86,8 @@ class OpenMensaDecoderTest {
 
     @Test
     fun `decodes canteen name and city`() {
-        val canteen = OpenMensaDecoder.decodeCanteen("""{"id":6,"name":"Hauptmensa Musterstadt","city":"Musterstadt"}""")
+        val json = """{"id":6,"name":"Hauptmensa Musterstadt","city":"Musterstadt"}"""
+        val canteen = OpenMensaDecoder.decodeCanteen(json)
         assertEquals(6, canteen.id)
         assertEquals("Hauptmensa Musterstadt", canteen.name)
         assertEquals("Musterstadt", canteen.city)
