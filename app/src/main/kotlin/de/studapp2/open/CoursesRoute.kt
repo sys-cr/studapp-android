@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -117,6 +118,8 @@ internal fun CoursesRoute(
     onOpenSettings: () -> Unit = {},
     openCourseId: String? = null,
     onCourseConsumed: () -> Unit = {},
+    openForum: ForumRequest? = null,
+    onForumConsumed: () -> Unit = {},
     pendingAction: CourseQuickAction? = null,
     onActionConsumed: () -> Unit = {},
     onContactLecturer: ((Lecturer) -> Unit)? = null,
@@ -143,7 +146,10 @@ internal fun CoursesRoute(
     var coursewareCourseId by rememberSaveable { mutableStateOf<String?>(null) }
     var coursewareUnitId by rememberSaveable { mutableStateOf<String?>(null) }
     var forumCourseId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showsForumOverview by rememberSaveable { mutableStateOf(false) }
+    // The home widget's request: the tab is built anew when it opens this way.
+    var showsForumOverview by rememberSaveable { mutableStateOf(openForum != null) }
+    var forumStart by remember { mutableStateOf(openForum?.thread) }
+    LaunchedEffect(Unit) { onForumConsumed() }
     val organization = rememberOrganization(session)
     // A catalogue search/browse result opens a read-only detail in-app (not the
     // browser), since the user is not enrolled in that course.
@@ -212,8 +218,12 @@ internal fun CoursesRoute(
             session = session,
             organization = organization,
             openWebPath = openWebPath,
-            onClose = { showsForumOverview = false },
+            onClose = {
+                showsForumOverview = false
+                forumStart = null
+            },
             modifier = modifier,
+            start = forumStart,
         )
         return
     }

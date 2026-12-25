@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import de.studapp2.open.feature.courses.CourseQuickAction
+import de.studapp2.open.feature.forum.ForumThreadRef
 
 /**
  * Holds the cross-tab navigation + overlay state of [MainShell] in one place so
@@ -36,6 +37,9 @@ internal class ShellState {
 
     // Tap a session in the Home "Upcoming events" widget → Schedule tab, detail pushed.
     var pendingEventId by mutableStateOf<String?>(null)
+
+    // Tap on the Home forum widget → Courses tab with the forums of all courses.
+    var pendingForum by mutableStateOf<ForumRequest?>(null)
 
     // Settings overlay – sits above the tab content but BELOW the bottom bar,
     // mirroring the iOS safeAreaInset footer that stays visible during pushes.
@@ -99,6 +103,12 @@ internal class ShellState {
     fun openEvent(id: String) {
         pendingEventId = id
         selected = TAB_EVENTS
+    }
+
+    /** Opens the forums of all courses, going straight into [thread] when one is named. */
+    fun openForums(thread: ForumThreadRef? = null) {
+        pendingForum = ForumRequest(thread)
+        selected = TAB_COURSES
     }
     fun openComposer(id: String, name: String?) {
         pendingComposeRecipientId = id

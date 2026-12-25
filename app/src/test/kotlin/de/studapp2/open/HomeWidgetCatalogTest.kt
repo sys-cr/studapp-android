@@ -39,7 +39,10 @@ class HomeWidgetCatalogTest {
     )
 
     private fun catalogKeys(org: Organization, config: List<HomeWidgetSetting> = DEFAULT_HOME_WIDGETS) =
-        config.homeWidgetCatalog(mensaAvailable = org.enabledMensaProvider != null).map { it.key }
+        config.homeWidgetCatalog(
+            mensaAvailable = org.enabledMensaProvider != null,
+            forumAvailable = isForumOverviewAvailable(org),
+        ).map { it.key }
 
     @Test
     fun `the overview starts with the same four widgets as on iOS`() {
@@ -55,7 +58,7 @@ class HomeWidgetCatalogTest {
     @Test
     fun `every widget stays in the editor, visible or not`() {
         assertEquals(
-            listOf("schedule", "announcements", "courses", "files", "messages", "pinned", "mensa", "blubber"),
+            listOf("schedule", "announcements", "courses", "files", "messages", "pinned", "mensa", "blubber", "forum"),
             DEFAULT_HOME_WIDGETS.map { it.key },
         )
     }
@@ -79,7 +82,15 @@ class HomeWidgetCatalogTest {
     @Test
     fun `other widgets are unaffected by the gate`() {
         val keys = catalogKeys(site(emptySet(), null))
-        assertEquals(DEFAULT_HOME_WIDGETS.map { it.key }.filter { it != "mensa" }, keys)
+        assertEquals(DEFAULT_HOME_WIDGETS.map { it.key }.filter { it != "mensa" && it != "forum" }, keys)
+    }
+
+    @Test
+    fun `the forum is offered only where the app can read it`() {
+        val org = site(setOf("forum"), null)
+        assertTrue("forum" in catalogKeys(org))
+        assertFalse("forum" in catalogKeys(site(emptySet(), null)))
+        assertFalse("forum" in catalogKeys(org.copy(studipVersion = "6.0.3")))
     }
 
     @Test

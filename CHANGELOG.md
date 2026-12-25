@@ -31,6 +31,12 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   aktuellen Veranstaltungen in einer Liste, die neuesten zuerst. Sie lässt sich
   auf Diskussionen eingrenzen, in denen du geschrieben oder die du in Stud.IP
   abonniert hast.
+- Forum, Forum-Kacheln und Forum-Widget erscheinen nur, wenn die Hochschule das Forum in
+  app-connect eingeschaltet hat (`APP_CONNECT_FEATURE_FORUM`, ab Werk aus).
+- Das Widget „Neues im Forum“ für „Aktuelles“ zeigt die drei Diskussionen mit
+  den neuesten Beiträgen und markiert ungelesene. Es führt direkt in die
+  Diskussion oder zu den Foren aller Veranstaltungen. Du schaltest es über
+  „Widget hinzufügen“ ein.
 - Stud.IP-Instanzen unter einem Pfad, etwa `https://example.org/studip/`,
   lassen sich verbinden: über den QR-Code, den Connect-Link mit dem neuen
   Parameter `path` und die Adresseingabe (`example.org/studip`). Die App fragt
@@ -395,6 +401,11 @@ project follows [Semantic Versioning](https://semver.org/).
 - The "Forum" tile above the course list shows the discussions of all current
   courses in one list, newest first. It can be narrowed down to discussions you
   have posted in or subscribed to in Stud.IP.
+- The forum, its tiles and its widget appear only if the institution has switched the forum on in
+  app-connect (`APP_CONNECT_FEATURE_FORUM`, off by default).
+- The "New in the forums" widget for the Latest tab shows the three discussions
+  with the newest posts and marks unread ones. It leads straight into the
+  discussion or to the forums of all courses. Switch it on with "Add widget".
 - Stud.IP instances below a path, such as `https://example.org/studip/`, can
   be connected: by QR code, by the connect link with the new `path` parameter
   and by typing the address (`example.org/studip`). The app asks for the

@@ -113,6 +113,12 @@ class ForumOverviewViewModel(
     private var results: Map<String, ForumSyncResult>? = null
     private var loadJob: Job? = null
 
+    /** When every course answered last, in epoch milliseconds. */
+    private var completedAt: Long? = null
+
+    /** Course of the thread opened from the home widget: reading it moves its counts. */
+    private var openedCourseId: String? = null
+
     /** Which courses to ask once the running load is through; null when nothing waits. */
     private var waiting: ((Course) -> Boolean)? = null
 
@@ -123,6 +129,27 @@ class ForumOverviewViewModel(
     fun reload(courseId: String) {
         val firstLoadDue = results == null && loadJob?.isActive != true
         if (firstLoadDue) load() else loadCourses { it.id == courseId }
+    }
+
+    /**
+     * Runs whenever the home widget appears. The home tab comes and goes far
+     * more often than the page, so within a few minutes only what is stored is
+     * read again; that includes what the forum pages fetched meanwhile.
+     */
+    fun appearAsWidget(nowMillis: Long = System.currentTimeMillis()) {
+        val opened = openedCourseId
+        openedCourseId = null
+        val isFresh = completedAt?.let { nowMillis - it < WIDGET_FRESHNESS_MILLIS } == true
+        when {
+            opened != null -> reload(opened)
+            isFresh -> loadCourses { false }
+            else -> load()
+        }
+    }
+
+    /** Notes that the home widget opens a thread of [courseId]. */
+    fun willOpen(courseId: String) {
+        openedCourseId = courseId
     }
 
     fun onSearchChange(text: String) = change { it.copy(searchText = text) }
@@ -155,6 +182,7 @@ class ForumOverviewViewModel(
     }
 
     private suspend fun loadOnce(isAsked: (Course) -> Boolean) {
+        val startedAt = System.currentTimeMillis()
         courses = forumCourses.current(orgId)
         readStore()
         show()
@@ -162,6 +190,8 @@ class ForumOverviewViewModel(
         results = (results.orEmpty() + answers).filterKeys { id -> courses.any { it.id == id } }
         readStore()
         show()
+        val askedAll = courses.isNotEmpty() && courses.all(isAsked)
+        if (askedAll && ForumSyncResult.Failed !in answers.values) completedAt = startedAt
     }
 
     private suspend fun ask(asked: List<Course>): Map<String, ForumSyncResult> = coroutineScope {
@@ -228,5 +258,8 @@ class ForumOverviewViewModel(
     private companion object {
         /** Enough to be quick with a full timetable, few enough not to trip a site's request limit. */
         const val COURSES_AT_ONCE = 4
+
+        /** How long the home widget goes by the last answers. */
+        const val WIDGET_FRESHNESS_MILLIS = 5 * 60 * 1_000L
     }
 }

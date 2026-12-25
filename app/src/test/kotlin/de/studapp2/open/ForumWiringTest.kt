@@ -56,7 +56,7 @@ class ForumWiringTest {
     }
 
     @Test
-    fun theTileIsThereUnlessTheSiteSwitchedTheForumOff() {
+    fun theTileIsThereOnlyWhereTheSiteSwitchedTheForumOn() {
         val site = Organization(
             id = "org",
             displayName = "Uni",
@@ -68,16 +68,17 @@ class ForumWiringTest {
             oauth2RedirectUri = "",
             iconUrl = null,
             webHomeUrl = null,
+            features = setOf("forum"),
         )
         assertTrue(isForumAvailable(site))
-        assertFalse(isForumAvailable(site.copy(switchedOff = setOf("forum"))))
+        assertFalse(isForumAvailable(site.copy(features = setOf("courses"))))
         assertFalse(isForumAvailable(null))
         assertEquals("dispatch.php/course/forum/index?cid=c1", forumWebPathOf(site.copy(studipVersion = "6.0.3"), "c1"))
         assertNull(forumWebPathOf(site.copy(studipVersion = "6.1"), "c1"))
         assertNull(forumWebPathOf(site, "c1"))
         assertTrue(isForumOverviewAvailable(site))
         assertFalse(isForumOverviewAvailable(site.copy(studipVersion = "6.0.3")))
-        assertFalse(isForumOverviewAvailable(site.copy(switchedOff = setOf("forum"))))
+        assertFalse(isForumOverviewAvailable(site.copy(features = setOf("courses"))))
     }
 
     private companion object {

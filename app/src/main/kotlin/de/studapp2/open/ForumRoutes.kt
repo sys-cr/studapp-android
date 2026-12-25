@@ -10,28 +10,33 @@ import androidx.compose.ui.Modifier
 import de.studapp2.open.core.domain.Organization
 import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.domain.forum.ForumWebLink
-import de.studapp2.open.core.domain.isSwitchedOff
+import de.studapp2.open.core.domain.supportsFeature
 import de.studapp2.open.feature.forum.ForumCourseCard
 import de.studapp2.open.feature.forum.ForumListViewModel
 import de.studapp2.open.feature.forum.ForumOverviewCard
 import de.studapp2.open.feature.forum.ForumOverviewRoot
 import de.studapp2.open.feature.forum.ForumRoot
+import de.studapp2.open.feature.forum.ForumThreadRef
 import de.studapp2.open.feature.forum.ForumThreadViewModel
 import de.studapp2.open.feature.forum.ForumViewModels
 import de.studapp2.open.ui.theme.Spacing
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** Feature id a site may announce as `false` to take the forum out of the app. */
+/** Feature id a site announces once it has switched the forum on for the app. */
 private const val FORUM_FEATURE = "forum"
 
-/** Whether the course page offers the forum: unless the site switched it off. */
+/**
+ * Whether the app shows anything of the forum: only where the site announces
+ * it. A site that does not name it, such as one with an older plugin, has not
+ * switched it on.
+ */
 internal fun isForumAvailable(organization: Organization?): Boolean =
-    organization != null && !organization.isSwitchedOff(FORUM_FEATURE)
+    organization?.supportsFeature(FORUM_FEATURE) == true
 
 /**
- * The forum tile of a course page; nothing where the site switched the forum
- * off. Before Stud.IP 6.1 there is nothing for the app to read, so the tile
+ * The forum tile of a course page; nothing where the site has not switched
+ * the forum on. Before Stud.IP 6.1 there is nothing for the app to read, so the tile
  * opens the forum on the website right away.
  */
 @Composable
@@ -46,8 +51,8 @@ internal fun ForumCourseCardHost(
 }
 
 /**
- * Whether the course list leads to the forums of all courses: not where the
- * site switched the forum off, nor before Stud.IP 6.1, where the app cannot read any.
+ * Whether the course list leads to the forums of all courses: only where
+ * the site switched the forum on, and not before Stud.IP 6.1, where the app cannot read any.
  */
 internal fun isForumOverviewAvailable(organization: Organization?): Boolean =
     isForumAvailable(organization) && ForumWebLink.hasRedesignedForum(organization?.studipVersion)
@@ -61,6 +66,7 @@ internal fun ForumOverviewCardHost(onOpen: () -> Unit) {
 /**
  * The forums of all current courses.
  *
+ * @param start A thread to open on top of the list right away.
  * @param openWebPath Opens a path below the site's web root in the browser.
  */
 @Composable
@@ -70,6 +76,7 @@ internal fun ForumOverviewRoute(
     openWebPath: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    start: ForumThreadRef? = null,
 ) {
     ForumOverviewRoot(
         viewModel = koinViewModel(key = "forum-overview-${session.orgId}") {
@@ -81,8 +88,12 @@ internal fun ForumOverviewRoute(
         },
         onClose = onClose,
         modifier = modifier,
+        start = start,
     )
 }
+
+/** Asks the courses tab to open the forums of all courses, and [thread] on top of them when one is named. */
+internal data class ForumRequest(val thread: ForumThreadRef? = null)
 
 /** The forum's web path where only the website has it; null where the app opens it itself. */
 internal fun forumWebPathOf(organization: Organization?, courseId: String): String? =

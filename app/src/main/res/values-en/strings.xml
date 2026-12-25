@@ -11,7 +11,7 @@
     <!-- Home cover -->
     <string name="home_title">Latest</string>
     <string name="home_help_title">Latest</string>
-    <string name="home_help_body">Latest shows your next session at the top and below it the areas you chose: events, announcements, messages, files, mensa and pinned courses. Use the menu to show, hide and reorder them. A long press on a pinned course offers more actions.</string>
+    <string name="home_help_body">Latest shows your next session at the top and below it the areas you chose: events, announcements, messages, files, forum, mensa and pinned courses. Use the menu to show, hide and reorder them. A long press on a pinned course offers more actions.</string>
     <string name="courses_seg_mine">Mine</string>
     <string name="courses_seg_directory">Catalogue</string>
     <string name="menu_help">Help</string>
@@ -38,6 +38,7 @@
     <string name="home_slot_pinned">Pinned courses</string>
     <string name="home_slot_mensa">Cafeteria</string>
     <string name="home_slot_blubber">Blubber chats</string>
+    <string name="home_slot_forum">New in the forums</string>
     <string name="home_menu">Options</string>
     <string name="home_add_widget">Add widget</string>
     <string name="home_edit_quick_actions">Pin courses</string>
@@ -86,6 +87,10 @@
     <string name="files_app_folder">Folder</string>
     <string name="home_messages">Recent messages</string>
     <string name="home_messages_empty">No new messages.</string>
+    <string name="home_forum">New in the forums</string>
+    <string name="home_forum_loading">Loading forums …</string>
+    <string name="home_forum_empty">No discussions yet.</string>
+    <string name="home_forum_error">The forum cannot be reached right now.</string>
     <string name="home_files">Recent files</string>
     <string name="home_files_empty">No files yet.</string>
     <string name="home_files_loading">Loading files …</string>

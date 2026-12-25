@@ -82,6 +82,35 @@ class ForumOverviewViewModelTest {
     }
 
     @Test
+    fun `the home widget asks again after a while, or for the course of the opened thread`() {
+        given("a", ForumSyncResult.Synced, thread("d1"))
+        viewModel.appearAsWidget()
+        viewModel.appearAsWidget()
+        assertEquals(listOf("d1"), shown())
+        listOf("a", "b", "group").forEach { asked(it, times = 1) }
+
+        viewModel.willOpen("a")
+        viewModel.appearAsWidget()
+        asked("a", times = 2)
+        asked("b", times = 1)
+
+        viewModel.appearAsWidget(nowMillis = System.currentTimeMillis() + 600_000)
+        asked("a", times = 3)
+        asked("b", times = 2)
+    }
+
+    @Test
+    fun `the home widget asks again at once when a course did not answer`() {
+        given("a", ForumSyncResult.Failed)
+        viewModel.appearAsWidget()
+        viewModel.appearAsWidget()
+        asked("b", times = 2)
+    }
+
+    private fun asked(courseId: String, times: Int) =
+        coVerify(exactly = times) { syncService.syncMarkedDiscussions(courseId, ORG) }
+
+    @Test
     fun `stored threads show while the courses are asked`() {
         val answer = CompletableDeferred<ForumSyncResult>()
         given("a", ForumSyncResult.Synced, thread("d1"))

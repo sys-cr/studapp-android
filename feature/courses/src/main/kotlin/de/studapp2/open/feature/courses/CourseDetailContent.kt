@@ -117,7 +117,7 @@ fun CourseDetailContent(
     // institution has no chat or this course has no channel.
     blubberCard: @Composable () -> Unit = {},
     // Forum tile among the tools, filled by the app; empty where the site
-    // switched the forum off.
+    // has not switched the forum on.
     forumCard: @Composable () -> Unit = {},
     // Courseware card (id "courseware"), filled by the app; empty unless the
     // site reports Courseware and the course has a unit that may be opened.

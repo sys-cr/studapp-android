@@ -43,6 +43,7 @@ class HomeWidgetEditingTest {
             HomeWidgetAddSheet(
                 config = config,
                 mensaAvailable = true,
+                forumAvailable = true,
                 onPersist = { persisted += it },
                 onBlubberRemoved = { removals++ },
                 onDismiss = {},

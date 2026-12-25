@@ -28,22 +28,25 @@ internal fun HomeWidgetList(
     pinnedCourses: @Composable () -> Unit = {},
     hasPinnedCourses: Boolean = false,
     mensaAvailable: Boolean = false,
+    forumWidget: @Composable () -> Unit = {},
+    forumAvailable: Boolean = false,
 ) {
     // As on iOS, a widget with nothing to draw takes no place, not even in the arranging list.
-    val shown = config.homeWidgetCatalog(mensaAvailable)
+    val shown = config.homeWidgetCatalog(mensaAvailable, forumAvailable)
         .filter { it.visible }
         .filter { it.key != WIDGET_PINNED || hasPinnedCourses }
         .filter { it.key != WIDGET_COURSES || state.currentCourse() != null }
         .map { it.key }
+    // Drawn by the caller; everything else comes from the home state.
+    val slots = mapOf(
+        WIDGET_MENSA to mensaWidget,
+        WIDGET_BLUBBER to blubberWidget,
+        WIDGET_FORUM to forumWidget,
+        WIDGET_PINNED to pinnedCourses,
+    )
     val widget: @Composable (String) -> Unit = { key ->
-        HomeWidgetByKey(
-            key = key,
-            state = state,
-            callbacks = callbacks,
-            mensaWidget = mensaWidget,
-            blubberWidget = blubberWidget,
-            pinnedCourses = pinnedCourses,
-        )
+        val slot = slots[key]
+        if (slot != null) slot() else StateHomeWidget(key = key, state = state, callbacks = callbacks)
     }
     if (reordering) {
         HomeReorderList(keys = shown, onCommit = { onPersist(config.arranged(it)) }, content = widget)
@@ -61,14 +64,15 @@ internal const val WIDGET_MESSAGES = "messages"
 internal const val WIDGET_FILES = "files"
 internal const val WIDGET_MENSA = "mensa"
 internal const val WIDGET_BLUBBER = "blubber"
+internal const val WIDGET_FORUM = "forum"
 internal const val WIDGET_PINNED = "pinned"
 
 /** Default order + visibility, used until the user customises.
  *
  *  The same four as on iOS: the next dates, announcements, recent files and
  *  the pinned courses. Courses and messages have a tab of their own, so the
- *  overview does not repeat them until someone asks for it; mensa and
- *  blubber stay opt-in (niche, and only useful where the org provides them).
+ *  overview does not repeat them until someone asks for it; mensa,
+ *  blubber and forum stay opt-in (niche, and only useful where the org provides them).
  *  Every one of them is still in the editor, one switch away. */
 internal val DEFAULT_HOME_WIDGETS = listOf(
     HomeWidgetSetting(WIDGET_SCHEDULE, true),
@@ -79,15 +83,20 @@ internal val DEFAULT_HOME_WIDGETS = listOf(
     HomeWidgetSetting(WIDGET_PINNED, true),
     HomeWidgetSetting(WIDGET_MENSA, false),
     HomeWidgetSetting(WIDGET_BLUBBER, false),
+    HomeWidgetSetting(WIDGET_FORUM, false),
 )
 
 /**
  * The widgets offered on the home cover and in its editor. Mensa only appears
- * when the organisation provides a usable mensa (`Organization.enabledMensaProvider`);
- * a stored "on" for it stays in the config untouched and simply shows nothing.
+ * when the organisation provides a usable mensa (`Organization.enabledMensaProvider`),
+ * and the forum only where the app can read it ([isForumOverviewAvailable]). A
+ * stored "on" for either stays in the config untouched and simply shows nothing.
  */
-internal fun List<HomeWidgetSetting>.homeWidgetCatalog(mensaAvailable: Boolean): List<HomeWidgetSetting> =
-    filter { it.key != WIDGET_MENSA || mensaAvailable }
+internal fun List<HomeWidgetSetting>.homeWidgetCatalog(
+    mensaAvailable: Boolean,
+    forumAvailable: Boolean,
+): List<HomeWidgetSetting> =
+    filter { (it.key != WIDGET_MENSA || mensaAvailable) && (it.key != WIDGET_FORUM || forumAvailable) }
 
 /**
  * iOS "Aktuelle Veranstaltung": the course of the next upcoming session, else
@@ -98,13 +107,10 @@ private fun HomeUiState.currentCourse(): Course? =
         ?: courses.firstOrNull()
 
 @Composable
-private fun HomeWidgetByKey(
+private fun StateHomeWidget(
     key: String,
     state: HomeUiState,
     callbacks: HomeWidgetCallbacks,
-    mensaWidget: @Composable () -> Unit,
-    blubberWidget: @Composable () -> Unit,
-    pinnedCourses: @Composable () -> Unit,
 ) {
     when (key) {
         WIDGET_SCHEDULE -> TodayHomeWidget(
@@ -134,9 +140,6 @@ private fun HomeWidgetByKey(
             loading = state.loadingFiles,
             onClick = callbacks.onNavigateToRecentFiles,
         )
-        WIDGET_MENSA -> mensaWidget()
-        WIDGET_BLUBBER -> blubberWidget()
-        WIDGET_PINNED -> pinnedCourses()
     }
 }
 
