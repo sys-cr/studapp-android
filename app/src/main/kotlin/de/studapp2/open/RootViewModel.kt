@@ -221,12 +221,6 @@ class RootViewModel(
     fun dismissServerProblem() = serverProblems.dismiss()
 
     /**
-     * Full sign-out: delegates to the shared teardown, so logout and the privacy
-     * erase action wipe exactly the same state. The wipe itself runs in the
-     * application scope, so it finishes even if this screen goes away.
-     */
-
-    /**
      * Deletes all local data, the unreadable database included, then [restart]s
      * the process so a fresh database is created and the app opens at sign-in.
      */
@@ -241,6 +235,11 @@ class RootViewModel(
         }
     }
 
+    /**
+     * Full sign-out: delegates to the shared teardown, so logout and the privacy
+     * erase action wipe exactly the same state. The wipe itself runs in the
+     * application scope, so it finishes even if this screen goes away.
+     */
     fun logout() {
         viewModelScope.launch {
             // Read the session directly (not via `route`, which only has a value

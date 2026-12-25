@@ -12,7 +12,6 @@
     <string name="messages_error_title">Error</string>
     <string name="messages_error_message">Could not load messages.</string>
     <string name="messages_retry">Try again</string>
-    <string name="message_unknown_sender">Unknown sender</string>
     <string name="message_no_subject">No subject</string>
     <string name="message_detail_title">Message</string>
     <string name="message_body_loading">Loading message …</string>

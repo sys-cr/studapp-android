@@ -95,7 +95,7 @@ class OpenMensaDecoderTest {
 
     @Test
     fun `decodes canteen with blank city as null`() {
-        val canteen = OpenMensaDecoder.decodeCanteen("""{"id":7,"name":"Contine","city":""}""")
+        val canteen = OpenMensaDecoder.decodeCanteen("""{"id":7,"name":"Nebenmensa","city":""}""")
         assertNull(canteen.city)
     }
 

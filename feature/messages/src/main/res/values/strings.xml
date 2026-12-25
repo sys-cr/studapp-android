@@ -12,7 +12,6 @@
     <string name="messages_error_title">Fehler</string>
     <string name="messages_error_message">Nachrichten konnten nicht geladen werden.</string>
     <string name="messages_retry">Erneut versuchen</string>
-    <string name="message_unknown_sender">Unbekannter Absender</string>
     <string name="message_no_subject">Kein Betreff</string>
     <string name="message_detail_title">Nachricht</string>
     <string name="message_body_loading">Nachricht wird geladen …</string>
