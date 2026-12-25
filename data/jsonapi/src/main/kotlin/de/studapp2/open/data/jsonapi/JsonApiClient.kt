@@ -64,6 +64,8 @@ import kotlinx.serialization.json.putJsonObject
 import java.io.File
 import java.io.InputStream
 import java.net.URI
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val VNDAPI = "application/vnd.api+json"
@@ -614,7 +616,28 @@ class JsonApiClient(
             token = onUnauthorized.invoke()
             if (token != null) response = attempt(token)
         }
+        noteServerClock(response)
         return response
+    }
+
+    @Volatile
+    private var measuredClockOffset: Long? = null
+
+    /**
+     * How many seconds the server's clock is ahead of the device's (negative
+     * when behind), from the latest answer. Compares a time noted on the device
+     * with one the server set. Sends a request when nothing was answered yet;
+     * zero when the server does not tell its time.
+     */
+    suspend fun serverClockOffset(): Long {
+        if (measuredClockOffset == null) currentUser(refresh = true)
+        return measuredClockOffset ?: 0L
+    }
+
+    private fun noteServerClock(response: HttpResponse) {
+        val date = response.headers[HttpHeaders.Date] ?: return
+        val serverTime = runCatching { ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME) }.getOrNull()
+        if (serverTime != null) measuredClockOffset = serverTime.toEpochSecond() - System.currentTimeMillis() / 1000
     }
 
     /**

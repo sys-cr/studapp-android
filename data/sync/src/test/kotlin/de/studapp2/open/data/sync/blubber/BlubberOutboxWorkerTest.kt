@@ -27,7 +27,10 @@ class BlubberOutboxWorkerTest {
     private val worker = BlubberOutboxWorker(client, outbox, comments, now = { START }, jitter = { 0.5 })
 
     @BeforeEach
-    fun setUp() = givenOnServer()
+    fun setUp() {
+        givenOnServer()
+        coEvery { client.serverClockOffset() } returns 0
+    }
 
     @Test
     fun `a delivered message leaves the queue and appears in the channel`() = runTest {
@@ -91,6 +94,25 @@ class BlubberOutboxWorkerTest {
 
         coVerify(exactly = 1) { client.postForResource<BlubberComment>(any(), any(), any()) }
         assertTrue(outbox.all(ORG).isEmpty())
+        assertEquals(listOf("server-1"), comments.all(THREAD, ORG).map { it.id })
+    }
+
+    @Test
+    fun `a device clock that is ahead does not hide a delivered message`() = runTest {
+        coEvery { client.serverClockOffset() } returns -HOUR
+        val sent = commentResource("server-1", START - HOUR + 1, authorId = "u-me", text = "Hallo")
+        val since = "filter[since]"
+        coEvery {
+            client.fetchAllWithIncluded(any(), any(), match { it.getValue(since) < isoSeconds(START - HOUR) }, any())
+        } returns (listOf(sent) to emptyIncluded())
+        coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } throws SocketTimeoutException("timeout")
+        val queued = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
+        worker.drain(ORG)
+
+        worker.retry(queued.id, ORG)
+        worker.drain(ORG)
+
+        coVerify(exactly = 1) { client.postForResource<BlubberComment>(any(), any(), any()) }
         assertEquals(listOf("server-1"), comments.all(THREAD, ORG).map { it.id })
     }
 
@@ -198,4 +220,8 @@ class BlubberOutboxWorkerTest {
         mkdate = mkdate,
         chdate = mkdate,
     )
+
+    private companion object {
+        const val HOUR = 3_600L
+    }
 }

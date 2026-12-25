@@ -123,6 +123,14 @@ class BlubberOutboxPolicyTest {
     }
 
     @Test
+    fun `an identical message is remembered whatever the device clock says`() {
+        val earlier = comment("s1", START - 3_600, authorId = "u-me", text = "ok")
+        val fresh = outboxItem("a", createdAt = START, content = "ok")
+
+        assertEquals(setOf("s1"), BlubberOutboxPolicy.knownAtEnqueue(fresh, listOf(earlier)))
+    }
+
+    @Test
     fun `a delivered copy is claimed for later identical queued messages only`() {
         val first = outboxItem("a", createdAt = START, content = "ok")
         val second = outboxItem("b", createdAt = START + 1, content = " ok ")

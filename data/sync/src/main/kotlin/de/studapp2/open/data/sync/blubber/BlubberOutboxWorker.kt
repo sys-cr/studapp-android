@@ -120,8 +120,9 @@ class BlubberOutboxWorker(
      * server's version takes its place.
      */
     private suspend fun adoptDuplicate(item: BlubberOutboxItem): Boolean {
-        val duplicate = BlubberOutboxPolicy.duplicateOf(item, commentRepository.all(item.threadId, item.orgId))
-            ?: BlubberOutboxPolicy.duplicateOf(item, sentSince(item))
+        val inServerTime = item.copy(createdAt = item.createdAt + client.serverClockOffset())
+        val duplicate = BlubberOutboxPolicy.duplicateOf(inServerTime, commentRepository.all(item.threadId, item.orgId))
+            ?: BlubberOutboxPolicy.duplicateOf(inServerTime, sentSince(inServerTime))
             ?: return false
         claim(item, duplicate.id)
         outboxRepository.remove(item.id, item.orgId)
@@ -130,7 +131,8 @@ class BlubberOutboxWorker(
     }
 
     /**
-     * What the server's channel received since [item] was written. Unsorted, as
+     * What the server's channel received since [item], timed by the server's
+     * clock, was written. Unsorted, as
      * some servers refuse the sort field; all pages are read anyway.
      */
     private suspend fun sentSince(item: BlubberOutboxItem): List<BlubberComment> {

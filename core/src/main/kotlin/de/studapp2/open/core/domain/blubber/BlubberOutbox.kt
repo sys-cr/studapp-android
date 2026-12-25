@@ -148,7 +148,9 @@ object BlubberOutboxPolicy {
     /**
      * A comment the server already holds for this item, if any: same author,
      * same text, created no earlier than the send time. Without this check a
-     * retry after a lost response would post the message twice.
+     * retry after a lost response would post the message twice. The send time
+     * of [item] has to be in server time, or a device clock that is ahead
+     * hides the copy.
      *
      * Comments in [BlubberOutboxItem.knownCommentIds] never count: a second
      * "ok" sent within the clock-skew window would otherwise be taken for the
@@ -159,10 +161,11 @@ object BlubberOutboxPolicy {
 
     /**
      * The ids to remember when [item] is queued: the comments already in the
-     * channel that the duplicate check would otherwise mistake for it.
+     * channel that the duplicate check would otherwise mistake for it. Times
+     * play no part, as the device's clock may differ from the server's.
      */
     fun knownAtEnqueue(item: BlubberOutboxItem, comments: List<BlubberComment>): Set<String> =
-        comments.filter { isSameMessage(item, it) }.mapTo(mutableSetOf()) { it.id }
+        comments.filter { hasSameText(item, it) }.mapTo(mutableSetOf()) { it.id }
 
     /**
      * After [delivered] reached the server as [commentId], the later identical
@@ -187,10 +190,12 @@ object BlubberOutboxPolicy {
             .map { it.copy(knownCommentIds = it.knownCommentIds + commentId) }
     }
 
-    private fun isSameMessage(item: BlubberOutboxItem, comment: BlubberComment): Boolean {
+    private fun isSameMessage(item: BlubberOutboxItem, comment: BlubberComment): Boolean =
+        comment.mkdate >= item.createdAt - CLOCK_SKEW_SECONDS && hasSameText(item, comment)
+
+    private fun hasSameText(item: BlubberOutboxItem, comment: BlubberComment): Boolean {
         val needle = normalise(item.content)
         return comment.authorId == item.authorId &&
-            comment.mkdate >= item.createdAt - CLOCK_SKEW_SECONDS &&
             (normalise(comment.contentRaw) == needle || normalise(comment.bodyPlain) == needle)
     }
 
