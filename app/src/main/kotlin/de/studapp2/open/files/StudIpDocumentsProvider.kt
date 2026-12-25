@@ -74,7 +74,7 @@ class StudIpDocumentsProvider : DocumentsProvider() {
         val backend = backend() ?: return cursor
         val parent = DocId.parse(parentDocumentId)
         backend.addChildren(cursor, parent)
-        val childrenUri = DocumentsContract.buildChildDocumentsUri("${ctx.packageName}.documents", parentDocumentId)
+        val childrenUri = DocumentsContract.buildChildDocumentsUri(documentsAuthority(ctx), parentDocumentId)
         cursor.setNotificationUri(ctx.contentResolver, childrenUri)
         if (backend.needsRefresh(parent) && refreshThrottle.tryAcquire(parentDocumentId)) {
             cursor.extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
