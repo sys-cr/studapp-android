@@ -4,7 +4,7 @@
     <string name="connect_intro">Öffne Stud.IP am Rechner, geh auf Profil → Einstellungen → Stud.App Verbindung und scanne den QR-Code. Oder gib die Adresse deiner Stud.IP-Installation ein.</string>
     <string name="connect_scan">QR-Code scannen</string>
     <string name="connect_address_label">Adresse</string>
-    <string name="connect_address_placeholder">studip.beispiel.de</string>
+    <string name="connect_address_placeholder">studip.example.org</string>
     <string name="connect_address_hint">Die Adresse steht in der Adresszeile des Browsers, wenn du Stud.IP öffnest.</string>
     <string name="connect_continue">Weiter</string>
     <string name="connect_dev_server">Lokaler Entwicklungsserver: %1$s</string>
@@ -32,7 +32,7 @@
     <string name="connect_authorizing_desc">Melde dich im geöffneten Browser an. Die App bekommt das Ergebnis danach automatisch.</string>
     <string name="connect_error_title">Verbindung fehlgeschlagen</string>
     <string name="connect_error_address_empty">Bitte gib die Adresse deiner Stud.IP-Instanz ein.</string>
-    <string name="connect_error_address_invalid">Das ist keine gültige Adresse. Gib sie so ein wie studip.beispiel.de oder beispiel.de/studip.</string>
+    <string name="connect_error_address_invalid">Das ist keine gültige Adresse. Gib sie so ein wie studip.example.org oder example.org/studip.</string>
     <string name="connect_error_address_https">Die App verbindet sich nur über https.</string>
     <string name="connect_error_not_enabled">An dieser Adresse ist die Stud.App-Verbindung nicht eingerichtet. Wende dich an den Stud.IP-Support deiner Hochschule.</string>
     <string name="connect_error_update_required">Deine Hochschule nutzt eine neuere Version der Stud.App-Verbindung. Bitte aktualisiere die App.</string>

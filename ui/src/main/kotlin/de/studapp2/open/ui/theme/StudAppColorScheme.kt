@@ -46,9 +46,6 @@ data class StudAppColorScheme(
         }
     }
 
-    /** Tone for a Stud.IP colour group, `null` for anything outside 0–8. */
-    fun courseTone(group: Int?): Int? = group?.let(palette::getOrNull)
-
     companion object {
         /** Id of the school's own scheme in a user's selection. */
         const val LOCATION_ID = "location"

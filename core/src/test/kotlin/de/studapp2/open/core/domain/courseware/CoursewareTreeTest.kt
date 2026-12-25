@@ -80,5 +80,5 @@ class CoursewareTreeTest {
     }
 
     private fun element(id: String, parent: String?, position: Int) =
-        CoursewareElement(id, "P$id", position, parent, true, CoursewarePurpose.Content, false)
+        CoursewareElement(id, "P$id", position, parent, true, CoursewarePurpose.Content)
 }

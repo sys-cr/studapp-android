@@ -17,9 +17,6 @@ interface SemesterDao {
     @Query("SELECT * FROM semesters WHERE orgId = :orgId AND visible = 1 ORDER BY begin DESC")
     fun getVisibleForOrg(orgId: String): Flow<List<SemesterEntity>>
 
-    @Query("SELECT * FROM semesters WHERE orgId = :orgId ORDER BY begin DESC")
-    suspend fun getAllForOrgOnce(orgId: String): List<SemesterEntity>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<SemesterEntity>)
 

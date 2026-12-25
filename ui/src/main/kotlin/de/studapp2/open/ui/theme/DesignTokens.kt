@@ -83,8 +83,7 @@ object HitTarget {
 /** Raw colour palette. Hex values mirror the iOS asset catalog. */
 object Palette {
     // Backgrounds – dark is a deep blue-anthracite, matching the iOS asset
-    // catalog (Background.colorset dark = #0F1217). NOT the lighter #3C454E
-    // that the stale iOS DesignTokens.swift code comment documents.
+    // catalog (Background.colorset dark = #0F1217).
 
     /** Primary page background, light mode. */
     val backgroundLight = Color(0xFFFFFFFF)

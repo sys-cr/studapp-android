@@ -442,8 +442,7 @@ private fun CatalogueRow(course: Course, onClick: () -> Unit) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        // Subtitle when present (mirrors iOS). The course number stays
-        // omitted by maintainer request.
+        // Subtitle when present (mirrors iOS); the course number is not shown.
         course.subtitle?.takeIf { it.isNotBlank() }?.let {
             Text(
                 text = it,

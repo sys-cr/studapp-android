@@ -423,8 +423,6 @@ class AuthService internal constructor(
         sessionEnds.discardAll()
     }
 
-    fun isLoggedIn(orgId: String): Boolean = tokenStorage.getAccessToken(orgId) != null
-
     /**
      * Convenience over [handleAuthResponse] – completes the flow for an
      * [Organization] given the Custom Tab result intent. Returns the access token.

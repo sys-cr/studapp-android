@@ -95,11 +95,6 @@
     <string name="blubber_participants_leave_footer">Andere Personen kannst du nicht entfernen. Das lässt Stud.IP nicht zu.</string>
     <string name="blubber_participants_failed">Das hat nicht geklappt</string>
 
-    <string name="blubber_widget_title">Blubber-Chats</string>
-    <string name="blubber_widget_body">Private Chats, Veranstaltungskanäle und der Stud.IP-Stream.</string>
-    <string name="blubber_widget_unread">Neue Nachrichten</string>
-    <string name="blubber_course_card_title">Blubber</string>
-    <string name="blubber_course_card_empty">Noch keine Nachrichten</string>
 
     <plurals name="blubber_unread_a11y">
         <item quantity="one">%1$d ungelesene Nachricht</item>

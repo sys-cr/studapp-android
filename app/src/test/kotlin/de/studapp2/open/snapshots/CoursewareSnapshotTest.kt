@@ -158,7 +158,6 @@ class CoursewareSnapshotTest {
             handlers = PageHandlers(
                 onBack = {},
                 onGoTo = {},
-                onOpenPage = {},
                 onRetry = {},
                 onOpenWeb = {},
                 onOpenUnitInWeb = {},
@@ -199,7 +198,6 @@ class CoursewareSnapshotTest {
             null,
             unit.rootCanVisit,
             CoursewarePurpose.Content,
-            false,
         )
         return CoursewareDecoder.tree(unit.id, root, data("descendants-unit${index + 1}.json"), more = false)
     }

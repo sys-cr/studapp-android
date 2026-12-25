@@ -63,34 +63,7 @@ class NewsNotifier(private val context: Context) {
         )
         val text = newsNotificationText(context.resources, courseIds, courseNames)
         val countOnly = newsNotificationText(context.resources, courseIds, emptyList())
-        val tap = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(title)
-            .setContentText(countOnly)
-            .build()
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion)
-            .setContentIntent(tap)
-            .setAutoCancel(true)
-            .build()
-
-        try {
-            manager.notify(NOTIF_ID, notification)
-        } catch (ignored: SecurityException) {
-            // POST_NOTIFICATIONS not granted at runtime → silently skip.
-        }
+        post(manager, NOTIF_ID, title, text, countOnly)
     }
 
     /**
@@ -112,6 +85,11 @@ class NewsNotifier(private val context: Context) {
         } else {
             countOnly
         }
+        post(manager, ENROLMENT_NOTIF_ID, title, text, countOnly)
+    }
+
+    /** Posts one notification; a locked screen shows [countOnly] instead of [text]. */
+    private fun post(manager: NotificationManagerCompat, id: Int, title: String, text: String, countOnly: String) {
         val tap = PendingIntent.getActivity(
             context,
             0,
@@ -136,7 +114,7 @@ class NewsNotifier(private val context: Context) {
             .build()
 
         try {
-            manager.notify(ENROLMENT_NOTIF_ID, notification)
+            manager.notify(id, notification)
         } catch (ignored: SecurityException) {
             // POST_NOTIFICATIONS not granted at runtime → silently skip.
         }

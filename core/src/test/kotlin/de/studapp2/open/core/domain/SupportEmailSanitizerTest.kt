@@ -13,8 +13,8 @@ class SupportEmailSanitizerTest {
     @Test
     fun `accepts plain institution addresses`() {
         assertEquals(
-            "elearning@uni-beispiel.de",
-            SupportEmailSanitizer.sanitized("elearning@uni-beispiel.de"),
+            "elearning@example.org",
+            SupportEmailSanitizer.sanitized("elearning@example.org"),
         )
         assertEquals(
             "studip-support@rz.tu-sued.example",
@@ -44,13 +44,13 @@ class SupportEmailSanitizerTest {
 
     @Test
     fun `rejects malformed addresses`() {
-        assertNull(SupportEmailSanitizer.sanitized("uni-beispiel.de"))
-        assertNull(SupportEmailSanitizer.sanitized("@uni-beispiel.de"))
+        assertNull(SupportEmailSanitizer.sanitized("example.org"))
+        assertNull(SupportEmailSanitizer.sanitized("@example.org"))
         assertNull(SupportEmailSanitizer.sanitized("help@"))
         assertNull(SupportEmailSanitizer.sanitized("help@localhost"))
         assertNull(SupportEmailSanitizer.sanitized("help@uni."))
         assertNull(SupportEmailSanitizer.sanitized("help@uni.d"))
-        assertNull(SupportEmailSanitizer.sanitized("a@b@uni-beispiel.de"))
+        assertNull(SupportEmailSanitizer.sanitized("a@b@example.org"))
         assertNull(SupportEmailSanitizer.sanitized("a".repeat(250) + "@uni.de"))
     }
 }

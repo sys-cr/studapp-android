@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -298,7 +297,3 @@ internal const val GENERIC_FILE_MIME = "application/octet-stream"
 
 /** Vertical room between two cards of one section. */
 internal val CardGap = Spacing.s
-
-/** Spacer of [CardGap]. */
-@Composable
-internal fun CardGapSpacer() = Spacer(Modifier.height(CardGap))

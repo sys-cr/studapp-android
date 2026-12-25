@@ -267,15 +267,6 @@ class AuthServiceTest {
     }
 
     @Test
-    fun `logged in state follows the stored access token`() {
-        every { storage.getAccessToken(ORG) } returns "access"
-        every { storage.getAccessToken(OTHER_ORG) } returns null
-
-        assertTrue(service.isLoggedIn(ORG))
-        assertFalse(service.isLoggedIn(OTHER_ORG))
-    }
-
-    @Test
     fun `a refresh the site refuses clears the tokens and reports the revocation`() = runTest {
         mockkStatic(Log::class)
         every { Log.w(any<String>(), any<String>()) } returns 0

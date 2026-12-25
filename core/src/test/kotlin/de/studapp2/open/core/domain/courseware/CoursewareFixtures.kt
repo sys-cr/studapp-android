@@ -26,7 +26,7 @@ internal object CoursewareFixtures {
     fun tree(unitIndex: Int = 0): CoursewareTree {
         val unit = units()[unitIndex]
         val root =
-            CoursewareElement(unit.rootId, unit.title, 0, null, unit.rootCanVisit, CoursewarePurpose.Content, false)
+            CoursewareElement(unit.rootId, unit.title, 0, null, unit.rootCanVisit, CoursewarePurpose.Content)
         return CoursewareDecoder.tree(unit.id, root, data("descendants-unit${unitIndex + 1}.json"), more = false)
     }
 

@@ -227,8 +227,6 @@ internal object StorageInventory {
             reason = "news titles, file names, course titles and rooms",
             declaredAt = listOf(
                 Declaration("$APP/news/NewsNotifier.kt", StorageApi.NOTIFICATION),
-                // Twice: the news summary and the confirmed place are posted apart.
-                Declaration("$APP/news/NewsNotifier.kt", StorageApi.NOTIFICATION),
                 Declaration(feature("files", "DownloadNotifier.kt"), StorageApi.NOTIFICATION),
                 Declaration("$APP/reminders/SessionReminderWorker.kt", StorageApi.NOTIFICATION),
             ),

@@ -12,7 +12,7 @@ import java.time.LocalDate
 
 /**
  * The lunch filter decides on the serving counter, not the price. Category
- * names below are the real ones: Hannover's own counters, and the shortened
+ * names below are the real ones: one canteen's own counters, and the shortened
  * forms OpenMensa actually delivers for the ones containing an "&"
  * (PASTA & FRIENDS arrives as "FRIENDS").
  */
