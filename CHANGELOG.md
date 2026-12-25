@@ -152,6 +152,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   löscht die Daten auf dem Gerät, statt bei jedem Start abzustürzen.
 - Ist der Dateibereich einer Veranstaltung abgeschaltet, meldet die Dateiübersicht
   keinen Ladefehler mehr.
+- Bricht eine lange Liste vorzeitig ab, löscht die App die fehlenden Einträge
+  nicht mehr vom Gerät.
 - Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
   Courseware bleiben erhalten, wenn du das Gerät drehst.
 - Drehst du das Gerät, während eine Rundmail oder Ankündigung gesendet wird,
@@ -530,6 +532,8 @@ project follows [Semantic Versioning](https://semver.org/).
   data on the device instead of crashing at every start.
 - When the file area of a course is switched off, the files overview no longer
   reports a loading error.
+- When a long list breaks off early, the app no longer deletes the missing
+  entries from the device.
 - Drafts of messages and announcements and the place in events and Courseware
   are kept when you rotate the device.
 - When you rotate the device while a mass mail or announcement is being sent, the

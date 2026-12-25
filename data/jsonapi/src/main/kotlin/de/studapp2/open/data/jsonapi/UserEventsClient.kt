@@ -46,7 +46,7 @@ class UserEventsClient(private val client: JsonApiClient) {
             val done = page.data.isEmpty() || if (total != null) offset >= total else page.data.size < PAGE_LIMIT
             if (done) return collected
         }
-        return collected
+        throw IncompleteListException("more than $MAX_PAGES pages")
     }
 
     private fun ListPage.total(): Int? =
