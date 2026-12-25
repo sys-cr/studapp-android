@@ -77,6 +77,7 @@ fun ForumOverviewCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
  * Coming back from a thread asks that thread's course again.
  *
  * @param threadModel Builds the model of a thread from its course and id.
+ * @param start A thread to open on top of the list right away.
  * @param onOpenWeb Opens a course's forum on the Stud.IP website; null when the
  *   course has no usable web address.
  */
@@ -87,9 +88,10 @@ fun ForumOverviewRoot(
     onOpenWeb: (courseId: String) -> (() -> Unit)?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    start: ForumThreadRef? = null,
 ) {
-    var openCourseId by rememberSaveable { mutableStateOf<String?>(null) }
-    var openDiscussionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openCourseId by rememberSaveable { mutableStateOf(start?.courseId) }
+    var openDiscussionId by rememberSaveable { mutableStateOf(start?.discussionId) }
     val listState = rememberLazyListState()
     val courseId = openCourseId
     val discussionId = openDiscussionId
@@ -121,6 +123,9 @@ fun ForumOverviewRoot(
         modifier = modifier,
     )
 }
+
+/** Names one thread of one course. */
+data class ForumThreadRef(val courseId: String, val discussionId: String)
 
 /** What the overview can do. */
 data class ForumOverviewActions(

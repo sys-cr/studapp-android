@@ -47,6 +47,7 @@ import de.studapp2.open.core.repository.BlubberCommentRepository
 import de.studapp2.open.core.repository.BlubberOutboxRepository
 import de.studapp2.open.core.repository.BlubberThreadRepository
 import de.studapp2.open.feature.courses.CourseQuickAction
+import de.studapp2.open.feature.forum.ForumThreadRef
 import de.studapp2.open.ui.components.StudAppAvatarButton
 import de.studapp2.open.ui.components.StudAppHeaderActionMenu
 import de.studapp2.open.ui.components.StudAppHelpSheet
@@ -76,6 +77,7 @@ fun HomeScreen(
     onCourseAction: (courseId: String, action: CourseQuickAction) -> Unit = { _, _ -> },
     onOpenMessage: (String) -> Unit = {},
     onNavigateToBlubber: () -> Unit = {},
+    onNavigateToForums: (ForumThreadRef?) -> Unit = {},
     onOpenEvent: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -85,6 +87,7 @@ fun HomeScreen(
     val mensaProvider by viewModel.mensaProvider.collectAsStateWithLifecycle()
     val pinned by viewModel.pinnedCourses.collectAsStateWithLifecycle()
     val teaching by viewModel.teachingCourseIds.collectAsStateWithLifecycle()
+    val organization = rememberOrganization(session)
     val profile by viewModel.profile.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(viewModel) {
@@ -111,6 +114,7 @@ fun HomeScreen(
             pinned = pinned,
             teaching = teaching,
             mensaAvailable = mensaProvider != null,
+            forumAvailable = isForumOverviewAvailable(organization),
         ),
         actions = HomeActions(
             onRefresh = viewModel::refresh,
@@ -143,6 +147,7 @@ fun HomeScreen(
             }
         },
         blubberWidget = { BlubberHomeSlot(session = session, onOpen = onNavigateToBlubber) },
+        forumWidget = { ForumHomeSlot(session = session, refreshing = refreshing, onOpen = onNavigateToForums) },
         pinEditor = { onDismiss -> PinCourseEditorSheet(viewModel = viewModel, onDismiss = onDismiss) },
     )
 }
@@ -161,6 +166,8 @@ internal data class HomeContentState(
     val teaching: Set<String> = emptySet(),
     /** The organisation provides a usable mensa; without it the tile is not offered. */
     val mensaAvailable: Boolean = false,
+    /** The app can read the institution's forums; without them the widget is not offered. */
+    val forumAvailable: Boolean = false,
 )
 
 /** Callbacks for [HomeContent], grouped to keep its parameter list small. */
@@ -186,6 +193,7 @@ internal fun HomeContent(
     modifier: Modifier = Modifier,
     mensaWidget: @Composable () -> Unit = {},
     blubberWidget: @Composable () -> Unit = {},
+    forumWidget: @Composable () -> Unit = {},
     pinEditor: @Composable (onDismiss: () -> Unit) -> Unit = {},
     initialMode: HomeMode = HomeMode.Display,
 ) {
@@ -224,6 +232,8 @@ internal fun HomeContent(
                             blubberWidget = blubberWidget,
                             onPersist = actions.onPersistWidgets,
                             mensaAvailable = state.mensaAvailable,
+                            forumWidget = forumWidget,
+                            forumAvailable = state.forumAvailable,
                             hasPinnedCourses = state.pinned.isNotEmpty(),
                             pinnedCourses = {
                                 PinnedCoursesSection(
@@ -250,6 +260,7 @@ internal fun HomeContent(
             HomeMode.AddingWidget -> HomeWidgetAddSheet(
                 config = state.widgets,
                 mensaAvailable = state.mensaAvailable,
+                forumAvailable = state.forumAvailable,
                 onPersist = actions.onPersistWidgets,
                 onBlubberRemoved = actions.onBlubberRemoved,
                 onDismiss = { mode = HomeMode.Display },

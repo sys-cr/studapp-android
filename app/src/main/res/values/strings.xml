@@ -15,7 +15,7 @@
     <!-- Home cover -->
     <string name="home_title">Aktuelles</string>
     <string name="home_help_title">Aktuelles</string>
-    <string name="home_help_body">Aktuelles zeigt oben deinen nächsten Termin und darunter die Bereiche, die du gewählt hast: Termine, Ankündigungen, Nachrichten, Dateien, Mensa und angepinnte Veranstaltungen. Über das Menü blendest du Bereiche ein oder aus und ordnest sie neu. Langes Drücken auf eine angepinnte Veranstaltung zeigt weitere Aktionen.</string>
+    <string name="home_help_body">Aktuelles zeigt oben deinen nächsten Termin und darunter die Bereiche, die du gewählt hast: Termine, Ankündigungen, Nachrichten, Dateien, Forum, Mensa und angepinnte Veranstaltungen. Über das Menü blendest du Bereiche ein oder aus und ordnest sie neu. Langes Drücken auf eine angepinnte Veranstaltung zeigt weitere Aktionen.</string>
     <string name="courses_seg_mine">Meine</string>
     <string name="courses_seg_directory">Verzeichnis</string>
     <string name="menu_help">Hilfe</string>
@@ -42,6 +42,7 @@
     <string name="home_slot_pinned">Angepinnte Veranstaltungen</string>
     <string name="home_slot_mensa">Mensa</string>
     <string name="home_slot_blubber">Blubber-Chats</string>
+    <string name="home_slot_forum">Neues im Forum</string>
     <string name="home_menu">Optionen</string>
     <string name="home_add_widget">Widget hinzufügen</string>
     <string name="home_edit_quick_actions">Veranstaltungen anpinnen</string>
@@ -90,6 +91,10 @@
     <string name="files_app_folder">Ordner</string>
     <string name="home_messages">Neuste Nachrichten</string>
     <string name="home_messages_empty">Keine neuen Nachrichten.</string>
+    <string name="home_forum">Neues im Forum</string>
+    <string name="home_forum_loading">Forum wird geladen …</string>
+    <string name="home_forum_empty">Noch keine Diskussionen.</string>
+    <string name="home_forum_error">Das Forum ist gerade nicht erreichbar.</string>
     <string name="home_files">Neuste Dateien</string>
     <string name="home_files_empty">Noch keine Dateien.</string>
     <string name="home_files_loading">Dateien werden geladen …</string>

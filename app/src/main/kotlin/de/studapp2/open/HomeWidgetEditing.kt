@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -85,6 +86,7 @@ import de.studapp2.open.ui.theme.studAppColors
 internal fun HomeWidgetAddSheet(
     config: List<HomeWidgetSetting>,
     mensaAvailable: Boolean,
+    forumAvailable: Boolean,
     onPersist: (List<HomeWidgetSetting>) -> Unit,
     onBlubberRemoved: () -> Unit,
     onDismiss: () -> Unit,
@@ -108,7 +110,7 @@ internal fun HomeWidgetAddSheet(
             arrangement.none { it.key == WIDGET_BLUBBER && it.visible }
         if (removesBlubber) unconfirmed = arrangement else onPersist(arrangement)
     }
-    val offered = DEFAULT_HOME_WIDGETS.homeWidgetCatalog(mensaAvailable).map { it.key }
+    val offered = DEFAULT_HOME_WIDGETS.homeWidgetCatalog(mensaAvailable, forumAvailable).map { it.key }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         Column(
             Modifier
@@ -395,6 +397,7 @@ internal fun slotTitle(key: String): String = stringResource(
         WIDGET_MESSAGES -> R.string.home_slot_messages
         WIDGET_PINNED -> R.string.home_slot_pinned
         WIDGET_MENSA -> R.string.home_slot_mensa
+        WIDGET_FORUM -> R.string.home_slot_forum
         else -> R.string.home_slot_blubber
     },
 )
@@ -407,6 +410,7 @@ private fun widgetSymbol(key: String): ImageVector = when (key) {
     WIDGET_MESSAGES -> Icons.Outlined.Inbox
     WIDGET_PINNED -> Icons.Outlined.PushPin
     WIDGET_MENSA -> Icons.Outlined.Restaurant
+    WIDGET_FORUM -> Icons.Outlined.Topic
     else -> Icons.Outlined.Forum
 }
 

@@ -5,11 +5,14 @@
 package de.studapp2.open.snapshots
 
 import android.app.Application
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import de.studapp2.open.ForumHomeWidget
 import de.studapp2.open.ForumOverviewCardHost
 import de.studapp2.open.core.domain.forum.ForumDiscussion
 import de.studapp2.open.core.domain.forum.ForumPosting
@@ -34,6 +37,7 @@ import de.studapp2.open.feature.forum.ForumThreadContent
 import de.studapp2.open.feature.forum.ForumThreadContentView
 import de.studapp2.open.feature.forum.ForumThreadItem
 import de.studapp2.open.feature.forum.ForumThreadUiState
+import de.studapp2.open.ui.theme.Spacing
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -67,6 +71,21 @@ class ForumSnapshotTest {
             ),
             actions = ForumOverviewActions(),
         )
+    }
+
+    @Test
+    fun forumHomeWidget() = snapshotMatrix("home_forum") {
+        // Three of four threads, a long title and course cut short, then the widget without any and without an answer.
+        val courses = listOf("Analysis II", "Analysis II", "Einführung in die Literaturwissenschaft des Mittelalters")
+        val threads = threads().zip(courses) { item, course -> item.copy(courseTitle = course) }
+        val contents = listOf(
+            ForumOverviewContent.Threads(threads + threads.first(), empty = null),
+            ForumOverviewContent.Threads(emptyList(), ForumOverviewEmpty.NoThreads),
+            ForumOverviewContent.Error,
+        )
+        Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
+            contents.forEach { ForumHomeWidget(it, onOpen = {}) }
+        }
     }
 
     @Test

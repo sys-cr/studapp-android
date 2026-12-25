@@ -279,7 +279,7 @@ private fun StudAppColors.toneFor(event: Event, groups: Map<String, Int?>): Colo
 }
 
 @Composable
-private fun EmptyLine(text: String) {
+internal fun EmptyLine(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
