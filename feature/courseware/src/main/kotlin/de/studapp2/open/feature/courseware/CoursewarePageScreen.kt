@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -175,9 +174,9 @@ private fun PageList(state: CoursewareUiState, tree: CoursewareTree?, elementId:
     val title = tree?.element(elementId)?.title ?: loaded?.page?.element?.title ?: state.unit?.title.orEmpty()
     val wide = LocalConfiguration.current.screenWidthDp >= WIDE_SCREEN_DP
     val children = tree?.childrenOf(elementId).orEmpty()
-    val listState = rememberLazyListState()
-    // A new page starts at its top, as the pages replace each other in place.
-    LaunchedEffect(elementId) { listState.scrollToItem(0) }
+    // A new page starts at its top, as the pages replace each other in place;
+    // the same page keeps its place when the screen is recreated.
+    val listState = rememberSaveable(elementId, saver = LazyListState.Saver) { LazyListState() }
     LazyColumn(
         Modifier
             .fillMaxSize()

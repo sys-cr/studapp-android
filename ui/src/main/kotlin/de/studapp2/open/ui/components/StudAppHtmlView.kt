@@ -6,6 +6,7 @@ package de.studapp2.open.ui.components
 
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -14,8 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +63,9 @@ val LocalHtmlAsText = staticCompositionLocalOf { false }
  * - The view does not scroll; it is as tall as its content, so the page
  *   around it scrolls. Wide tables scroll sideways inside it.
  *
+ * When the system ends the page's renderer, a new view takes the place of the
+ * dead one; a page that keeps crashing it shows as text ([HtmlAsText]).
+ *
  * In dark mode the authors' inline colours are adapted ([HtmlDarkColors]).
  * Same stylesheet as the iOS `SafeHtmlBodyView`.
  */
@@ -70,17 +78,9 @@ fun StudAppHtmlView(
     onOpenAppLink: (String) -> Unit = {},
 ) {
     val colors = studAppColors()
-    if (LocalHtmlAsText.current || LocalInspectionMode.current) {
-        val linkColor = Color(AndroidColor.parseColor(if (colors.isDark) DARK_LINK else LIGHT_LINK))
-        val text = remember(html, linkColor) {
-            AnnotatedString.fromHtml(htmlForText(html), linkStyles = TextLinkStyles(SpanStyle(color = linkColor)))
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onBackground,
-            modifier = modifier.fillMaxWidth(),
-        )
+    var crashes by remember(html) { mutableIntStateOf(0) }
+    if (LocalHtmlAsText.current || LocalInspectionMode.current || crashes >= MAX_CRASHES) {
+        HtmlAsText(html, modifier)
         return
     }
     val fontScale = LocalDensity.current.fontScale
@@ -99,22 +99,50 @@ fun StudAppHtmlView(
             ),
         )
     }
-    AndroidView(
-        factory = { context ->
-            lockedDownWebView(context) { url, scheme ->
-                when (scheme) {
-                    "https", "http" -> openLink.value(url)
-                    appScheme.value -> openAppLink.value(url)
+    // A web view whose renderer is gone must not be touched again; a new key
+    // makes Compose release it and build another one.
+    var generation by remember { mutableIntStateOf(0) }
+    key(generation) {
+        AndroidView(
+            factory = { context ->
+                lockedDownWebView(
+                    context,
+                    onRendererGone = { crashed ->
+                        if (crashed) crashes++
+                        generation++
+                    },
+                ) { url, scheme ->
+                    when (scheme) {
+                        "https", "http" -> openLink.value(url)
+                        appScheme.value -> openAppLink.value(url)
+                    }
                 }
-            }
-        },
-        update = { view ->
-            view.settings.textZoom = (fontScale * PERCENT).toInt()
-            if (view.tag != document) {
-                view.tag = document
-                view.loadDataWithBaseURL(null, document, "text/html", "utf-8", null)
-            }
-        },
+            },
+            update = { view ->
+                view.settings.textZoom = (fontScale * PERCENT).toInt()
+                if (view.tag != document) {
+                    view.tag = document
+                    view.loadDataWithBaseURL(null, document, "text/html", "utf-8", null)
+                }
+            },
+            onRelease = WebView::destroy,
+            modifier = modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** [html] as styled text, without pictures and table layout. */
+@Composable
+private fun HtmlAsText(html: String, modifier: Modifier) {
+    val colors = studAppColors()
+    val linkColor = Color(AndroidColor.parseColor(if (colors.isDark) DARK_LINK else LIGHT_LINK))
+    val text = remember(html, linkColor) {
+        AnnotatedString.fromHtml(htmlForText(html), linkStyles = TextLinkStyles(SpanStyle(color = linkColor)))
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = colors.onBackground,
         modifier = modifier.fillMaxWidth(),
     )
 }
@@ -125,9 +153,14 @@ internal fun htmlForText(html: String): String = html
     .replace(Regex("</t[dh]>", RegexOption.IGNORE_CASE), " ")
     .replace(Regex("</tr>", RegexOption.IGNORE_CASE), "<br>")
 
-/** A web view that loads nothing; a tapped link goes to [onTap] with its lower-case scheme. */
+/**
+ * A web view that loads nothing; a tapped link goes to [onTap] with its
+ * lower-case scheme. [onRendererGone] says that the view is dead, and whether
+ * its renderer crashed rather than being ended to free memory.
+ */
 private fun lockedDownWebView(
     context: android.content.Context,
+    onRendererGone: (crashed: Boolean) -> Unit,
     onTap: (url: String, scheme: String?) -> Unit,
 ): WebView =
     WebView(context).apply {
@@ -155,12 +188,21 @@ private fun lockedDownWebView(
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 if (request.url.scheme == "data") null else emptyResponse()
+
+            /** Handled here; otherwise the system ends the whole app. */
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                onRendererGone(detail.didCrash())
+                return true
+            }
         }
     }
 
 private fun emptyResponse() = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
 
 private const val PERCENT = 100
+
+/** Renderer crashes after which a page is taken for the cause and shows as text. */
+private const val MAX_CRASHES = 2
 
 private fun Color.hex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
 
