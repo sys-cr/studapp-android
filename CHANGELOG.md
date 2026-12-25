@@ -31,9 +31,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   aktuellen Veranstaltungen in einer Liste, die neuesten zuerst. Sie lässt sich
   auf Diskussionen eingrenzen, in denen du geschrieben oder die du in Stud.IP
   abonniert hast.
-- Stud.IP-Instanzen unter einem Pfad, etwa `https://beispiel.de/studip/`,
+- Stud.IP-Instanzen unter einem Pfad, etwa `https://example.org/studip/`,
   lassen sich verbinden: über den QR-Code, den Connect-Link mit dem neuen
-  Parameter `path` und die Adresseingabe (`beispiel.de/studip`). Die App fragt
+  Parameter `path` und die Adresseingabe (`example.org/studip`). Die App fragt
   die Discovery unterhalb dieses Basispfads ab und nimmt nur Endpunkte an, die
   darunter liegen. Ein Standort wird über Host, Port und Basispfad erkannt;
   bestehende Verbindungen zur Wurzel eines Hosts behalten ihre Kennung

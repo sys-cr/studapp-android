@@ -23,7 +23,8 @@ brauchst du eine Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem Plugin
 Commit-Nachrichten folgen den
 [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`,
 `docs`, `refactor`, `test`, `chore`, `perf`). Was Anwenderinnen und Anwender
-sehen, kommt in [`CHANGELOG.md`](CHANGELOG.md) unter „Unveröffentlicht“.
+sehen, kommt oben in [`CHANGELOG.md`](CHANGELOG.md) unter die nächste Version; fehlt der
+Abschnitt, lege ihn als „Unveröffentlicht“ an.
 
 ## Pflichtprüfungen
 
@@ -34,6 +35,8 @@ Lass sie lokal laufen, bevor du einen Pull Request aufmachst; CI prüft dasselbe
 ./gradlew testDebugUnitTest           # Unit-Tests
 ./gradlew :app:verifyRoborazziDebug   # Snapshot-Tests
 ./gradlew :app:lintDebug              # Android Lint
+./gradlew koverVerifyDebug            # Mindestabdeckung je Modul
+./gradlew :app:bundleRelease lintRelease   # Release-Build, unsigniert
 ```
 
 - `ktlintFormat` behebt die meisten Formatierungsfunde von selbst.
@@ -121,7 +124,8 @@ for the architecture and module rules. Signing in needs a Stud.IP instance
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
 (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`). User-visible
-changes are added to [`CHANGELOG.md`](CHANGELOG.md) under "Unreleased".
+changes are added at the top of [`CHANGELOG.md`](CHANGELOG.md) under the next
+version; if the section is missing, add it as "Unreleased".
 
 ### Required checks
 
@@ -132,6 +136,8 @@ Run these locally before you open a pull request; CI runs the same checks:
 ./gradlew testDebugUnitTest           # unit tests
 ./gradlew :app:verifyRoborazziDebug   # snapshot tests
 ./gradlew :app:lintDebug              # Android lint
+./gradlew koverVerifyDebug            # minimum coverage per module
+./gradlew :app:bundleRelease lintRelease   # release build, unsigned
 ```
 
 - `ktlintFormat` fixes most formatting findings automatically.

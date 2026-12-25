@@ -41,7 +41,7 @@ internal sealed interface DocId {
     }
 
     companion object {
-        private const val SEP = ""
+        private const val SEP = "\u001F"
 
         private fun join(vararg parts: String): String = parts.joinToString(SEP)
 

@@ -30,6 +30,7 @@ Hochschule.
 ## Bauen und testen
 
 ```bash
+git lfs install && git lfs pull   # Referenzbilder der Snapshot-Tests
 ./gradlew assembleDebug
 ./gradlew test
 ./gradlew connectedAndroidTest
@@ -135,6 +136,7 @@ what your university enables.
 ### Build and test
 
 ```bash
+git lfs install && git lfs pull   # reference images of the snapshot tests
 ./gradlew assembleDebug
 ./gradlew test
 ./gradlew connectedAndroidTest

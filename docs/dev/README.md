@@ -82,8 +82,8 @@ Feature-Schlüssel. Die App bezieht diesen Datensatz über die Discovery-Route v
 für alle Endpunkte, keine Weiterleitungen, Größen- und Zeitlimit,
 `If-None-Match`) und hält den bestätigten Standort als Snapshot in der
 Room-Tabelle `organization`. Schlüssel ist die Standort-ID aus Host, Port und
-Basispfad (`SiteIds` in `:core`): `studip.beispiel.de`, `localhost:8032` oder
-`beispiel.de/studip`. Ist Stud.IP unter einem Pfad installiert, beginnt jede
+Basispfad (`SiteIds` in `:core`): `studip.example.org`, `localhost:8032` oder
+`example.org/studip`. Ist Stud.IP unter einem Pfad installiert, beginnt jede
 Adresse der App mit `https://<host><Basispfad>`, die Discovery liegt unter
 `<Basispfad>/jsonapi.php/v1/app-connect/discovery`, und alle Endpunkte der
 Discovery müssen unterhalb des Basispfads liegen; Punktsegmente, kodierte
@@ -91,7 +91,7 @@ Trennzeichen (`%2F`, `%5C`), ein kodiertes Prozentzeichen und `;` sind dort nich
 erlaubt. Für die Wurzel eines Hosts
 bleibt die ID der Host, bestehende Standorte behalten so ihre Kennung. Die
 Regeln für Host, Basispfad und Kopplungscode legt der Vertrag
-`contract/connect-link.md` im Repository `app-connect` fest; seine Testvektoren
+[`contract/connect-link.md`](https://github.com/sys-cr/app-connect/blob/main/contract/connect-link.md) im Repository `app-connect` fest; seine Testvektoren
 liegen als Kopie unter `core/src/test/resources/contract/`. Die App enthält
 keine Liste von Standorten. Verbunden wird über den QR-Code aus dem Profil oder einen
 Connect-Link (`ConnectLinkParser` in `:core`) mit Kopplungscode oder über die
@@ -173,9 +173,8 @@ selbst auffängt, führt seine Anfragen in `holdingProblemNotices` aus (gemeldet
 erst das endgültige Scheitern); Hintergrundarbeit läuft in `withoutProblemNotices`.
 
 **Forum.** `ForumSyncService` (`:data:sync`) liest `GET /courses/{id}/forum-discussions`
-und `GET /forum-discussions/{id}/postings` (ab Stud.IP 6.1) nach Room. Diese Leserouten
-prüfen im Stud.IP-Kern die Anmeldung nicht und antworten für nicht öffentliche Kurse mit
-`403`; ältere Versionen kennen sie nicht (`404`). Beides führt auf das Web-Forum, auch wenn
+und `GET /forum-discussions/{id}/postings` (ab Stud.IP 6.1) nach Room. Für
+nicht öffentliche Kurse antwortet Stud.IP dort mit `403`; ältere Versionen kennen sie nicht (`404`). Beides führt auf das Web-Forum, auch wenn
 noch Daten gespeichert sind, und löscht das Gespeicherte. Vor 6.1 öffnet die Kachel
 gleich die Webseite. Die
 Web-Adresse baut `ForumWebLink` aus `Organization.studipVersion`: ab 6.1
@@ -249,9 +248,7 @@ durchgeht.
 
 - **Abdeckung** (Kover, Debug-Unit-Tests): Mindestabdeckung der Zeilen und
   Zweige je Modul in `config/quality/coverage-baseline.properties`, geprüft von
-  `koverVerifyDebug`. Gemessen am 26.09.2026: `:core` 69,9 % Zeilen / 55,9 %
-  Zweige, `:data:*` 25–76 % Zeilen, `:ui` 9,8 %, `:feature:*` 4,5–34 %, `:app`
-  14,5 % (die Datei führt jedes Modul). Ziele (Zweigabdeckung): 90 % für
+  `koverVerifyDebug`. Ziele (Zweigabdeckung): 90 % für
   `:core` und `:data:*`, 85 % für `:ui` und `:feature:*`, 75 % für `:app`.
 
 ---
@@ -420,7 +417,7 @@ app builds starts with `https://<host><base path>`, the discovery sits at
 discovery must lie below the base path; dot segments, encoded separators (`%2F`,
 `%5C`), an encoded percent sign and `;` are not allowed there. For the root of a host the id stays
 the host, so existing sites keep their id. The rules for host, base path and
-pairing code are set by the contract `contract/connect-link.md` in the
+pairing code are set by the contract [`contract/connect-link.md`](https://github.com/sys-cr/app-connect/blob/main/contract/connect-link.md) in the
 `app-connect` repository; a copy of its test vectors lives in
 `core/src/test/resources/contract/`. The app contains no list of
 sites. A site is connected from the profile QR code or a connect link
@@ -498,10 +495,9 @@ status and code only every 15 minutes. A caller that recovers from a failure run
 requests in `holdingProblemNotices` (only the final failure is reported); background
 work runs in `withoutProblemNotices`.
 
-#**Forum.** `ForumSyncService` (`:data:sync`) reads `GET /courses/{id}/forum-discussions`
-and `GET /forum-discussions/{id}/postings` (Stud.IP 6.1 and later) into Room. The Stud.IP
-core does not authenticate these read routes and answers `403` for courses that are not
-public; older versions do not have them (`404`). Both lead to the web forum, even with
+**Forum.** `ForumSyncService` (`:data:sync`) reads `GET /courses/{id}/forum-discussions`
+and `GET /forum-discussions/{id}/postings` (Stud.IP 6.1 and later) into Room. For
+courses that are not public Stud.IP answers `403` there; older versions do not have them (`404`). Both lead to the web forum, even with
 data stored, and delete what was stored. Before 6.1 the tile opens the web page right
 away. `ForumWebLink` builds the
 web address from `Organization.studipVersion`: `course/forum/topics` from 6.1 on,
@@ -572,9 +568,7 @@ never lower one to make a change pass.
 
 - **Coverage** (Kover, debug unit tests): minimum line and branch coverage per
   module in `config/quality/coverage-baseline.properties`, checked by
-  `koverVerifyDebug`. Measured on 2026-09-26: `:core` 69.9 % lines / 55.9 %
-  branches, `:data:*` 25–76 % lines, `:ui` 9.8 %, `:feature:*` 4.5–34 %, `:app`
-  14.5 % (the file lists every module). Targets (branch coverage): 90 % for
+  `koverVerifyDebug`. Targets (branch coverage): 90 % for
   `:core` and `:data:*`, 85 % for `:ui` and `:feature:*`, 75 % for `:app`.
 
 ---

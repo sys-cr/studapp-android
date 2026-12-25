@@ -33,8 +33,8 @@ Code erneut in der App.
 **Mit der Adresse:**
 
 1. Öffne Stud.App und gib die Adresse deines Stud.IP ein (zum Beispiel
-   `studip.beispiel.de`). Liegt dein Stud.IP unter einem Pfad, gib ihn mit
-   ein, zum Beispiel `beispiel.de/studip`.
+   `studip.example.org`). Liegt dein Stud.IP unter einem Pfad, gib ihn mit
+   ein, zum Beispiel `example.org/studip`.
 2. Prüfe Name und Adresse der Hochschule und tippe auf **Im Browser anmelden**.
    Es öffnet sich ein Browser-Tab mit **dem Stud.IP-Login deiner Hochschule**.
 3. Melde dich mit deinem gewohnten Stud.IP-Account an. Der Browser kehrt zur App

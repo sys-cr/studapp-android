@@ -13,8 +13,10 @@ API-Schlüssel nötig.
 - **JDK 21** (die Gradle-Daemon-Toolchain ist in
   `gradle/gradle-daemon-jvm.properties` festgelegt und wird bei Bedarf
   automatisch geladen).
-- **Android SDK** mit Plattform **API 33+** (Mindest-Unterstützung: Android 13).
+- **Android SDK** mit der Plattform **API 37.1** (`compileSdk`). Die App läuft ab
+  Android 13 (API 33).
   Am einfachsten über **Android Studio**; die SDK-Kommandozeilen-Tools gehen auch.
+- **Git LFS** für die Referenzbilder der Snapshot-Tests.
 - Ein **Emulator** (API 33 oder neuer) oder ein physisches Gerät mit
   USB-Debugging.
 - Für einen Debug-Build ist kein Netzzugang zu einer Hochschule nötig – die App
@@ -28,6 +30,7 @@ API-Schlüssel nötig.
 ```bash
 git clone https://github.com/sys-cr/studapp-android.git
 cd studapp-android
+git lfs install && git lfs pull
 ```
 
 ### Gradle auf das Android SDK zeigen
@@ -128,8 +131,10 @@ device. No account, secret or API key is required to build.
 
 - **JDK 21** (the Gradle daemon toolchain is pinned in
   `gradle/gradle-daemon-jvm.properties` and downloaded automatically if needed).
-- **Android SDK** with platform **API 33+** (minimum supported: Android 13).
+- **Android SDK** with platform **API 37.1** (`compileSdk`). The app runs on
+  Android 13 (API 33) and later.
   Easiest via **Android Studio**; the command-line SDK tools work too.
+- **Git LFS** for the reference images of the snapshot tests.
 - An **emulator** (API 33 or newer) or a physical device with USB debugging.
 - No network access to a university is needed for a debug build: the app starts
   at the university picker. Signing in needs a Stud.IP instance (6.0 or later)
@@ -142,6 +147,7 @@ device. No account, secret or API key is required to build.
 ```bash
 git clone https://github.com/sys-cr/studapp-android.git
 cd studapp-android
+git lfs install && git lfs pull
 ```
 
 #### Point Gradle at the Android SDK
