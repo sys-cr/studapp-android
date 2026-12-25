@@ -5,6 +5,7 @@
 package de.studapp2.open
 
 import de.studapp2.open.data.auth.AuthService
+import de.studapp2.open.data.auth.EndedSession
 import de.studapp2.open.data.persistence.AppDatabase
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -13,18 +14,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** The site hears of the sign-out before the tokens go, and its silence stops nothing. */
+/** The tokens go first, then the site hears of the sign-out, and its silence stops nothing. */
 class SessionTeardownRevocationTest {
 
     private val events = CopyOnWriteArrayList<String>()
+    private val ended = mockk<EndedSession>()
     private val auth = mockk<AuthService>(relaxed = true) {
-        coEvery { clearSession(any()) } answers { events += "clear" }
+        coEvery { clearAllSessions(any()) } answers {
+            events += "clear:${firstArg<String?>()}"
+            listOf(ended)
+        }
     }
 
-    private fun teardown(revoke: suspend (String) -> Unit) = SessionTeardown(
+    private fun teardown() = SessionTeardown(
         database = mockk<AppDatabase>(relaxed = true),
         authService = auth,
         clearAccountPreferences = {},
@@ -32,24 +36,26 @@ class SessionTeardownRevocationTest {
         cacheRoot = File(System.getProperty("java.io.tmpdir"), "teardown-revocation-test"),
         memoryCaches = mockk(relaxed = true),
         sessionRepository = mockk(relaxed = true),
-        revokeTokens = revoke,
         logWarning = {},
     )
 
     @Test
-    fun `the refresh token is revoked before it is deleted`() = runTest {
-        val failed = teardown { orgId -> events += "revoke:$orgId" }.run(orgId = ORG)
+    fun `the refresh token is deleted before it is revoked`() = runTest {
+        coEvery { auth.revoke(ended) } answers {
+            events += "revoke"
+            true
+        }
 
-        assertTrue(failed.isEmpty())
-        assertEquals(listOf("revoke:$ORG", "clear"), events.toList())
+        assertTrue(teardown().run(orgId = ORG).isEmpty())
+
+        assertEquals(listOf("clear:$ORG", "revoke"), events.toList())
     }
 
     @Test
-    fun `a failed revocation still deletes the tokens and fails no step`() = runTest {
-        val failed = teardown { throw IOException("offline") }.run(orgId = ORG)
+    fun `a failed revocation fails no step`() = runTest {
+        coEvery { auth.revoke(ended) } returns false
 
-        assertTrue("revocation is best effort: $failed", failed.isEmpty())
-        assertEquals(listOf("clear"), events.toList())
+        assertTrue(teardown().run(orgId = ORG).isEmpty())
     }
 
     private companion object {

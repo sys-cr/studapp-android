@@ -138,12 +138,15 @@ class AuthServiceTest {
         requestSent.await()
         refresh.cancel()
         testScheduler.runCurrent()
+        val stoppedAtOnce = refresh.isCompleted
+        val next = async { service.getValidToken(ORG, TOKEN_URL, CLIENT_ID) }
+        testScheduler.runCurrent()
         answer.complete(RefreshResult.Success("access-2", "refresh-2", null))
-        refresh.join()
 
+        assertTrue(stoppedAtOnce, "sign-out waits for its callers, so they must not wait for the answer")
+        // The next caller waits for the running refresh instead of starting another.
+        assertEquals("access-2", withTimeout(1_000) { next.await() })
         assertEquals(mapOf(ORG to "refresh-2"), tokens.toMap())
-        // The lock is free again for the next caller.
-        assertEquals("access-2", withTimeout(1_000) { service.getValidToken(ORG, TOKEN_URL, CLIENT_ID) })
     }
 
     @Test
@@ -163,6 +166,7 @@ class AuthServiceTest {
         service.clearSession(ORG)
         answer.complete(RefreshResult.Success("access-2", "refresh-2", null))
         refresh.join()
+        testScheduler.advanceUntilIdle()
 
         assertTrue(tokens.isEmpty(), "$tokens")
     }

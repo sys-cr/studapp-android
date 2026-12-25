@@ -144,6 +144,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
 - Eine abgebrochene, abgelehnte oder ersetzte Anmeldung endet auch beim Server,
   wo das Stud.IP das anbietet, auch wenn du die App mittendrin beendet hast.
+- Das Abmelden gelingt auch, während die App gerade ihre Anmeldung erneuert, und
+  beendet dann die neue Anmeldung ebenfalls beim Server.
 - Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
   Courseware bleiben erhalten, wenn du das Gerät drehst.
 - Konnten Termine, Nachrichten, Dateien, Ankündigungen oder Chats nicht
@@ -511,6 +513,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - An interrupted renewal of the sign-in no longer signs you out.
 - A cancelled, refused or replaced sign-in also ends at the server, where the
   Stud.IP offers that, even if you quit the app half-way.
+- Signing out also works while the app is renewing its sign-in, and then ends
+  the new sign-in at the server as well.
 - Drafts of messages and announcements and the place in events and Courseware
   are kept when you rotate the device.
 - When events, messages, files, announcements or chats could not be loaded,
