@@ -162,6 +162,29 @@ class TokenRevocationTest {
     }
 
     @Test
+    fun `tokens of a sign-in the app was quit in are deleted and revoked`() = runTest {
+        coEvery { storage.signedInOrgIds() } returns listOf(ORG)
+        every { storage.getRevocationUrl(ORG) } returns REVOKE
+        every { storage.getClientId(ORG) } returns "7"
+
+        service { _, _, _ -> true }.discardUnfinishedSignIns()
+
+        coVerify { storage.clearTokens(ORG) }
+        assertEquals(listOf(Triple(REVOKE, "7", "refresh-1")), calls)
+    }
+
+    @Test
+    fun `a sign-in of this process is not taken for an unfinished one`() = runTest {
+        coEvery { storage.signedInOrgIds() } returns listOf(ORG)
+        val service = service(pairing = { _, _, _, _, _ -> PAIRED }) { _, _, _ -> true }
+        service.redeemPairingCode(organization(REVOKE), "code")
+
+        service.discardUnfinishedSignIns()
+
+        coVerify(exactly = 0) { storage.clearTokens(ORG) }
+    }
+
+    @Test
     fun `the form names the client, the token and its kind`() {
         assertEquals(
             "client_id=7&token=a%2Bb%2Fc%3D&token_type_hint=refresh_token",

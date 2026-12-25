@@ -293,7 +293,7 @@ class AuthService internal constructor(
             keepSignIn(orgId, org, tokens.refreshToken) {
                 tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
                 // Persist OAuth config so background refreshes work without the directory.
-                tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId)
+                tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId, org?.oauth2RevocationUrl)
             }
             tokens.accessToken
         }
@@ -366,7 +366,12 @@ class AuthService internal constructor(
             is PairingResult.Success -> {
                 keepSignIn(org.id, org, result.refreshToken) {
                     tokenStorage.saveTokens(org.id, result.accessToken, result.refreshToken, result.expiresAtMs)
-                    tokenStorage.saveOAuthConfig(org.id, org.oauth2TokenUrl, org.oauth2ClientId)
+                    tokenStorage.saveOAuthConfig(
+                        org.id,
+                        org.oauth2TokenUrl,
+                        org.oauth2ClientId,
+                        org.oauth2RevocationUrl,
+                    )
                 }
                 result.confirmedNotice
             }
@@ -430,7 +435,31 @@ class AuthService internal constructor(
      * Must be called on logout before clearing Room DB. Ends the session
      * generation, so a refresh still in flight cannot write its tokens back.
      */
-    suspend fun clearSession(orgId: String) = storeMutex.withLock {
+    suspend fun clearSession(orgId: String) = storeMutex.withLock { endSession(orgId) }
+
+    /**
+     * Drops and revokes the tokens of a sign-in the app was quit in before its
+     * session was stored. Only for a start without a session, where no tokens
+     * belong to anybody; does nothing once this process signed in or out.
+     */
+    suspend fun discardUnfinishedSignIns() = withContext(NonCancellable) {
+        val leftovers = storeMutex.withLock {
+            if (sessionGeneration != 0L) return@withLock emptyList()
+            tokenStorage.signedInOrgIds().map { orgId ->
+                Leftover(
+                    revocationUrl = tokenStorage.getRevocationUrl(orgId),
+                    clientId = tokenStorage.getClientId(orgId),
+                    refreshToken = tokenStorage.getRefreshToken(orgId),
+                ).also { endSession(orgId) }
+            }
+        }
+        leftovers.forEach { revoke(it.revocationUrl, it.clientId, it.refreshToken) }
+    }
+
+    private class Leftover(val revocationUrl: String?, val clientId: String?, val refreshToken: String?)
+
+    /** Call under [storeMutex]. */
+    private suspend fun endSession(orgId: String) {
         sessionGeneration++
         freshSignIn.require()
         tokenStorage.clearTokens(orgId)
@@ -448,11 +477,13 @@ class AuthService internal constructor(
      */
     suspend fun revokeRefreshToken(org: Organization): Boolean = revoke(org, tokenStorage.getRefreshToken(org.id))
 
-    private suspend fun revoke(org: Organization?, token: String?): Boolean {
-        val url = org?.oauth2RevocationUrl ?: return false
-        if (token == null) return false
+    private suspend fun revoke(org: Organization?, token: String?): Boolean =
+        revoke(org?.oauth2RevocationUrl, org?.oauth2ClientId, token)
+
+    private suspend fun revoke(url: String?, clientId: String?, token: String?): Boolean {
+        if (url == null || clientId == null || token == null) return false
         return withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
-            suspendCatching { revokeCall(url, org.oauth2ClientId, token) }.getOrDefault(false)
+            suspendCatching { revokeCall(url, clientId, token) }.getOrDefault(false)
         } == true
     }
 

@@ -111,6 +111,26 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `a start without a session drops the tokens of an unfinished sign-in`() = runTest {
+        val auth = authMock()
+        RootViewModel(repoWith(null), auth, teardownMock(), mockk(relaxed = true), appPrefsMock())
+        advanceUntilIdle()
+        coVerify(exactly = 1) { auth.discardUnfinishedSignIns() }
+    }
+
+    @Test
+    fun `a session that is there or cannot be read keeps its tokens`() = runTest {
+        val unreadable = repoWith(null)
+        coEvery { unreadable.currentSession() } throws java.io.IOException("unreadable")
+        listOf(repoWith(session), unreadable).forEach { repository ->
+            val auth = authMock()
+            RootViewModel(repository, auth, teardownMock(), mockk(relaxed = true), appPrefsMock())
+            advanceUntilIdle()
+            coVerify(exactly = 0) { auth.discardUnfinishedSignIns() }
+        }
+    }
+
+    @Test
     fun `no screen opens before the database is checked`() = runTest {
         val checked = CompletableDeferred<Boolean>()
         val health = object : LocalStoreHealth(mockk(relaxed = true), { mockk(relaxed = true) }) {
