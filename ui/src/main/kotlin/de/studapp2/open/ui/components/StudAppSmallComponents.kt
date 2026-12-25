@@ -7,21 +7,15 @@ package de.studapp2.open.ui.components
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,13 +24,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -57,32 +49,6 @@ fun StudAppSelectionToggle(isSelected: Boolean, modifier: Modifier = Modifier) {
     )
 }
 
-/** Tappable footer row "N weitere anzeigen ▾" – mirrors SwiftUI `StudAppExpandRow`. */
-@Composable
-fun StudAppExpandRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = studAppColors()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.backgroundSecondary)
-            .border(0.5.dp, colors.separator, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick, role = Role.Button)
-            .padding(vertical = Spacing.s + 2.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-        Spacer(Modifier.size(Spacing.xs))
-        Icon(
-            Icons.Filled.KeyboardArrowDown,
-            contentDescription = null,
-            tint = colors.onBackground,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
 /** Back-affordance for the nav bar – mirrors SwiftUI `StudAppBackButton`. */
 @Composable
 fun StudAppBackButton(
@@ -96,6 +62,11 @@ fun StudAppBackButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = HitTarget.minimum).clearAndSetSemantics {
             this.contentDescription = contentDescription
+            role = Role.Button
+            onClick {
+                onClick()
+                true
+            }
         },
     ) {
         Icon(
@@ -111,35 +82,6 @@ fun StudAppBackButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-/** Round aurora-gradient avatar bubble (nav bar trailing) – mirrors SwiftUI `StudAppAvatarBubble`. */
-@Composable
-fun StudAppAvatarBubble(
-    initials: String,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val text = initials.take(2).uppercase().ifEmpty { "?" }
-    Box(
-        modifier = modifier
-            .size(HitTarget.minimum)
-            .clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics {
-                this.contentDescription = contentDescription
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            // White initials need the accent fill; the band has light stops.
-            Modifier.size(28.dp).clip(CircleShape).background(studAppColors().accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        }
     }
 }
 

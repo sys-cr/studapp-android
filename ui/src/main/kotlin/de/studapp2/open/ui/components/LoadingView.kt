@@ -10,13 +10,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import de.studapp2.open.ui.R
 
 /** Full-size centered progress indicator with an accessibility description. */
 @Composable
 fun LoadingView(
-    contentDescription: String = "Loading",
+    contentDescription: String = stringResource(R.string.ui_loading),
     modifier: Modifier = Modifier,
 ) {
     Box(

@@ -15,22 +15,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.studapp2.open.ui.theme.HitTarget
@@ -69,60 +64,6 @@ fun StudAppPickerButton(label: String, onClick: () -> Unit, modifier: Modifier =
                 contentDescription = null,
                 tint = colors.onBackground,
                 modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-/** Label flanked by prev/next chevrons – mirrors SwiftUI `StudAppStepperButton`. */
-@Composable
-fun StudAppStepperButton(
-    label: String,
-    backwardContentDescription: String,
-    forwardContentDescription: String,
-    onBackward: () -> Unit,
-    onForward: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = studAppColors()
-    Row(
-        modifier = modifier.heightIn(min = HitTarget.minimum),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onBackward,
-            modifier = Modifier.size(HitTarget.minimum).clearAndSetSemantics {
-                contentDescription = backwardContentDescription
-                role = Role.Button
-            },
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = null,
-                tint = colors.onBackground,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Text(
-            label,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            color = colors.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        IconButton(
-            onClick = onForward,
-            modifier = Modifier.size(HitTarget.minimum).clearAndSetSemantics {
-                contentDescription = forwardContentDescription
-                role = Role.Button
-            },
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = colors.onBackground,
-                modifier = Modifier.size(18.dp),
             )
         }
     }

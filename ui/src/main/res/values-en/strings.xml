@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_retry">Try again</string>
+    <string name="ui_loading">Loading</string>
     <string name="ui_settings">Settings</string>
     <string name="ui_help_close">Got it</string>
     <!-- Screen-reader action labels for navigable rows/cards. -->

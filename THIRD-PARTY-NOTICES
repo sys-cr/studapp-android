@@ -98,7 +98,7 @@ Stud.IP icons (Courseware selection)
 Stud.IP icon set (subset)
   Version:  Stud.IP 6.2, public/assets/images/icons/black/<name>.svg,
             converted to Android vector drawables
-  Files:    30 drawables ui/src/main/res/drawable/ic_studip_*.xml
+  Files:    12 drawables ui/src/main/res/drawable/ic_studip_*.xml
   Source:   https://www.studip.de (Stud.IP e.V. and contributors)
   License:  GNU General Public License v2.0 or later (GPL-2.0-or-later),
             as declared in the COPYING file of the Stud.IP distribution.

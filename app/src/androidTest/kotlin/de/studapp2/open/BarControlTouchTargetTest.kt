@@ -9,14 +9,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.studapp2.open.ui.components.StudAppPickerButton
-import de.studapp2.open.ui.components.StudAppStepperButton
 import de.studapp2.open.ui.theme.StudAppTheme
 import org.junit.Rule
 import org.junit.Test
@@ -35,28 +32,6 @@ class BarControlTouchTargetTest {
     private val minimumTouchTarget = 48.dp
 
     @Test
-    fun stepperArrowsAreAtLeastTheMinimumTouchTarget() {
-        composeRule.setContent {
-            StudAppTheme {
-                StudAppStepperButton(
-                    label = "Wintersemester 2026/27",
-                    backwardContentDescription = PREVIOUS,
-                    forwardContentDescription = NEXT,
-                    onBackward = {},
-                    onForward = {},
-                )
-            }
-        }
-
-        listOf(PREVIOUS, NEXT).forEach { description ->
-            composeRule.onNodeWithContentDescription(description)
-                .assertHeightIsAtLeast(minimumTouchTarget)
-                .assertWidthIsAtLeast(minimumTouchTarget)
-                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        }
-    }
-
-    @Test
     fun pickerButtonIsAtLeastTheMinimumTouchTargetAndExposesItsRole() {
         composeRule.setContent {
             StudAppTheme {
@@ -70,8 +45,6 @@ class BarControlTouchTargetTest {
     }
 
     private companion object {
-        const val PREVIOUS = "Vorherige Woche"
-        const val NEXT = "Nächste Woche"
         const val PICKER_LABEL = "Sommersemester 2026"
     }
 }
