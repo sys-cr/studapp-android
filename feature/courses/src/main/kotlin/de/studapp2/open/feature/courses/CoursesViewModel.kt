@@ -72,10 +72,9 @@ class CoursesViewModel(
 
     /**
      * Lifecycle of the lecturer composer (announcement + Rundmail share it).
-     * A successful send is not a state but a one-shot [AnnounceSent] event: a
-     * `Sent` state outlived the composer in this shared ViewModel, and the next
-     * composer opened on it – toast "sent" and closed at once, before the user
-     * had written anything.
+     * A successful send is not among them but a [ComposerDone], which names its
+     * composer: this ViewModel is shared, and the next composer must not take
+     * the confirmation for its own and close at once.
      */
     sealed interface AnnounceState {
         data object Idle : AnnounceState
@@ -85,20 +84,33 @@ class CoursesViewModel(
         data class Error(val reason: LecturerSendError) : AnnounceState
     }
 
-    /** Delivered. [recipientCount] is null when the backend reports no count. */
-    data class AnnounceSent(val recipientCount: Int?)
+    /** The text of a composer is sent or saved. [recipientCount] is null when the backend reports no count. */
+    data class ComposerDone(val composerId: String, val recipientCount: Int? = null)
 
     private val _announceState = MutableStateFlow<AnnounceState>(AnnounceState.Idle)
     val announceState: StateFlow<AnnounceState> = _announceState.asStateFlow()
 
-    // No replay: only the composer that is open while the send completes hears
-    // about it. A composer opened later must never see an old confirmation.
-    private val _announceSent = MutableSharedFlow<AnnounceSent>(extraBufferCapacity = 1)
-    val announceSent: SharedFlow<AnnounceSent> = _announceSent.asSharedFlow()
+    // The composer on screen; the send and save states belong to it.
+    private var composerId: String? = null
 
-    /** Clears a failed send when a composer opens; one in flight goes on, e.g. across a rotation. */
-    fun resetAnnounce() {
+    private val _composerDone = MutableStateFlow<ComposerDone?>(null)
+
+    /**
+     * The composer that finished last. It stays set, so a composer recreated
+     * while its text is on the way, e.g. by a rotation, still learns of it.
+     */
+    val composerDone: StateFlow<ComposerDone?> = _composerDone.asStateFlow()
+
+    /** The composer [id] is on screen: a new one starts clean, a recreated one keeps its state. */
+    fun openComposer(id: String) {
+        if (composerId == id) return
+        composerId = id
         if (_announceState.value !is AnnounceState.Sending) _announceState.value = AnnounceState.Idle
+        resetAnnouncementEdit()
+    }
+
+    private fun finish(composer: String?, recipientCount: Int? = null) {
+        if (composer != null) _composerDone.value = ComposerDone(composer, recipientCount)
     }
 
     /** Routes the composer submit to mass-mail or announcement creation. */
@@ -109,12 +121,13 @@ class CoursesViewModel(
     /** Posts a course announcement (`POST /courses/{id}/news`), teaching-only. */
     fun createAnnouncement(courseId: String, title: String, content: String, expiresAt: Long?) {
         if (title.isBlank() || content.isBlank()) return
+        val composer = composerId
         viewModelScope.launch {
             _announceState.value = AnnounceState.Sending
             // The announcement endpoint does not return a participant count.
             when (val result = announcementRepository.createCourseAnnouncement(courseId, title, content, expiresAt)) {
                 is LecturerSendResult.Sent -> {
-                    announceDelivered(null)
+                    announceDelivered(composer, null)
                     suspendCatching { announcementRepository.syncAnnouncements(orgId) }
                 }
                 is LecturerSendResult.Failed ->
@@ -126,18 +139,19 @@ class CoursesViewModel(
     /** Sends a Rundmail to every course member (`POST /messages`), teaching-only. */
     fun sendMassMail(courseId: String, subject: String, body: String) {
         if (subject.isBlank() || body.isBlank()) return
+        val composer = composerId
         viewModelScope.launch {
             _announceState.value = AnnounceState.Sending
             when (val result = messageRepository.sendCourseMassMail(courseId, subject, body)) {
-                is LecturerSendResult.Sent -> announceDelivered(result.recipientCount)
+                is LecturerSendResult.Sent -> announceDelivered(composer, result.recipientCount)
                 is LecturerSendResult.Failed -> _announceState.value = AnnounceState.Error(result.error)
             }
         }
     }
 
-    private fun announceDelivered(recipientCount: Int?) {
+    private fun announceDelivered(composer: String?, recipientCount: Int?) {
         _announceState.value = AnnounceState.Idle
-        _announceSent.tryEmit(AnnounceSent(recipientCount))
+        finish(composer, recipientCount)
     }
 
     /**
@@ -161,11 +175,8 @@ class CoursesViewModel(
         data class DeleteFailed(val id: String, val reason: AnnouncementEditError) : AnnouncementEditState
     }
 
-    /** How an edit of an announcement ended successfully. */
+    /** How deleting an announcement ended successfully. */
     enum class AnnouncementEditOutcome {
-        /** The changes are saved. */
-        Saved,
-
         /** The announcement is deleted. */
         Deleted,
 
@@ -173,7 +184,7 @@ class CoursesViewModel(
         AlreadyRemoved,
     }
 
-    /** One-shot confirmation of a finished edit; see [AnnounceSent] for why it is no state. */
+    /** One-shot confirmation of a deletion. */
     data class AnnouncementEditDone(val id: String, val outcome: AnnouncementEditOutcome)
 
     private val _announcementEditState = MutableStateFlow<AnnouncementEditState>(AnnouncementEditState.Idle)
@@ -206,12 +217,13 @@ class CoursesViewModel(
     /** Saves new title, body and visibility end of announcement [id] (`PATCH /news/{id}`). */
     fun saveAnnouncement(id: String, title: String, content: String, expiresAt: Long?) {
         if (title.isBlank() || content.isBlank() || editInFlight()) return
+        val composer = composerId
         _announcementEditState.value = AnnouncementEditState.Saving(id)
         viewModelScope.launch {
             when (val result = announcementRepository.updateAnnouncement(id, orgId, title, content, expiresAt)) {
                 AnnouncementEditResult.Done -> {
                     _announcementEditState.value = AnnouncementEditState.Idle
-                    _announcementEditDone.tryEmit(AnnouncementEditDone(id, AnnouncementEditOutcome.Saved))
+                    finish(composer)
                 }
                 is AnnouncementEditResult.Failed ->
                     _announcementEditState.value = AnnouncementEditState.SaveFailed(id, result.error)

@@ -152,6 +152,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   keinen Ladefehler mehr.
 - Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
   Courseware bleiben erhalten, wenn du das Gerät drehst.
+- Drehst du das Gerät, während eine Rundmail oder Ankündigung gesendet wird,
+  schließt sich das Formular danach mit einer Bestätigung. Bisher blieb es offen
+  und lud dazu ein, noch einmal zu senden.
 - Konnten Termine, Nachrichten, Dateien, Ankündigungen oder Chats nicht
   geladen werden, sagt die App das und bietet einen neuen Versuch an, statt
   eine leere Liste zu zeigen. Nach einem Start ohne Netz lädt sie Fehlendes
@@ -525,6 +528,9 @@ project follows [Semantic Versioning](https://semver.org/).
   reports a loading error.
 - Drafts of messages and announcements and the place in events and Courseware
   are kept when you rotate the device.
+- When you rotate the device while a mass mail or announcement is being sent, the
+  form closes with a confirmation afterwards. Until now it stayed open and
+  invited you to send again.
 - When events, messages, files, announcements or chats could not be loaded,
   the app says so and offers another try instead of showing an empty list.
   After a start without a network it loads what is missing.

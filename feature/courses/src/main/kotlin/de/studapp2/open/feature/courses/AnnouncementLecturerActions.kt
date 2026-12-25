@@ -121,7 +121,6 @@ private fun DeletedConfirmation(viewModel: CoursesViewModel, announcementId: Str
             val message = when (done.outcome) {
                 CoursesViewModel.AnnouncementEditOutcome.Deleted -> R.string.announcement_deleted
                 CoursesViewModel.AnnouncementEditOutcome.AlreadyRemoved -> R.string.announcement_already_removed
-                CoursesViewModel.AnnouncementEditOutcome.Saved -> return@collect
             }
             Toast.makeText(context, resources.getString(message), Toast.LENGTH_SHORT).show()
             deleted()

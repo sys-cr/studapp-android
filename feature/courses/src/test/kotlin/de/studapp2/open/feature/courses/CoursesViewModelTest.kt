@@ -15,8 +15,8 @@ import de.studapp2.open.core.repository.AppPreferences
 import de.studapp2.open.core.repository.CourseRepository
 import de.studapp2.open.core.repository.MessageRepository
 import de.studapp2.open.core.repository.SemesterRepository
-import de.studapp2.open.feature.courses.CoursesViewModel.AnnounceSent
 import de.studapp2.open.feature.courses.CoursesViewModel.AnnounceState
+import de.studapp2.open.feature.courses.CoursesViewModel.ComposerDone
 import de.studapp2.open.feature.courses.CoursesViewModel.DetailCourse
 import de.studapp2.open.feature.courses.CoursesViewModel.MembersState
 import io.mockk.coEvery
@@ -27,18 +27,18 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -77,30 +77,19 @@ class CoursesViewModelTest {
         orgId = ORG,
     )
 
-    /**
-     * Collects the one-shot confirmations the way an open composer does. Eager
-     * dispatcher: a background collector is otherwise not resumed by
-     * advanceUntilIdle once the foreground work is done.
-     */
-    private fun TestScope.openComposer(vm: CoursesViewModel): MutableList<AnnounceSent> {
-        val heard = mutableListOf<AnnounceSent>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.announceSent.collect { heard += it } }
-        return heard
-    }
-
     // ── Composer lifecycle ─────────────────────────────────────
 
     @Test
     fun `a delivered mass mail confirms once and leaves the composer idle`() = runTest {
         coEvery { messages.sendCourseMassMail("c1", "Betreff", "Text") } returns LecturerSendResult.Sent(12)
         val vm = viewModel()
-        val heard = openComposer(vm)
+        vm.openComposer("first")
         advanceUntilIdle()
 
         vm.submitComposer(isMassMail = true, courseId = "c1", title = "Betreff", body = "Text", expiresAt = null)
         advanceUntilIdle()
 
-        assertEquals(listOf(AnnounceSent(12)), heard)
+        assertEquals(ComposerDone("first", 12), vm.composerDone.value)
         assertEquals(AnnounceState.Idle, vm.announceState.value)
     }
 
@@ -109,26 +98,29 @@ class CoursesViewModelTest {
         coEvery { announcements.createCourseAnnouncement("c1", "Titel", "Text", null) } returns
             LecturerSendResult.Sent(null)
         val vm = viewModel()
-        val heardByFirst = mutableListOf<AnnounceSent>()
-        val firstComposer = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            vm.announceSent.collect { heardByFirst += it }
-        }
-        advanceUntilIdle()
+        vm.openComposer("first")
         vm.submitComposer(isMassMail = false, courseId = "c1", title = "Titel", body = "Text", expiresAt = null)
         advanceUntilIdle()
-        assertEquals(listOf(AnnounceSent(null)), heardByFirst)
-        // Nothing "sent" is left behind for the next composer's first frame.
-        assertEquals(AnnounceState.Idle, vm.announceState.value)
-        firstComposer.cancel()
 
-        // Reopen: the old delivery must neither replay nor linger as a state the
-        // new composer reads on its first frame – either closed it at once.
-        vm.resetAnnounce()
-        val heardBySecond = openComposer(vm)
+        vm.openComposer("second")
+
+        // The confirmation left behind names the first one.
+        assertEquals(ComposerDone("first"), vm.composerDone.value)
+        assertEquals(AnnounceState.Idle, vm.announceState.value)
+    }
+
+    @Test
+    fun `a composer recreated after its send went out still learns of it`() = runTest {
+        coEvery { messages.sendCourseMassMail(any(), any(), any()) } returns LecturerSendResult.Sent(12)
+        val vm = viewModel()
+        vm.openComposer("first")
+        vm.sendMassMail("c1", "Betreff", "Text")
+        // Nobody listens while the screen is rebuilt.
         advanceUntilIdle()
 
-        assertEquals(emptyList<AnnounceSent>(), heardBySecond)
-        assertEquals(AnnounceState.Idle, vm.announceState.value)
+        vm.openComposer("first")
+
+        assertEquals(ComposerDone("first", 12), vm.composerDone.first())
     }
 
     @Test
@@ -136,12 +128,12 @@ class CoursesViewModelTest {
         coEvery { announcements.createCourseAnnouncement("c1", "Titel", "Text", 99L) } returns
             LecturerSendResult.Sent(null)
         val vm = viewModel()
-        val heard = openComposer(vm)
+        vm.openComposer("first")
 
         vm.createAnnouncement("c1", "Titel", "Text", expiresAt = 99L)
         advanceUntilIdle()
 
-        assertEquals(listOf(AnnounceSent(null)), heard)
+        assertEquals(ComposerDone("first"), vm.composerDone.value)
         coVerify(exactly = 1) { announcements.syncAnnouncements(ORG) }
     }
 
@@ -150,13 +142,13 @@ class CoursesViewModelTest {
         coEvery { messages.sendCourseMassMail(any(), any(), any()) } returns
             LecturerSendResult.Failed(LecturerSendError.RateLimited)
         val vm = viewModel()
-        val heard = openComposer(vm)
+        vm.openComposer("first")
 
         vm.sendMassMail("c1", "Betreff", "Text")
         advanceUntilIdle()
 
         assertEquals(AnnounceState.Error(LecturerSendError.RateLimited), vm.announceState.value)
-        assertTrue(heard.isEmpty())
+        assertNull(vm.composerDone.value)
     }
 
     @Test
@@ -167,7 +159,7 @@ class CoursesViewModelTest {
         vm.createAnnouncement("c1", "Titel", "Text", expiresAt = null)
         advanceUntilIdle()
 
-        vm.resetAnnounce()
+        vm.openComposer("next")
 
         assertEquals(AnnounceState.Idle, vm.announceState.value)
     }
@@ -180,7 +172,7 @@ class CoursesViewModelTest {
         vm.sendMassMail("c1", "Betreff", "Text")
         advanceUntilIdle()
 
-        vm.resetAnnounce()
+        vm.openComposer("next")
 
         assertEquals(AnnounceState.Sending, vm.announceState.value)
         gate.complete(LecturerSendResult.Sent(1))
