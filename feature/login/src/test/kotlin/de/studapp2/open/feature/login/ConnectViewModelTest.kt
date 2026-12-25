@@ -26,14 +26,17 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -49,10 +52,14 @@ class ConnectViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val asked = mutableListOf<ConnectRequest>()
     private var answer: DiscoveryOutcome = DiscoveryOutcome.Found(site(), "\"e1\"")
+
+    /** Hosts whose discovery waits for the test, as on a slow connection. */
+    private val slow = mutableMapOf<String, CompletableDeferred<DiscoveryOutcome>>()
     private val discovery = object : InstanceDiscovery {
         override suspend fun discover(request: ConnectRequest, knownEtag: String?): DiscoveryOutcome {
             asked += request
-            return answer
+            // Answers even after a cancellation, the worst case for the caller.
+            return slow[request.host]?.let { withContext(NonCancellable) { it.await() } } ?: answer
         }
     }
     private val auth = mockk<AuthGateway>(relaxed = true) {
@@ -429,6 +436,58 @@ class ConnectViewModelTest {
         assertEquals(R.string.connect_error_sign_in_again, vm.message.value?.bodyRes)
         assertTrue(registered.isEmpty())
         coVerify(exactly = 0) { organizations.save(any(), any()) }
+    }
+
+    @Test
+    fun `after a cancelled browser sign-in the pairing code still works`() = runTest(dispatcher) {
+        val vm = viewModel()
+        pending.offer(ConnectRequest("studip.example.org", code = CODE))
+        advanceUntilIdle()
+        vm.signInWithBrowser()
+        vm.authRequestConsumed()
+        vm.cancelAuthorizing()
+        assertEquals(ConnectStep.Confirm(site(), canPair = true), vm.step.value)
+
+        vm.connectWithCode()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { auth.redeemPairingCode(site(), CODE) }
+        assertInstanceOf(ConnectStep.Connected::class.java, vm.step.value)
+    }
+
+    @Test
+    fun `a link for another site replaces the running discovery and keeps its code to itself`() =
+        runTest(dispatcher) {
+            val first = CompletableDeferred<DiscoveryOutcome>()
+            slow["first.example.org"] = first
+            val second = CompletableDeferred<DiscoveryOutcome>()
+            slow["studip.example.org"] = second
+            val vm = viewModel()
+            vm.start(ConnectRequest("first.example.org"))
+            advanceUntilIdle()
+            pending.offer(ConnectRequest("studip.example.org", code = CODE))
+            advanceUntilIdle()
+
+            first.complete(DiscoveryOutcome.Found(site().copy(id = "first.example.org"), null))
+            advanceUntilIdle()
+            assertEquals(ConnectStep.Discovering("studip.example.org"), vm.step.value)
+
+            second.complete(DiscoveryOutcome.Found(site(), null))
+            advanceUntilIdle()
+            assertEquals(ConnectStep.Confirm(site(), canPair = true), vm.step.value)
+        }
+
+    @Test
+    fun `going back stops the discovery`() = runTest(dispatcher) {
+        val answer = CompletableDeferred<DiscoveryOutcome>()
+        slow["studip.example.org"] = answer
+        val vm = viewModel()
+        vm.start(ConnectRequest("studip.example.org", code = CODE))
+        advanceUntilIdle()
+        vm.back()
+        answer.complete(DiscoveryOutcome.Found(site(), null))
+        advanceUntilIdle()
+        assertEquals(ConnectStep.Address(), vm.step.value)
     }
 
     @Test

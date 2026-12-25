@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -120,6 +121,71 @@ class AuthServiceTest {
 
         assertNull(refresh.await())
         assertTrue(tokens.isEmpty(), "a refresh answered after sign-out wrote tokens back: $tokens")
+    }
+
+    @Test
+    fun `a caller that goes away during a refresh does not lose the new tokens`() = runTest {
+        val tokens = statefulStorage()
+        tokens[ORG] = "refresh-1"
+        val requestSent = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<RefreshResult>()
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ ->
+            requestSent.complete(Unit)
+            answer.await()
+        }
+
+        val refresh = launch { service.getValidToken(ORG, TOKEN_URL, CLIENT_ID) }
+        requestSent.await()
+        refresh.cancel()
+        testScheduler.runCurrent()
+        answer.complete(RefreshResult.Success("access-2", "refresh-2", null))
+        refresh.join()
+
+        assertEquals(mapOf(ORG to "refresh-2"), tokens.toMap())
+        // The lock is free again for the next caller.
+        assertEquals("access-2", withTimeout(1_000) { service.getValidToken(ORG, TOKEN_URL, CLIENT_ID) })
+    }
+
+    @Test
+    fun `signing out after the caller went away still drops the answer`() = runTest {
+        val tokens = statefulStorage()
+        tokens[ORG] = "refresh-1"
+        val requestSent = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<RefreshResult>()
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ ->
+            requestSent.complete(Unit)
+            answer.await()
+        }
+
+        val refresh = launch { service.getValidToken(ORG, TOKEN_URL, CLIENT_ID) }
+        requestSent.await()
+        refresh.cancel()
+        service.clearSession(ORG)
+        answer.complete(RefreshResult.Success("access-2", "refresh-2", null))
+        refresh.join()
+
+        assertTrue(tokens.isEmpty(), "$tokens")
+    }
+
+    @Test
+    fun `a sign-in is stored as a whole even when its screen goes away`() = runTest {
+        val saving = CompletableDeferred<Unit>()
+        val disk = CompletableDeferred<Unit>()
+        var complete = false
+
+        val signIn = launch {
+            service.storeNewSession {
+                saving.complete(Unit)
+                disk.await()
+                complete = true
+            }
+        }
+        saving.await()
+        signIn.cancel()
+        disk.complete(Unit)
+        signIn.join()
+
+        assertTrue(complete)
     }
 
     @Test

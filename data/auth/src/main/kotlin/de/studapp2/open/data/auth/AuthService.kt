@@ -26,9 +26,11 @@ import de.studapp2.open.data.auth.attestation.DeviceAttestor
 import de.studapp2.open.data.net.openTransportConnection
 import de.studapp2.open.data.net.platformPermitsCleartext
 import de.studapp2.open.data.net.tlsFloorSocketFactory
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import net.openid.appauth.AppAuthConfiguration
 import net.openid.appauth.AuthorizationException
@@ -349,13 +351,19 @@ class AuthService internal constructor(
 
     override suspend fun discardSession(orgId: String) = clearSession(orgId)
 
-    /** Runs [save], the writes of a fresh login, as the start of a new session generation. */
+    /**
+     * Runs [save], the writes of a fresh login, as the start of a new session
+     * generation. Not cancellable once it runs: tokens without their OAuth
+     * config could never be refreshed.
+     */
     internal suspend fun storeNewSession(save: suspend () -> Unit) = storeMutex.withLock {
-        sessionGeneration++
-        save()
-        freshSignIn.clear()
-        // An end signalled for the previous session must not end this one.
-        sessionEnds.discardAll()
+        withContext(NonCancellable) {
+            sessionGeneration++
+            save()
+            freshSignIn.clear()
+            // An end signalled for the previous session must not end this one.
+            sessionEnds.discardAll()
+        }
     }
 
     /**
@@ -519,12 +527,18 @@ class AuthService internal constructor(
         AccessRefusal.ATTESTATION_INVALID -> sessionEnds.attestationInvalid.raise(orgId)
     }
 
+    /**
+     * Exchanges [refreshToken] and stores the answer. A caller that goes away
+     * does not interrupt it: the site rotates the refresh token with the
+     * request, so an answer that is not stored leaves only a dead token behind.
+     * The timeouts of [TlsConnectionBuilder] bound how long that takes.
+     */
     private suspend fun refreshToken(
         orgId: String,
         tokenUrl: String,
         clientId: String,
         refreshToken: String,
-    ): String? {
+    ): String? = withContext(NonCancellable) {
         val generation = storeMutex.withLock { sessionGeneration }
         // The site's proof of the device: a signature with its key, or a key
         // added under `observe`.
@@ -534,7 +548,7 @@ class AuthService internal constructor(
         if (result !is RefreshResult.Success) attestor?.rejected(proof, orgId)
         // The generation check and the write share [storeMutex] with sign-out, so
         // a result is either stored before the wipe or dropped after it.
-        return storeMutex.withLock {
+        storeMutex.withLock {
             if (generation != sessionGeneration) {
                 // Signed out or signed in anew meanwhile: the answer belongs to
                 // a session that no longer exists – neither store nor expire it.

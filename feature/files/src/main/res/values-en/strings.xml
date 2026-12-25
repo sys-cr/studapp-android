@@ -39,7 +39,6 @@
     <string name="files_expand_more">Load more</string>
     <string name="files_save">Save to Downloads</string>
     <string name="files_save_done">Saved to Downloads</string>
-    <string name="files_more_actions">More actions for %1$s</string>
     <string name="files_preview_title">File preview</string>
     <string name="files_preview_loading">Loading file …</string>
     <string name="files_preview_loading_a11y">Loading file</string>
@@ -50,7 +49,6 @@
     <string name="files_preview_close">Close</string>
     <string name="files_download_failed">Could not load the file.</string>
     <string name="files_download_retry">Retry</string>
-    <string name="files_download_loading">Loading file …</string>
     <string name="files_download_saved">Saved to Downloads.</string>
     <string name="files_open_no_app">No app found to open this file type.</string>
     <string name="files_download_channel_name">Downloads</string>
@@ -77,6 +75,9 @@
     <string name="files_scan_writing">Creating the file …</string>
     <string name="files_scan_failed_title">Scanning not possible</string>
     <string name="files_scan_no_camera">There is no camera app on this device.</string>
+    <string name="files_scan_camera_denied_title">No camera access</string>
+    <string name="files_scan_camera_denied">The app needs access to the camera to take photos. You can allow camera access in Settings.</string>
+    <string name="files_scan_camera_settings">Open Settings</string>
     <string name="files_scan_failed">The photos could not be turned into a PDF. Please try again.</string>
     <string name="files_scan_recognise">Recognise text</string>
     <string name="files_scan_recognising">Reading the text …</string>

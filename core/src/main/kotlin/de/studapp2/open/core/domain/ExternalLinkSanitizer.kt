@@ -55,11 +55,6 @@ object ExternalLinkSanitizer {
     }
 
     /**
-     * Filters the org record's links: drops any whose URL fails validation
-     * against [orgHost]. Suppresses the `mensa` type when [suppressMensa] is
-     * set (a structured [MensaProvider] takes precedence).
-     */
-    /**
      * The sanitized links split for the settings: the list for "Meine
      * Hochschule" without the privacy policy, which has its own place on the
      * privacy screen, and that policy's address – `null` when the institution
@@ -73,6 +68,11 @@ object ExternalLinkSanitizer {
         )
     }
 
+    /**
+     * Filters the org record's links: drops any whose URL fails validation
+     * against [orgHost]. Suppresses the `mensa` type when [suppressMensa] is
+     * set (a structured [MensaProvider] takes precedence).
+     */
     fun allowedLinks(
         links: List<ExternalLink>,
         orgHost: String,
@@ -83,15 +83,40 @@ object ExternalLinkSanitizer {
     }
 
     /**
-     * Heuristic registrable domain (eTLD+1): the last two labels of the host.
-     * Covers the German academic hosts in scope (`*.de`, `*.uni-x.de`); misses
-     * multi-label public suffixes (`co.uk`), which then only match themselves.
+     * Second-level labels that country registries hand out as public suffixes:
+     * `ac.at`, `co.uk`, `edu.au`, `gv.at`. Under a two-letter country TLD such
+     * a label is part of the suffix, not the owner. Same list as on iOS.
+     */
+    private val PUBLIC_SECOND_LEVEL_LABELS = setOf(
+        "ac", "co", "com", "edu", "gov", "govt", "gv", "mil", "net", "or", "org", "sch", "ltd", "plc", "nhs",
+    )
+
+    /**
+     * Registrable domain (eTLD+1) of [host], without bundling the Public
+     * Suffix List: the last two labels (`uni-x.de`), or the last three where
+     * the second one is a public second level under a country TLD
+     * (`tuwien.ac.at`). Treating a label as a suffix only narrows what counts
+     * as the same institution.
+     *
+     * A host with too few labels for that and any IP literal return unchanged,
+     * so they only match themselves. Same rule as iOS.
      */
     fun registrableDomain(host: String): String {
-        val labels = host.split(".").filter { it.isNotEmpty() }
-        if (labels.size < 2) return host
-        return labels.takeLast(2).joinToString(".")
+        val trimmed = host.removeSuffix(".")
+        if (isIpLiteral(trimmed)) return trimmed
+        val labels = trimmed.split(".")
+        val underPublicSecondLevel = labels.size >= 2 &&
+            labels.last().length == 2 &&
+            labels[labels.size - 2] in PUBLIC_SECOND_LEVEL_LABELS
+        val suffixLength = if (underPublicSecondLevel) 2 else 1
+        if (labels.size <= suffixLength) return trimmed
+        return labels.takeLast(suffixLength + 1).joinToString(".")
     }
+
+    /** True for dotted-decimal IPv4 and for IPv6 (which always has `:`). */
+    private fun isIpLiteral(host: String): Boolean = ':' in host || IPV4.matches(host)
+
+    private val IPV4 = Regex("[0-9]+(\\.[0-9]+){3}")
 }
 
 /** Result of [ExternalLinkSanitizer.institutionLinks]. */

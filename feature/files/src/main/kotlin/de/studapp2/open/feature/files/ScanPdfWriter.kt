@@ -40,26 +40,26 @@ internal fun placeOnA4(imageWidth: Int, imageHeight: Int): PlacedImage {
 }
 
 /**
- * Writes one A4 page per photo into [target] and reports whether at least one page
- * made it. Uses the platform's own PDF writer: the scan never passes through a
- * library that reports anything elsewhere.
+ * Writes one A4 page per photo into [target]. False, and no file, when there is no
+ * photo or one of them cannot be read: a document never lacks a page unnoticed.
+ * Uses the platform's own PDF writer: the scan never passes through a library that
+ * reports anything elsewhere.
  */
 internal fun writeScanPdf(photos: List<File>, target: File): Boolean {
+    if (photos.isEmpty()) return false
     val document = PdfDocument()
     return try {
-        var written = 0
-        photos.forEach { photo ->
-            val bitmap = decodeUpright(photo) ?: return@forEach
-            written++
-            val page = document.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, written).create())
+        photos.forEachIndexed { index, photo ->
+            val bitmap = decodeUpright(photo) ?: return false
+            val page = document.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, index + 1).create())
             val place = placeOnA4(bitmap.width, bitmap.height)
             val bounds = RectF(place.left, place.top, place.left + place.width, place.top + place.height)
             page.canvas.drawBitmap(bitmap, null, bounds, Paint(Paint.FILTER_BITMAP_FLAG))
             document.finishPage(page)
             bitmap.recycle()
         }
-        if (written > 0) target.outputStream().use { document.writeTo(it) }
-        written > 0
+        target.outputStream().use { document.writeTo(it) }
+        true
     } finally {
         document.close()
     }

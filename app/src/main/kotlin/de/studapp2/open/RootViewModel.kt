@@ -66,8 +66,16 @@ class RootViewModel(
     /** Null while the database is fine; otherwise how far the recovery got. */
     private val storeRecovery = MutableStateFlow<StoreRecoveryPhase?>(null)
 
-    val route: StateFlow<AppRoute> = combine(sessionRepository.observeSession(), storeRecovery) { session, recovery ->
+    /** Whether the database is known to open or not; no screen may read it before. */
+    private val storeChecked = MutableStateFlow(storeHealth == null)
+
+    val route: StateFlow<AppRoute> = combine(
+        sessionRepository.observeSession(),
+        storeRecovery,
+        storeChecked,
+    ) { session, recovery, checked ->
         when {
+            !checked -> AppRoute.Loading
             recovery != null -> AppRoute.StoreUnavailable(recovery)
             // A session of an older app version is retired at start (see init);
             // it never opens the shell.
@@ -80,6 +88,7 @@ class RootViewModel(
     init {
         viewModelScope.launch {
             if (storeHealth?.isReadable() == false) storeRecovery.value = StoreRecoveryPhase.Idle
+            storeChecked.value = true
         }
         // A session that can no longer be used (store unreadable, no refresh
         // possible) would otherwise leave a zombie session serving stale cache

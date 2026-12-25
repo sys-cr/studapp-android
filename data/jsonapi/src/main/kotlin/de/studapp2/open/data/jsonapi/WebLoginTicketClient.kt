@@ -6,10 +6,10 @@ package de.studapp2.open.data.jsonapi
 
 import de.studapp2.open.core.connect.SiteUrls
 import de.studapp2.open.core.util.suspendCatching
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
@@ -55,7 +55,7 @@ class WebLoginTicketClient(
             suspendCatching { jsonApiClient.postForJsonObject("/$route", payload) }.getOrNull()
         } ?: return null
 
-        val url = obj["data"]?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull ?: return null
+        val url = ((obj["data"] as? JsonObject)?.get("url") as? JsonPrimitive)?.contentOrNull ?: return null
         // The discovery already holds the site's web root and its JSON:API to
         // the same origin, so the ticket can only name that one origin and a
         // page of that installation – not a neighbour on the same domain, not
