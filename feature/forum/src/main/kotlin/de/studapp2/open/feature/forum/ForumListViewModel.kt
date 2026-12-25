@@ -100,18 +100,28 @@ class ForumListViewModel(
     private var hiddenPostings: Map<String, Int> = emptyMap()
     private var lastResult: ForumSyncResult? = null
     private var loadJob: Job? = null
+    private var loadAgain = false
 
-    /** Reads the forum again: on every visit (reading moved the unread counts) and on pull. */
+    /**
+     * Reads the forum again: on every visit (reading moved the unread counts)
+     * and on pull. Asked for while a load runs, one more follows it.
+     */
     fun load() {
-        if (loadJob?.isActive == true) return
+        if (loadJob?.isActive == true) {
+            loadAgain = true
+            return
+        }
         loadJob = viewModelScope.launch {
             _state.update { it.copy(isRefreshing = true) }
             readStore()
             show()
-            lastResult = syncService.syncDiscussions(courseId, orgId)
-            readStore()
+            do {
+                loadAgain = false
+                lastResult = syncService.syncDiscussions(courseId, orgId)
+                readStore()
+                show()
+            } while (loadAgain)
             _state.update { it.copy(isRefreshing = false) }
-            show()
         }
     }
 

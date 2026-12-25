@@ -24,7 +24,7 @@ const val PERSONAL_FILES_COURSE_ID = "__me__"
  * subfolders + file-refs, fetched on demand and cached in Room.
  */
 interface FileRepository {
-    /** Pulls the user's personal root folders (`GET /users/{id}/folders`) into the cache. */
+    /** Pulls the user's personal root folders (`GET /users/{id}/folders`) into the cache; throws when that fails. */
     suspend fun syncUserRoot(orgId: String)
 
     /** Top-level folders of a course. */
@@ -65,7 +65,8 @@ interface FileRepository {
     /**
      * Syncs a course's root folders **and** the files inside each, so the
      * Files-root per-course preview has data. More work than [syncCourseRoot]
-     * (one extra fetch per root folder) – call it lazily, on expand.
+     * (one extra fetch per root folder) – call it lazily, on expand. Throws when
+     * that fails.
      */
     suspend fun syncCourseFilesPreview(courseId: String, orgId: String, force: Boolean = false)
 

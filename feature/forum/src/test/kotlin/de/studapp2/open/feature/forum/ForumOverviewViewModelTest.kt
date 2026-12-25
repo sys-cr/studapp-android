@@ -179,6 +179,21 @@ class ForumOverviewViewModelTest {
         coVerify(exactly = 1) { syncService.syncMarkedDiscussions("b", ORG) }
     }
 
+    @Test
+    fun `a thread read while the overview loads has its course asked once more`() {
+        val answer = CompletableDeferred<ForumSyncResult>()
+        coEvery { syncService.syncMarkedDiscussions("b", ORG) } coAnswers { answer.await() }
+
+        viewModel.load()
+        viewModel.reload("a")
+        viewModel.reload("a")
+        answer.complete(ForumSyncResult.Synced)
+
+        coVerify(exactly = 2) { syncService.syncMarkedDiscussions("a", ORG) }
+        coVerify(exactly = 1) { syncService.syncMarkedDiscussions("b", ORG) }
+        assertEquals(false, viewModel.state.value.isRefreshing)
+    }
+
     private fun given(courseId: String, result: ForumSyncResult, vararg stored: ForumDiscussion) {
         coEvery { syncService.syncMarkedDiscussions(courseId, ORG) } returns result
         coEvery { discussions.ofCourse(courseId, ORG) } returns stored.map { it.copy(courseId = courseId) }

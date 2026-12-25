@@ -57,6 +57,9 @@ class CatalogueViewModel(
      */
     val isMember: StateFlow<Boolean> = _isMember.asStateFlow()
 
+    /** The course [isMember] speaks about; an answer for another one is not shown. */
+    private var membershipCourseId: String? = null
+
     /**
      * Follows the enrolment from now on: the person is about to leave for the
      * Stud.IP web page, where a waiting list or a draw may keep them for days.
@@ -82,10 +85,12 @@ class CatalogueViewModel(
      * failed read changes nothing and leaves the course to the background run.
      */
     fun refreshMembership(courseId: String) {
+        if (membershipCourseId != courseId) _isMember.value = false
+        membershipCourseId = courseId
         viewModelScope.launch {
             val enrolled = courses.enrolledCourseIds(orgId) ?: return@launch
             val isMember = courseId in enrolled
-            _isMember.value = isMember
+            if (membershipCourseId == courseId) _isMember.value = isMember
             if (isMember) {
                 prefs.setPendingEnrolments(
                     orgId,
@@ -100,6 +105,7 @@ class CatalogueViewModel(
 
     /** Forgets the membership of the course whose detail was just closed. */
     fun clearMembership() {
+        membershipCourseId = null
         _isMember.value = false
     }
 
@@ -118,8 +124,16 @@ class CatalogueViewModel(
             sems.firstOrNull { it.id == id }?.title
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private var semestersJob: Job? = null
+
     init {
-        viewModelScope.launch {
+        loadMissingSemesters()
+    }
+
+    /** Loads the semesters unless they are known or on their way, so a retry after an offline start gets them. */
+    private fun loadMissingSemesters() {
+        if (_semesters.value.isNotEmpty() || semestersJob?.isActive == true) return
+        semestersJob = viewModelScope.launch {
             // A failed lookup leaves the picker empty; it must not take the app down.
             val sems = suspendCatching { repository.semesters(orgId) }.getOrDefault(emptyList())
             _semesters.value = sems
@@ -194,6 +208,7 @@ class CatalogueViewModel(
 
     /** Re-runs the current search after an error (drives the Retry affordance). */
     fun retrySearch() {
+        loadMissingSemesters()
         searchRetryState.value += 1
     }
 
@@ -241,7 +256,10 @@ class CatalogueViewModel(
     }
 
     /** Re-runs the current tree level after an error (drives the Retry affordance). */
-    fun retryTree() = loadTree()
+    fun retryTree() {
+        loadMissingSemesters()
+        loadTree()
+    }
 
     // The level load in flight. A newer load cancels it: otherwise a slow answer
     // for the level the user just left would overwrite the one now shown.
@@ -252,6 +270,8 @@ class CatalogueViewModel(
         treeJob = viewModelScope.launch {
             _treeLoading.value = true
             _treeError.value = false
+            // The tree is scoped to the preselected semester.
+            semestersJob?.join()
             val semId = _selectedSemesterId.value
             val nodeId = _path.value.lastOrNull()?.id
             val result = suspendCatching {

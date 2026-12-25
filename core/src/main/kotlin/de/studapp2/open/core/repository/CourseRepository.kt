@@ -24,7 +24,7 @@ interface CourseRepository {
     /** Observes all cached courses of the organization. */
     fun getAllCourses(orgId: String): Flow<List<Course>>
 
-    /** Fetches the user's courses of one semester from the server into the cache. */
+    /** Fetches the user's courses of one semester from the server into the cache; throws when that fails. */
     suspend fun syncCoursesForSemester(semesterId: String, orgId: String)
 
     /** Returns the cached course with [id], or null when unknown. */

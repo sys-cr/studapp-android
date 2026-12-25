@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -28,14 +29,34 @@ sealed interface AnnouncementsUiState {
     data object Error : AnnouncementsUiState
 }
 
+/**
+ * The announcement feed, read from the store.
+ *
+ * @param hasSynced Whether the announcements were ever fetched completely. A
+ *   sync reports no failure, and before the first one an empty store says nothing.
+ */
 class AnnouncementsViewModel(
     private val repository: AnnouncementRepository,
     private val courseRepository: CourseRepository,
     private val orgId: String,
+    private val hasSynced: suspend () -> Boolean,
 ) : ViewModel() {
 
-    val uiState: StateFlow<AnnouncementsUiState> = repository.getAnnouncements(orgId, ListWindow.PAGE)
-        .map<List<Announcement>, AnnouncementsUiState> { AnnouncementsUiState.Loaded(it) }
+    /** What an empty store means. */
+    private enum class FirstLoad { Running, Failed, Done }
+
+    private val firstLoad = MutableStateFlow(FirstLoad.Running)
+
+    val uiState: StateFlow<AnnouncementsUiState> = combine(
+        repository.getAnnouncements(orgId, ListWindow.PAGE),
+        firstLoad,
+    ) { items, load ->
+        when {
+            items.isNotEmpty() || load == FirstLoad.Done -> AnnouncementsUiState.Loaded(items)
+            load == FirstLoad.Failed -> AnnouncementsUiState.Error
+            else -> AnnouncementsUiState.Loading
+        }
+    }
         .catch { emit(AnnouncementsUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnnouncementsUiState.Loading)
 
@@ -52,11 +73,25 @@ class AnnouncementsViewModel(
     /** True while a pull-to-refresh sync runs; the list shows the indicator until it ends. */
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            if (!wasSynced()) suspendCatching { repository.syncAnnouncements(orgId) }
+            finishFirstLoad()
+        }
+    }
+
+    private suspend fun wasSynced(): Boolean = suspendCatching { hasSynced() }.getOrDefault(false)
+
+    private suspend fun finishFirstLoad() {
+        firstLoad.value = if (wasSynced()) FirstLoad.Done else FirstLoad.Failed
+    }
+
     fun refresh() {
         viewModelScope.launch {
             _refreshing.value = true
             try {
                 suspendCatching { repository.syncAnnouncements(orgId) }
+                finishFirstLoad()
             } finally {
                 _refreshing.value = false
             }

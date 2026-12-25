@@ -13,6 +13,7 @@ import de.studapp2.open.data.persistence.entity.ScheduleSlotEntity
 import de.studapp2.open.data.persistence.toScheduleSlotEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 class ScheduleRepositoryImpl(
     private val dao: ScheduleDao,
@@ -27,7 +28,7 @@ class ScheduleRepositoryImpl(
         dao.getAllSlots(orgId).map(ScheduleSlotEntity::toDomain)
 
     override suspend fun syncSchedule(orgId: String, semester: Semester) {
-        val userId = jsonApiClient.currentUserId() ?: return
+        val userId = jsonApiClient.currentUserId() ?: throw IOException("user id not resolved")
         // The schedule endpoint is NOT paginated and rejects `page[limit]` with a
         // 400 ("Page parameter limit is not allowed."), so use the single-GET
         // fetchList instead of paginate. The response is heterogeneous: course

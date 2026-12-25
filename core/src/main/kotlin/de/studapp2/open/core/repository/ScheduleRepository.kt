@@ -18,7 +18,7 @@ interface ScheduleRepository {
 
     /**
      * Pulls `/users/{id}/schedule` for [semester] into the local cache, replacing
-     * only that semester's slots.
+     * only that semester's slots. Throws when that fails.
      */
     suspend fun syncSchedule(orgId: String, semester: Semester)
 }

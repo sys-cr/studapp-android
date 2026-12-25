@@ -41,11 +41,9 @@ class UserRepositoryImpl(
         val q = query.trim()
         if (q.length < 3) return emptyList() // server requires >= 3 chars
         val out = mutableListOf<UserProfile>()
-        suspendCatching {
-            jsonApiClient.paginate("/users", extraParams = mapOf("filter[search]" to q)) { res ->
-                res.toUserProfile(orgId)
-            }.take(2).collect { out.addAll(it) }
-        }
+        jsonApiClient.paginate("/users", extraParams = mapOf("filter[search]" to q)) { res ->
+            res.toUserProfile(orgId)
+        }.take(2).collect { out.addAll(it) }
         return out
     }
 }

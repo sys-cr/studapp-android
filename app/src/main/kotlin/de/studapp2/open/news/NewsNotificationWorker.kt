@@ -69,7 +69,9 @@ class NewsNotificationWorker(
             getKoin().get { parametersOf(session.jsonApiBaseUrl, session.orgId) }
         val hidden = suspendCatching { hiddenAuthors.all(session.orgId) }.getOrDefault(emptyList())
             .mapTo(mutableSetOf()) { it.authorId }
-        val activities = withoutHiddenActors(client.newSince(last, now), hidden)
+        // Without an answer the next run asks for the same span again.
+        val answered = client.newSince(last, now) ?: return
+        val activities = withoutHiddenActors(answered, hidden)
 
         if (activities.isNotEmpty()) {
             val courseIds = activities.mapNotNull { it.courseId }.toSet()
