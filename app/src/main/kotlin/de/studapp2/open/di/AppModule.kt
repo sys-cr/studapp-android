@@ -182,7 +182,7 @@ val appModule = module {
             appVersion = BuildConfig.VERSION_NAME,
             // Looked up at each refresh, so the app check follows the site's
             // stored discovery; resolved late, the repository is built later.
-            attestationOf = { orgId -> scope.get<OrganizationRepository>().getOrganizationById(orgId)?.attestation },
+            organizationOf = { orgId -> scope.get<OrganizationRepository>().getOrganizationById(orgId) },
         )
     } bind AuthGateway::class
     single<SessionStateRepository> { DataStoreSessionRepository(androidContext()) }
