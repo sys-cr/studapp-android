@@ -142,6 +142,9 @@ class ConnectViewModel(
     /** The discovery in flight. A newer request cancels it, so its answer cannot take the newer one's place. */
     private var discoveryJob: Job? = null
 
+    /** Drops the tokens of a sign-in the person left; a new attempt waits for it. */
+    private var discardJob: Job? = null
+
     init {
         viewModelScope.launch {
             pendingConnect.request.filterNotNull().collect { request ->
@@ -181,11 +184,14 @@ class ConnectViewModel(
     fun start(request: ConnectRequest) {
         if (_step.value is ConnectStep.Connecting || _authorizing.value != null) return
         discoveryJob?.cancel()
+        dropFailedRegistration()
         pendingCode = null
         _message.value = null
         _address.value = request.address
         _step.value = ConnectStep.Discovering(request.address)
         discoveryJob = viewModelScope.launch {
+            // A new sign-in to the same site must not lose its tokens to this.
+            discardJob?.join()
             val outcome = discovery.discover(request.withoutCode())
             // A discovery that ignores cancellation still must not show a site the user left.
             ensureActive()
@@ -211,6 +217,7 @@ class ConnectViewModel(
     fun back() {
         if (_step.value is ConnectStep.Connecting) return
         discoveryJob?.cancel()
+        dropFailedRegistration()
         pendingCode = null
         _message.value = null
         _step.value = ConnectStep.Address()
@@ -310,7 +317,7 @@ class ConnectViewModel(
      */
     private suspend fun accessRefused(org: Organization, refusal: AccessRefusal) {
         pendingCode = null
-        authGateway.discardSession(org.id)
+        authGateway.discardSession(org)
         _step.value = ConnectStep.Address()
         _message.value = when (refusal) {
             AccessRefusal.BLOCKED ->
@@ -330,11 +337,17 @@ class ConnectViewModel(
         viewModelScope.launch { register(failed.organization) }
     }
 
+    /** Another site or the address entry instead of a retry: the sign-in that waited for it ends. */
+    private fun dropFailedRegistration() {
+        val failed = _step.value as? ConnectStep.RegistrationFailed ?: return
+        discardJob = viewModelScope.launch { authGateway.discardSession(failed.organization) }
+    }
+
     /** Gives up after a failed registration: the tokens are dropped, nothing stays connected. */
     fun abandonRegistration() {
         val failed = _step.value as? ConnectStep.RegistrationFailed ?: return
         viewModelScope.launch {
-            authGateway.discardSession(failed.organization.id)
+            authGateway.discardSession(failed.organization)
             _step.value = ConnectStep.Confirm(failed.organization, canPair = false)
         }
     }

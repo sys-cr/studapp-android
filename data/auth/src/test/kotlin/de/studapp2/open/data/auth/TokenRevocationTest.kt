@@ -6,12 +6,18 @@ package de.studapp2.open.data.auth
 
 import android.content.Context
 import de.studapp2.open.core.domain.Organization
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.IOException
@@ -24,14 +30,21 @@ class TokenRevocationTest {
     }
     private val calls = mutableListOf<Triple<String, String, String>>()
 
-    private fun service(revoke: suspend (String, String, String) -> Boolean) = AuthService(
+    private fun service(
+        pairing: PairingCall = { _, _, _, _, _ -> error("no pairing expected") },
+        refresh: RefreshCall = { _, _, _, _ -> RefreshResult.Transient },
+        revoke: suspend (String, String, String) -> Boolean,
+    ) = AuthService(
         context = mockk<Context>(relaxed = true),
         tokenStorage = storage,
         revokeCall = { url, clientId, token ->
             calls += Triple(url, clientId, token)
             revoke(url, clientId, token)
         },
-        refreshCall = { _, _, _, _ -> RefreshResult.Transient },
+        pairingCall = pairing,
+        deviceName = { "Phone" },
+        organizationOf = { organization(REVOKE) },
+        refreshCall = refresh,
     )
 
     private fun organization(revocationUrl: String?) = Organization(
@@ -80,6 +93,75 @@ class TokenRevocationTest {
     }
 
     @Test
+    fun `a discarded sign-in is revoked and then deleted`() = runTest {
+        service { _, _, _ -> true }.discardSession(organization(REVOKE))
+
+        assertEquals(listOf(Triple(REVOKE, "7", "refresh-1")), calls)
+        coVerify { storage.clearTokens(ORG) }
+    }
+
+    @Test
+    fun `a pairing over stored tokens revokes the replaced ones`() = runTest {
+        service(pairing = { _, _, _, _, _ -> PAIRED }) { _, _, _ -> true }
+            .redeemPairingCode(organization(REVOKE), "code")
+
+        assertEquals(listOf("refresh-1"), calls.map { it.third })
+        coVerify { storage.saveTokens(ORG, "access-2", "refresh-2", null) }
+    }
+
+    @Test
+    fun `a pairing that cannot be stored is revoked`() = runTest {
+        coEvery { storage.saveTokens(any(), any(), any(), any()) } throws IOException("disk full")
+        val service = service(pairing = { _, _, _, _, _ -> PAIRED }) { _, _, _ -> true }
+
+        assertTrue(runCatching { service.redeemPairingCode(organization(REVOKE), "code") }.isFailure)
+
+        assertEquals(listOf("refresh-2"), calls.map { it.third })
+    }
+
+    @Test
+    fun `a pairing nobody waits for any more is revoked`() = runTest {
+        var stored: String? = null
+        every { storage.getRefreshToken(ORG) } answers { stored }
+        coEvery { storage.saveTokens(ORG, any(), any(), any()) } answers { stored = thirdArg() }
+        coEvery { storage.clearTokens(ORG) } answers { stored = null }
+        val sent = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<PairingResult>()
+        val service = service(pairing = { _, _, _, _, _ ->
+            sent.complete(Unit)
+            answer.await()
+        }) { _, _, _ -> true }
+
+        val pairing = launch { service.redeemPairingCode(organization(REVOKE), "code") }
+        sent.await()
+        pairing.cancel()
+        answer.complete(PAIRED)
+        pairing.join()
+
+        assertEquals(listOf("refresh-2"), calls.map { it.third })
+        assertNull(stored)
+    }
+
+    @Test
+    fun `tokens refreshed after the sign-out are revoked`() = runTest {
+        val sent = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<RefreshResult>()
+        val service = service(refresh = { _, _, _, _ ->
+            sent.complete(Unit)
+            answer.await()
+        }) { _, _, _ -> true }
+
+        val refresh = async { service.getValidToken(ORG, "https://$ORG/token", "7") }
+        sent.await()
+        service.clearSession(ORG)
+        answer.complete(RefreshResult.Success("access-2", "refresh-2", null))
+
+        assertNull(refresh.await())
+        assertEquals(listOf("refresh-2"), calls.map { it.third })
+        coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `the form names the client, the token and its kind`() {
         assertEquals(
             "client_id=7&token=a%2Bb%2Fc%3D&token_type_hint=refresh_token",
@@ -88,6 +170,7 @@ class TokenRevocationTest {
     }
 
     private companion object {
+        val PAIRED = PairingResult.Success("access-2", "refresh-2", null, null)
         const val ORG = "studip.example.org"
         const val REVOKE = "https://studip.example.org/jsonapi.php/v1/app-connect/revoke"
     }

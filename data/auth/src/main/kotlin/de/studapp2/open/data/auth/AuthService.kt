@@ -17,7 +17,6 @@ import de.studapp2.open.core.connect.DeviceIdentity
 import de.studapp2.open.core.connect.OauthIssuer
 import de.studapp2.open.core.connect.PairingException
 import de.studapp2.open.core.domain.Organization
-import de.studapp2.open.core.domain.OrganizationAttestation
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.auth.attestation.AndroidDeviceKeyProvider
 import de.studapp2.open.data.auth.attestation.AttestationChallengeClient
@@ -27,7 +26,10 @@ import de.studapp2.open.data.net.openTransportConnection
 import de.studapp2.open.data.net.platformPermitsCleartext
 import de.studapp2.open.data.net.tlsFloorSocketFactory
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -71,19 +73,19 @@ class AuthService internal constructor(
     private val codeExchangeCall: suspend (tokenUrl: String, fields: Map<String, String>) -> CodeExchangeResult =
         CodeExchangeClient(endpoint)::exchange,
     private val attestor: DeviceAttestor? = null,
-    private val attestationOf: suspend (orgId: String) -> OrganizationAttestation? = { null },
+    private val organizationOf: suspend (orgId: String) -> Organization? = { null },
     private val refreshCall: RefreshCall,
 ) : AuthGateway {
     /**
      * [appVersion] is announced to the site's OAuth endpoints; blank leaves it off.
-     * [attestationOf] names the app check of a connected site (from its stored
-     * discovery), for the refresh.
+     * [organizationOf] looks a connected site up in its stored discovery: the
+     * refresh needs its app check and its revocation endpoint.
      */
     constructor(
         context: Context,
         tokenStorage: TokenStorage,
         appVersion: String = "",
-        attestationOf: suspend (orgId: String) -> OrganizationAttestation? = { null },
+        organizationOf: suspend (orgId: String) -> Organization? = { null },
     ) : this(
         context,
         tokenStorage,
@@ -93,7 +95,7 @@ class AuthService internal constructor(
             AndroidDeviceKeyProvider(),
             AttestationChallengeClient(TokenEndpoint(appVersion))::fetch,
         ),
-        attestationOf = attestationOf,
+        organizationOf = organizationOf,
     )
 
     // Mutex prevents parallel token-refresh races
@@ -278,21 +280,52 @@ class AuthService internal constructor(
         val extra = proof.fields + device?.let {
             listOf("device_id" to it.deviceId, "device_name" to it.name, "platform" to it.platform)
         }.orEmpty()
-        var exchanged = false
-        val tokens = try {
-            exchangeCode(authResponse.createTokenExchangeRequest(), extra).also { exchanged = true }
-        } finally {
-            // A refused or failed exchange keeps no attested key.
-            if (!exchanged) attestor?.rejected(proof, orgId)
-        }
-        Log.d(TAG, "authorize done: tokens received for org=$orgId")
+        return finishingSignIn(orgId, org) {
+            var exchanged = false
+            val tokens = try {
+                exchangeCode(authResponse.createTokenExchangeRequest(), extra).also { exchanged = true }
+            } finally {
+                // A refused or failed exchange keeps no attested key.
+                if (!exchanged) attestor?.rejected(proof, orgId)
+            }
+            Log.d(TAG, "authorize done: tokens received for org=$orgId")
 
-        storeNewSession {
-            tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
-            // Persist OAuth config so background refreshes work without the directory.
-            tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId)
+            keepSignIn(orgId, org, tokens.refreshToken) {
+                tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
+                // Persist OAuth config so background refreshes work without the directory.
+                tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId)
+            }
+            tokens.accessToken
         }
-        return tokens.accessToken
+    }
+
+    /**
+     * Runs [signIn] to its end even when the caller goes away: an answer cut
+     * off half-way would leave a sign-in on the server that nobody knows. Tokens
+     * nobody waits for any more are dropped and revoked.
+     */
+    private suspend fun <T> finishingSignIn(orgId: String, org: Organization?, signIn: suspend () -> T): T {
+        val result = withContext(NonCancellable) { signIn() }
+        if (!currentCoroutineContext().isActive) {
+            if (org != null) discardSession(org) else withContext(NonCancellable) { clearSession(orgId) }
+            currentCoroutineContext().ensureActive()
+        }
+        return result
+    }
+
+    /**
+     * Stores a new sign-in through [save] and revokes the refresh token it does
+     * not keep: [newToken] when storing fails, otherwise the one it replaces.
+     */
+    private suspend fun keepSignIn(orgId: String, org: Organization?, newToken: String?, save: suspend () -> Unit) {
+        var replaced: String? = null
+        suspendCatching {
+            storeNewSession {
+                replaced = tokenStorage.getRefreshToken(orgId)
+                save()
+            }
+        }.onFailure { revoke(org, newToken) }.getOrThrow()
+        if (replaced != newToken) revoke(org, replaced)
     }
 
     /**
@@ -315,7 +348,10 @@ class AuthService internal constructor(
      * the discovery) and stores the tokens like a browser sign-in does. The
      * device id and model name go along so the site lists the device.
      */
-    override suspend fun redeemPairingCode(org: Organization, code: String): String? {
+    override suspend fun redeemPairingCode(org: Organization, code: String): String? =
+        finishingSignIn(org.id, org) { redeem(org, code) }
+
+    private suspend fun redeem(org: Organization, code: String): String? {
         val device = deviceIdentity(org)
         val proof = attestor?.attestationFields(org.id, org.attestation) ?: AttestationFields.NONE
         var paired = false
@@ -328,7 +364,7 @@ class AuthService internal constructor(
         }
         return when (result) {
             is PairingResult.Success -> {
-                storeNewSession {
+                keepSignIn(org.id, org, result.refreshToken) {
                     tokenStorage.saveTokens(org.id, result.accessToken, result.refreshToken, result.expiresAtMs)
                     tokenStorage.saveOAuthConfig(org.id, org.oauth2TokenUrl, org.oauth2ClientId)
                 }
@@ -349,7 +385,10 @@ class AuthService internal constructor(
     override suspend fun deviceIdentity(org: Organization): DeviceIdentity =
         DeviceIdentity(deviceId = tokenStorage.deviceId(org.id), name = deviceName())
 
-    override suspend fun discardSession(orgId: String) = clearSession(orgId)
+    override suspend fun discardSession(org: Organization) = withContext(NonCancellable) {
+        revokeRefreshToken(org)
+        clearSession(org.id)
+    }
 
     /**
      * Runs [save], the writes of a fresh login, as the start of a new session
@@ -407,9 +446,11 @@ class AuthService internal constructor(
      * no answer changes nothing – the local deletion follows either way.
      * Returns whether the site confirmed it.
      */
-    suspend fun revokeRefreshToken(org: Organization): Boolean {
-        val url = org.oauth2RevocationUrl ?: return false
-        val token = tokenStorage.getRefreshToken(org.id) ?: return false
+    suspend fun revokeRefreshToken(org: Organization): Boolean = revoke(org, tokenStorage.getRefreshToken(org.id))
+
+    private suspend fun revoke(org: Organization?, token: String?): Boolean {
+        val url = org?.oauth2RevocationUrl ?: return false
+        if (token == null) return false
         return withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
             suspendCatching { revokeCall(url, org.oauth2ClientId, token) }.getOrDefault(false)
         } == true
@@ -540,44 +581,49 @@ class AuthService internal constructor(
         val generation = storeMutex.withLock { sessionGeneration }
         // The site's proof of the device: a signature with its key, or a key
         // added under `observe`.
-        val attestation = suspendCatching { attestationOf(orgId) }.getOrNull()
-        val proof = attestor?.refreshFields(orgId, clientId, refreshToken, attestation) ?: AttestationFields.NONE
+        val org = suspendCatching { organizationOf(orgId) }.getOrNull()
+        val proof = attestor?.refreshFields(orgId, clientId, refreshToken, org?.attestation) ?: AttestationFields.NONE
         val result = refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
         if (result !is RefreshResult.Success) attestor?.rejected(proof, orgId)
         // The generation check and the write share [storeMutex] with sign-out, so
         // a result is either stored before the wipe or dropped after it.
-        storeMutex.withLock {
+        var outdated = false
+        val accessToken = storeMutex.withLock {
             if (generation != sessionGeneration) {
                 // Signed out or signed in anew meanwhile: the answer belongs to
                 // a session that no longer exists – neither store nor expire it.
+                outdated = true
                 return@withLock null
             }
-            when (result) {
-                is RefreshResult.Success -> {
-                    tokenStorage.saveTokens(
-                        orgId,
-                        result.accessToken,
-                        result.refreshToken ?: refreshToken,
-                        result.expiresAtMs,
-                    )
-                    result.accessToken
-                }
-                is RefreshResult.Dead -> {
-                    // Diagnostics only – the status carries no PII or token material.
-                    Log.w(TAG, "token refresh rejected: status=${result.status} refusal=${result.refusal}")
-                    // A dead refresh token → clear so the app forces a clean re-login
-                    // instead of looping on it.
-                    tokenStorage.clearTokens(orgId)
-                    // One signal only, so the notice names the actual reason.
-                    result.refusal?.let { signalAccessRefused(orgId, it) } ?: sessionEnds.revoked.raise(orgId)
-                    null
-                }
-                // Network error, outage page, unexpected answer: keep the tokens,
-                // the caller can retry.
-                RefreshResult.Transient -> null
-            }
+            applyRefresh(orgId, refreshToken, result)
         }
+        // The sign-out only knew the token this answer replaced.
+        if (outdated && result is RefreshResult.Success) revoke(org, result.refreshToken)
+        accessToken
     }
+
+    /** Stores the answer to a refresh of the current session, or ends the session it refused. */
+    private suspend fun applyRefresh(orgId: String, refreshToken: String, result: RefreshResult): String? =
+        when (result) {
+            is RefreshResult.Success -> {
+                val next = result.refreshToken ?: refreshToken
+                tokenStorage.saveTokens(orgId, result.accessToken, next, result.expiresAtMs)
+                result.accessToken
+            }
+            is RefreshResult.Dead -> {
+                // Diagnostics only – the status carries no PII or token material.
+                Log.w(TAG, "token refresh rejected: status=${result.status} refusal=${result.refusal}")
+                // A dead refresh token → clear so the app forces a clean re-login
+                // instead of looping on it.
+                tokenStorage.clearTokens(orgId)
+                // One signal only, so the notice names the actual reason.
+                result.refusal?.let { signalAccessRefused(orgId, it) } ?: sessionEnds.revoked.raise(orgId)
+                null
+            }
+            // Network error, outage page, unexpected answer: keep the tokens,
+            // the caller can retry.
+            RefreshResult.Transient -> null
+        }
 }
 
 /** The pairing grant request, replaceable in tests; [extra] are the fields of the app's attestation. */

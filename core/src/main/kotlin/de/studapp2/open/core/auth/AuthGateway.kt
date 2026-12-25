@@ -39,8 +39,11 @@ interface AuthGateway {
     /** This device as [org] knows it; the id is created on first use and kept with the site's tokens. */
     suspend fun deviceIdentity(org: Organization): DeviceIdentity
 
-    /** Drops the tokens of [orgId], e.g. when the device could not be registered after a sign-in. */
-    suspend fun discardSession(orgId: String)
+    /**
+     * Drops the tokens of [org], e.g. when the device could not be registered
+     * after a sign-in, and revokes them where the site has an endpoint for it.
+     */
+    suspend fun discardSession(org: Organization)
 }
 
 /** The authorisation server rejected the grant (expired or already used code). */

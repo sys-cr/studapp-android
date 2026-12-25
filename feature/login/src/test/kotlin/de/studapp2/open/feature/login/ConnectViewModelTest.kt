@@ -320,7 +320,7 @@ class ConnectViewModelTest {
         registration = RegistrationOutcome.AccessPrivileged
         signInAndReturn(vm)
         assertRefused(vm, R.string.connect_access_privileged_body)
-        coVerify(exactly = 2) { auth.discardSession("studip.example.org") }
+        coVerify(exactly = 2) { auth.discardSession(site()) }
     }
 
     private fun TestScope.signInAndReturn(vm: ConnectViewModel) = with(vm) {
@@ -335,7 +335,7 @@ class ConnectViewModelTest {
     private fun assertRefused(vm: ConnectViewModel, bodyRes: Int) {
         assertEquals(ConnectStep.Address(), vm.step.value)
         assertEquals(bodyRes, vm.message.value?.bodyRes)
-        coVerify { auth.discardSession("studip.example.org") }
+        coVerify { auth.discardSession(site()) }
         coVerify(exactly = 0) { organizations.save(any(), any()) }
     }
 
@@ -414,9 +414,29 @@ class ConnectViewModelTest {
             advanceUntilIdle()
             vm.abandonRegistration()
             advanceUntilIdle()
-            coVerify { auth.discardSession("studip.example.org") }
+            coVerify { auth.discardSession(site()) }
             assertEquals(ConnectStep.Confirm(site(), canPair = false), vm.step.value)
         }
+
+    @Test
+    fun `leaving a failed registration drops the sign-in before the next attempt`() = runTest(dispatcher) {
+        registration = RegistrationOutcome.Failed
+        val vm = viewModel()
+        signInAndReturn(vm)
+        assertEquals(ConnectStep.RegistrationFailed(site()), vm.step.value)
+        val dropped = CompletableDeferred<Unit>()
+        coEvery { auth.discardSession(site()) } coAnswers { dropped.await() }
+
+        vm.back()
+        vm.start(ConnectRequest("studip.example.org"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { auth.discardSession(site()) }
+        assertEquals(ConnectStep.Discovering("studip.example.org"), vm.step.value)
+        dropped.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(ConnectStep.Confirm(site(), canPair = false), vm.step.value)
+    }
 
     @Test
     fun `a cancelled or failed browser sign-in keeps nothing`() = runTest(dispatcher) {
