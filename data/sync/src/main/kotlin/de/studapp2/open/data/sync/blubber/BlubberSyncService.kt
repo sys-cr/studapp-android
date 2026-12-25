@@ -22,12 +22,11 @@ import de.studapp2.open.data.persistence.blubberAuthors
 import de.studapp2.open.data.persistence.toBlubberComment
 import de.studapp2.open.data.persistence.toBlubberThread
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 
 /** Result of one sync call. */
 sealed interface BlubberSyncOutcome {
@@ -61,17 +60,16 @@ class BlubberSyncService(
     private val commentRepository: BlubberCommentRepository,
     private val now: () -> Long = { System.currentTimeMillis() / MILLIS_PER_SECOND },
 ) {
-    private val inFlight = mutableMapOf<String, CompletableDeferred<BlubberSyncOutcome>>()
-    private val inFlightLock = Mutex()
+    private val inFlight = ConcurrentHashMap<String, Run>()
 
     // MARK: channel
 
-    /** Syncs one channel for [trigger]; an overlapping call joins the running one. */
+    /** Syncs one channel for [trigger]; an overlapping call for the same trigger joins the running one. */
     suspend fun syncChannel(
         threadId: String,
         orgId: String,
         trigger: BlubberSyncTrigger,
-    ): BlubberSyncOutcome = coalesced("channel|$orgId|$threadId") {
+    ): BlubberSyncOutcome = coalesced("channel|$orgId|$threadId", trigger) {
         quietly(trigger is BlubberSyncTrigger.Poll) { runChannel(threadId, orgId, trigger) }
     }
 
@@ -189,7 +187,7 @@ class BlubberSyncService(
         val (primary, included) = client.fetchPageWithIncluded(
             path = "/blubber-threads/$threadId/comments",
             pageSize = query.limit,
-            extraParams = query.params + COMMENT_FIELDS,
+            extraParams = query.params + BLUBBER_COMMENT_FIELDS,
         )
         val authors = blubberAuthors(included)
         val comments = primary.mapNotNull { it.toBlubberComment(orgId, threadId, authors) }
@@ -221,7 +219,7 @@ class BlubberSyncService(
      * server no longer lists disappear; otherwise only channels with activity
      * since the newest known one are fetched.
      */
-    suspend fun syncList(orgId: String, full: Boolean): BlubberSyncOutcome = coalesced("list|$orgId") {
+    suspend fun syncList(orgId: String, full: Boolean): BlubberSyncOutcome = coalesced("list|$orgId", full) {
         quietly(!full) { runList(orgId, full) }
     }
 
@@ -274,7 +272,7 @@ class BlubberSyncService(
         val (primary, included) = client.fetchPageWithIncluded(
             path = "/blubber-threads/$threadId/comments",
             pageSize = BlubberChannelSyncEngine.WINDOW_LIMIT,
-            extraParams = COMMENT_FIELDS + ("filter[search]" to query) + ("sort" to "-mkdate"),
+            extraParams = BLUBBER_COMMENT_FIELDS + ("filter[search]" to query) + ("sort" to "-mkdate"),
         )
         val authors = blubberAuthors(included)
         primary.mapNotNull { it.toBlubberComment(orgId, threadId, authors) }
@@ -286,31 +284,49 @@ class BlubberSyncService(
     private suspend fun quietly(poll: Boolean, work: suspend () -> BlubberSyncOutcome): BlubberSyncOutcome =
         if (poll) withoutProblemNotices(work) else work()
 
+    /**
+     * Runs [work] unless the same [kind] of run is underway for [key], whose
+     * outcome it then shares. Runs of another kind wait for each other: they
+     * ask for something else, and both write the state of the same channel.
+     */
     private suspend fun coalesced(
         key: String,
+        kind: Any,
         work: suspend () -> BlubberSyncOutcome,
     ): BlubberSyncOutcome {
-        val running = inFlightLock.withLock { inFlight[key] }
-        if (running != null) return running.await()
-        val pending = CompletableDeferred<BlubberSyncOutcome>()
-        inFlightLock.withLock { inFlight[key] = pending }
-        // Whatever happens, the waiters must be released: a deferred left
-        // open would hang every caller that joined this run – the poll loop
-        // among them – for good.
-        val outcome = try {
-            work()
-        } catch (error: JsonApiException) {
-            BlubberSyncOutcome.Failed(error.httpStatus)
-        } catch (_: IOException) {
-            BlubberSyncOutcome.Failed(null)
-        } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
-            pending.completeExceptionally(error)
-            throw error
-        } finally {
-            inFlightLock.withLock { inFlight.remove(key) }
+        val own = Run(kind)
+        while (true) {
+            val running = inFlight.putIfAbsent(key, own) ?: return lead(key, own, work)
+            val shared = running.outcome.await()
+            if (shared != null && running.kind == kind) return shared
         }
-        pending.complete(outcome)
-        return outcome
+    }
+
+    private suspend fun lead(key: String, run: Run, work: suspend () -> BlubberSyncOutcome): BlubberSyncOutcome {
+        var outcome: BlubberSyncOutcome? = null
+        try {
+            return work().also { outcome = it }
+        } catch (error: JsonApiException) {
+            return BlubberSyncOutcome.Failed(error.httpStatus).also { outcome = it }
+        } catch (_: IOException) {
+            return BlubberSyncOutcome.Failed(null).also { outcome = it }
+        } finally {
+            // Whatever happens, the waiters must be released: one left waiting
+            // would hang its caller – the poll loop among them – for good.
+            inFlight.remove(key)
+            run.outcome.complete(outcome)
+        }
+    }
+
+    /**
+     * One run in progress.
+     *
+     * @property kind What it asks for.
+     * @property outcome Its result; null when it was cancelled or broke off, so
+     *   that whoever waited runs on its own.
+     */
+    private class Run(val kind: Any) {
+        val outcome = CompletableDeferred<BlubberSyncOutcome?>()
     }
 
     private data class ChannelQuery(val params: Map<String, String>, val limit: Int)
@@ -334,10 +350,6 @@ class BlubberSyncService(
         return text.contains("sort", ignoreCase = true)
     }
 
-    private fun isoSeconds(seconds: Long): String = ISO_SECONDS.format(
-        Instant.ofEpochSecond(seconds).atOffset(ZoneOffset.UTC),
-    )
-
     private companion object {
         const val LIST_PAGE_SIZE = 100
         const val MILLIS_PER_SECOND = 1_000L
@@ -345,17 +357,24 @@ class BlubberSyncService(
         const val FORBIDDEN = 403
         const val NOT_FOUND = 404
 
-        /** Sparse fieldsets keep a channel page at about a tenth of its default size. */
-        val COMMENT_FIELDS = mapOf(
-            "include" to "author",
-            "fields[blubber-comments]" to "content,content-html,is-writable,mkdate,chdate,author,thread",
-            "fields[users]" to "formatted-name",
-        )
         val THREAD_FIELDS = mapOf(
             "fields[blubber-threads]" to
                 "name,context-type,content-html,is-commentable,is-writable,is-followed," +
                 "latest-activity,mkdate,chdate,context,comments",
         )
-        val ISO_SECONDS: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
     }
 }
+
+/** Sparse fieldsets keep a page of comments at about a tenth of its default size. */
+internal val BLUBBER_COMMENT_FIELDS = mapOf(
+    "include" to "author",
+    "fields[blubber-comments]" to "content,content-html,is-writable,mkdate,chdate,author,thread",
+    "fields[users]" to "formatted-name",
+)
+
+private val ISO_SECONDS: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
+
+/** Epoch [seconds] as the time filters of the Blubber routes expect them. */
+internal fun isoSeconds(seconds: Long): String = ISO_SECONDS.format(
+    Instant.ofEpochSecond(seconds).atOffset(ZoneOffset.UTC),
+)

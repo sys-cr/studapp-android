@@ -22,7 +22,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** One conversation as the list shows it. */
@@ -97,15 +96,24 @@ class BlubberListViewModel(
     /** Current search term. */
     val searchText = _searchText.asStateFlow()
 
-    private var pollJob: Job? = null
+    /** Loading, syncing and polling for the visible list; [stop] ends all of it. */
+    private var activeJob: Job? = null
     private var searchJob: Job? = null
     private var consecutiveFailures = 0
     private var intervals = BlubberPollIntervals.defaults
     private var currentUserId = ""
 
-    /** Reads the cache, runs a full sync and starts polling. */
+    /** Whether the opening sequence still has to run, because it was never finished. */
+    private var openingDue = true
+
+    /** Whether the server has answered once; before that an empty store says nothing. */
+    private var hasSynced = false
+
+    /** Opens the list: reads the cache, runs a full sync and starts polling. */
     fun start() {
-        viewModelScope.launch {
+        openingDue = true
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
             val organization = organizationRepository.getOrganizationById(orgId)
             if (organization != null && !BlubberCapability.isEnabled(organization)) {
                 _state.value = BlubberListUiState.Unsupported
@@ -114,23 +122,32 @@ class BlubberListViewModel(
             if (organization != null) intervals = BlubberPollIntervals.of(organization)
             currentUserId = userRepository.fetchProfile(orgId)?.id.orEmpty()
             load()
-            sync(full = true)
-            startPolling()
+            if (sync(full = true)) openingDue = false
+            poll()
         }
     }
 
-    /** Re-reads the cache and polls again – used when a channel closes. */
+    /**
+     * The list is visible again, after a channel closed or the app came back:
+     * re-reads the cache and polls. An opening that [stop] interrupted starts
+     * over; one that is still running is left alone.
+     */
     fun resume() {
-        viewModelScope.launch {
+        if (activeJob?.isActive == true) return
+        if (openingDue) {
+            start()
+            return
+        }
+        activeJob = viewModelScope.launch {
             load()
-            startPolling()
+            poll()
         }
     }
 
-    /** Stops polling; the cache stays. */
+    /** Stops everything that runs for the visible list; the cache stays. */
     fun stop() {
-        pollJob?.cancel()
-        pollJob = null
+        activeJob?.cancel()
+        activeJob = null
     }
 
     /** Pull-to-refresh: a full sync including channels that disappeared. */
@@ -171,15 +188,18 @@ class BlubberListViewModel(
         _searchResults.value = null
     }
 
-    private suspend fun sync(full: Boolean) {
+    /** Syncs and shows the result; false when the server could not be asked. */
+    private suspend fun sync(full: Boolean): Boolean {
         val outcome = syncService.syncList(orgId, full)
         if (outcome is BlubberSyncOutcome.Failed) {
             consecutiveFailures++
             if (_state.value !is BlubberListUiState.Loaded) _state.value = BlubberListUiState.Error
-            return
+            return false
         }
         consecutiveFailures = 0
+        hasSynced = true
         load()
+        return true
     }
 
     private suspend fun load() {
@@ -188,6 +208,8 @@ class BlubberListViewModel(
             _state.value = BlubberListUiState.Error
             return
         }
+        // Nothing stored and nothing heard from the server is not "no chats".
+        if (threads.isEmpty() && !hasSynced) return
         // People the user hid on this device count neither as unread nor as preview.
         val hidden = suspendCatching { hiddenAuthors.all(orgId) }.getOrDefault(emptyList())
             .mapTo(mutableSetOf()) { it.authorId }
@@ -233,19 +255,16 @@ class BlubberListViewModel(
             .thenByDescending { it.thread.latestActivity ?: 0L },
     )
 
-    private fun startPolling() {
-        pollJob?.cancel()
-        pollJob = viewModelScope.launch {
-            while (isActive) {
-                val seconds = BlubberPollBackoff.delaySeconds(
-                    baseSeconds = intervals.listSeconds,
-                    consecutiveFailures = consecutiveFailures,
-                    jitter = Math.random(),
-                    maxSeconds = intervals.maxBackoffSeconds,
-                )
-                delay((seconds * MILLIS_PER_SECOND).toLong())
-                sync(full = false)
-            }
+    private suspend fun poll() {
+        while (true) {
+            val seconds = BlubberPollBackoff.delaySeconds(
+                baseSeconds = intervals.listSeconds,
+                consecutiveFailures = consecutiveFailures,
+                jitter = Math.random(),
+                maxSeconds = intervals.maxBackoffSeconds,
+            )
+            delay((seconds * MILLIS_PER_SECOND).toLong())
+            sync(full = false)
         }
     }
 

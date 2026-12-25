@@ -23,12 +23,14 @@ import java.io.IOException
  *
  * @property threadId Set once the channel exists on the server.
  * @property invited Set once the invitations went through.
+ * @property sent Set once the server took the first message.
  * @property participantIds Who takes part besides the author.
  * @property message The first message; a chat without one is never created.
  */
 data class BlubberPrivateChatDraft(
     val threadId: String? = null,
     val invited: Boolean = false,
+    val sent: Boolean = false,
     val participantIds: List<String>,
     val message: String,
 )
@@ -76,10 +78,13 @@ class BlubberConversationService(
                 invite(progress.participantIds, threadId)
                 progress = progress.copy(invited = true)
             }
-            val comment = postFirstMessage(progress.message, threadId, orgId)
+            if (!progress.sent) {
+                val comment = postFirstMessage(progress.message, threadId, orgId)
+                progress = progress.copy(sent = true)
+                if (comment != null) commentRepository.upsertAll(listOf(comment))
+            }
             val thread = storeThread(threadId, orgId)
                 ?: return BlubberStartResult.Incomplete(progress, null)
-            if (comment != null) commentRepository.upsertAll(listOf(comment))
             BlubberStartResult.Created(thread)
         } catch (error: JsonApiException) {
             BlubberStartResult.Incomplete(progress, error.httpStatus)

@@ -25,6 +25,8 @@ import de.studapp2.open.data.sync.blubber.BlubberSyncService
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -70,6 +72,18 @@ class BlubberChannelViewModelTest {
         val viewModel = opened()
 
         assertEquals(AppAttribution.SUPPORT_EMAIL, viewModel.state.value.reportAddress)
+    }
+
+    @Test
+    fun `older messages can be asked for again after a request broke off`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val viewModel = opened()
+        coEvery { syncService.syncChannel(any(), any(), BlubberSyncTrigger.LoadOlder) } throws
+            CancellationException("gone")
+
+        viewModel.loadOlder()
+
+        assertEquals(false, viewModel.state.value.isLoadingOlder)
     }
 
     @Test
@@ -187,6 +201,45 @@ class BlubberChannelViewModelTest {
 
         assertEquals(true, viewModel.state.value.isUnavailable)
         coVerify(exactly = 0) { syncService.syncChannel(THREAD, ORG, BlubberSyncTrigger.Poll) }
+    }
+
+    @Test
+    fun `a failed first load is reported until the server answers`() = runTest {
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returns BlubberSyncOutcome.Failed(null)
+        val viewModel = opened()
+        assertEquals(true, viewModel.state.value.loadFailed)
+
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returns BlubberSyncOutcome.Synced(0)
+        viewModel.retryLoad()
+        assertEquals(false, viewModel.state.value.loadFailed)
+    }
+
+    @Test
+    fun `a channel left while it opens is not polled`() = runTest {
+        val gate = CompletableDeferred<BlubberSyncOutcome>()
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } coAnswers { gate.await() }
+        val viewModel = viewModel()
+        viewModel.open()
+        viewModel.close()
+        gate.complete(BlubberSyncOutcome.Synced(0))
+        testScheduler.advanceTimeBy(10 * 60 * 1_000L)
+
+        coVerify(exactly = 0) { syncService.syncChannel(THREAD, ORG, BlubberSyncTrigger.Poll) }
+    }
+
+    @Test
+    fun `an open channel is polled only while it is visible`() = runTest {
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returns BlubberSyncOutcome.Synced(0)
+        val viewModel = viewModel()
+        viewModel.open()
+        viewModel.pause()
+        testScheduler.advanceTimeBy(10 * 60 * 1_000L)
+        coVerify(exactly = 0) { syncService.syncChannel(THREAD, ORG, BlubberSyncTrigger.Poll) }
+
+        viewModel.resume()
+        testScheduler.advanceTimeBy(60 * 1_000L)
+        viewModel.close()
+        coVerify(atLeast = 1) { syncService.syncChannel(THREAD, ORG, BlubberSyncTrigger.Poll) }
     }
 
     @Test

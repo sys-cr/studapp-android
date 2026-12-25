@@ -19,7 +19,9 @@ import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.data.sync.blubber.BlubberSyncOutcome
 import de.studapp2.open.data.sync.blubber.BlubberSyncService
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -104,6 +106,54 @@ class BlubberListViewModelTest {
         val item = (viewModel.state.value as BlubberListUiState.Loaded).sections.single().items.single()
         assertEquals(1, item.unreadCount)
         assertEquals("Sichtbar", item.previewText)
+    }
+
+    @Test
+    fun `a failed first load is an error, not an empty list, and a refresh gets out of it`() = runTest {
+        coEvery { organizations.getOrganizationById(ORG) } returns organization()
+        coEvery { threads.all(ORG) } returns emptyList()
+        coEvery { syncService.syncList(any(), any()) } returns BlubberSyncOutcome.Failed(null)
+        val viewModel = started()
+        assertEquals(BlubberListUiState.Error, viewModel.state.value)
+
+        coEvery { syncService.syncList(any(), any()) } returns BlubberSyncOutcome.Synced(0)
+        viewModel.refresh()
+        assertEquals(BlubberListUiState.Loaded(emptyList()), viewModel.state.value)
+    }
+
+    @Test
+    fun `stopping during the opening leaves nothing polling`() = runTest {
+        val gate = CompletableDeferred<BlubberSyncOutcome>()
+        coEvery { organizations.getOrganizationById(ORG) } returns organization()
+        coEvery { syncService.syncList(any(), any()) } coAnswers { gate.await() }
+        val viewModel = viewModel()
+        viewModel.start()
+        viewModel.stop()
+        gate.complete(BlubberSyncOutcome.Synced(0))
+        testScheduler.advanceTimeBy(HOUR_MILLIS)
+
+        coVerify(exactly = 0) { syncService.syncList(any(), full = false) }
+    }
+
+    @Test
+    fun `an interrupted opening starts over, a finished one only polls`() = runTest {
+        val gate = CompletableDeferred<BlubberSyncOutcome>()
+        coEvery { organizations.getOrganizationById(ORG) } returns organization()
+        coEvery { syncService.syncList(any(), any()) } coAnswers { gate.await() }
+        val viewModel = viewModel()
+        viewModel.start()
+        viewModel.stop()
+
+        gate.complete(BlubberSyncOutcome.Synced(0))
+        viewModel.resume()
+        coVerify(exactly = 2) { syncService.syncList(any(), full = true) }
+
+        viewModel.stop()
+        viewModel.resume()
+        testScheduler.advanceTimeBy(MINUTE_MILLIS)
+        viewModel.stop()
+        coVerify(exactly = 2) { syncService.syncList(any(), full = true) }
+        coVerify(atLeast = 1) { syncService.syncList(any(), full = false) }
     }
 
     @Test
@@ -200,5 +250,7 @@ class BlubberListViewModelTest {
     private companion object {
         const val ORG = "demo"
         const val START = 1_750_000_000L
+        const val MINUTE_MILLIS = 60_000L
+        const val HOUR_MILLIS = 3_600_000L
     }
 }

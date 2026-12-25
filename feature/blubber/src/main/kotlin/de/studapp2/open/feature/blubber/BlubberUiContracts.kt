@@ -44,6 +44,7 @@ data class BlubberListActions(
  * @property onLoadOlder Loads the history before the oldest known message.
  * @property onFillGap Loads a hole in the history.
  * @property onScrollTargetConsumed The jump to a search hit is done.
+ * @property onRetryLoad Asks the server again after the first load failed.
  */
 data class BlubberChannelActions(
     val onBack: () -> Unit,
@@ -58,6 +59,7 @@ data class BlubberChannelActions(
     val onLoadOlder: () -> Unit = {},
     val onFillGap: (BlubberRange) -> Unit = {},
     val onScrollTargetConsumed: () -> Unit = {},
+    val onRetryLoad: () -> Unit = {},
 )
 
 /**

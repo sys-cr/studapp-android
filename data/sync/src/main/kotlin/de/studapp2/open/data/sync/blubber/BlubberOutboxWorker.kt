@@ -4,6 +4,7 @@
 
 package de.studapp2.open.data.sync.blubber
 
+import de.studapp2.open.core.domain.blubber.BlubberChannelSyncEngine
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
 import de.studapp2.open.core.domain.blubber.BlubberOutboxPolicy
@@ -13,10 +14,13 @@ import de.studapp2.open.core.repository.BlubberOutboxRepository
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
 import de.studapp2.open.data.jsonapi.holdingProblemNotices
+import de.studapp2.open.data.persistence.blubberAuthors
 import de.studapp2.open.data.persistence.toBlubberComment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
@@ -24,9 +28,9 @@ import java.util.UUID
  * transport and server errors, and keeping a final rejection on the message so
  * the user decides what happens to it.
  *
- * Because the API has no idempotency key, every retry first checks whether the
- * channel already carries the message – otherwise a lost response would post
- * it twice.
+ * Because the API has no idempotency key, every retry first asks the server
+ * whether the channel already carries the message – otherwise a lost response
+ * would post it twice. Without an answer to that, the retry waits.
  */
 class BlubberOutboxWorker(
     private val client: JsonApiClient,
@@ -81,15 +85,16 @@ class BlubberOutboxWorker(
                 holdingProblemNotices(failed = { rejected -> rejected }) { deliver(next) }
             }
         } finally {
-            drainingLock.withLock { draining.remove(orgId) }
+            // Also when cancelled: a mark left behind would stop the outbox until the app restarts.
+            withContext(NonCancellable) { drainingLock.withLock { draining.remove(orgId) } }
         }
     }
 
     /** One attempt; true when the server rejected the message for good. */
     private suspend fun deliver(item: BlubberOutboxItem): Boolean {
         outboxRepository.save(item.copy(state = BlubberOutboxState.Sending))
-        if (item.attempt > 0 && adoptDuplicate(item)) return false
         return try {
+            if (item.attempt > 0 && adoptDuplicate(item)) return false
             val comment = post(item)
             if (comment != null) {
                 commentRepository.upsertAll(listOf(comment))
@@ -115,12 +120,28 @@ class BlubberOutboxWorker(
      * server's version takes its place.
      */
     private suspend fun adoptDuplicate(item: BlubberOutboxItem): Boolean {
-        val stored = commentRepository.all(item.threadId, item.orgId)
-        val duplicate = BlubberOutboxPolicy.duplicateOf(item, stored) ?: return false
+        val duplicate = BlubberOutboxPolicy.duplicateOf(item, commentRepository.all(item.threadId, item.orgId))
+            ?: BlubberOutboxPolicy.duplicateOf(item, sentSince(item))
+            ?: return false
         claim(item, duplicate.id)
         outboxRepository.remove(item.id, item.orgId)
         commentRepository.upsertAll(listOf(duplicate))
         return true
+    }
+
+    /**
+     * What the server's channel received since [item] was written. Unsorted, as
+     * some servers refuse the sort field; all pages are read anyway.
+     */
+    private suspend fun sentSince(item: BlubberOutboxItem): List<BlubberComment> {
+        val since = item.createdAt - BlubberOutboxPolicy.CLOCK_SKEW_SECONDS - BlubberChannelSyncEngine.OVERLAP_SECONDS
+        val (primary, included) = client.fetchAllWithIncluded(
+            path = "/blubber-threads/${item.threadId}/comments",
+            pageSize = BlubberChannelSyncEngine.DELTA_LIMIT,
+            extraParams = BLUBBER_COMMENT_FIELDS + ("filter[since]" to isoSeconds(since)),
+        )
+        val authors = blubberAuthors(included)
+        return primary.mapNotNull { it.toBlubberComment(item.orgId, item.threadId, authors) }
     }
 
     /** Keeps later identical messages still queued from adopting [commentId] as theirs. */

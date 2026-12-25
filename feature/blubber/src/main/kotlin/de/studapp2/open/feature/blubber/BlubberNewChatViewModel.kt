@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
  * @property message The first message; a chat without one is never created.
  * @property isSending Whether an attempt is running.
  * @property resumable Whether a previous attempt stopped halfway and continues on retry.
+ * @property invited Whether the chosen people are invited; the API cannot take anyone out again.
+ * @property messageSent Whether the first message went out; only reading the chat back is left.
  * @property created The finished chat, once it exists.
  */
 data class BlubberNewChatUiState(
@@ -35,8 +37,16 @@ data class BlubberNewChatUiState(
     val message: String = "",
     val isSending: Boolean = false,
     val resumable: Boolean = false,
+    val invited: Boolean = false,
+    val messageSent: Boolean = false,
     val created: BlubberThread? = null,
-)
+) {
+    /** Whether the selection is final: an attempt is using it, or the people are invited. */
+    val peopleLocked: Boolean get() = isSending || invited
+
+    /** Whether the first message is final: an attempt is using it, or it went out. */
+    val messageLocked: Boolean get() = isSending || messageSent
+}
 
 /**
  * Starts a private chat. Creating one is three calls to Stud.IP and there is
@@ -73,10 +83,12 @@ class BlubberNewChatViewModel(
 
     /**
      * Adds a person, or takes them back out when already chosen. The hits stay,
-     * so several people from one search can be picked in a row.
+     * so several people from one search can be picked in a row. Does nothing
+     * once the selection is final.
      */
     fun toggle(user: UserProfile) {
         val current = _state.value
+        if (current.peopleLocked) return
         val chosen = if (current.chosen.any { it.id == user.id }) {
             current.chosen.filterNot { it.id == user.id }
         } else {
@@ -85,13 +97,15 @@ class BlubberNewChatViewModel(
         _state.value = current.copy(chosen = chosen)
     }
 
-    /** Takes a person back out. */
+    /** Takes a person back out, unless the selection is final. */
     fun remove(user: UserProfile) {
+        if (_state.value.peopleLocked) return
         _state.value = _state.value.copy(chosen = _state.value.chosen.filterNot { it.id == user.id })
     }
 
     /** Called as the first message is written. */
     fun onMessageChange(text: String) {
+        if (_state.value.messageLocked) return
         _state.value = _state.value.copy(message = text)
     }
 
@@ -105,11 +119,9 @@ class BlubberNewChatViewModel(
         if (!canStart()) return
         val current = _state.value
         _state.value = current.copy(isSending = true)
-        val attempt = draft?.copy(message = current.message)
-            ?: BlubberPrivateChatDraft(
-                participantIds = current.chosen.map { it.id },
-                message = current.message,
-            )
+        val participantIds = current.chosen.map { it.id }
+        val attempt = draft?.copy(participantIds = participantIds, message = current.message)
+            ?: BlubberPrivateChatDraft(participantIds = participantIds, message = current.message)
         viewModelScope.launch {
             when (val result = conversationService.startPrivateChat(attempt, orgId)) {
                 is BlubberStartResult.Created -> {
@@ -118,10 +130,21 @@ class BlubberNewChatViewModel(
                 }
                 is BlubberStartResult.Incomplete -> {
                     draft = result.draft
-                    _state.value = _state.value.copy(isSending = false, resumable = true)
+                    _state.value = _state.value.copy(
+                        isSending = false,
+                        resumable = true,
+                        invited = result.draft.invited,
+                        messageSent = result.draft.sent,
+                    )
                 }
             }
         }
+    }
+
+    /** The finished chat has been opened: the next one starts with an empty form. */
+    fun consumeCreated() {
+        searchJob?.cancel()
+        _state.value = BlubberNewChatUiState()
     }
 
     private companion object {

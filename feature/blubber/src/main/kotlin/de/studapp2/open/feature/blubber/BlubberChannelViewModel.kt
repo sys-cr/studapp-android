@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
  * @property historyExhausted Whether the beginning of the channel is reached.
  * @property isUnavailable Whether the server denies the channel.
  * @property hasLoadedOnce Whether the first sync has finished.
+ * @property loadFailed Whether the server has not answered yet and the last attempt failed.
  * @property isFollowed Whether notifications for this channel are on.
  * @property editFailed Whether the last change was rejected; the message is unchanged.
  * @property sendFailed Whether the last message could not be queued; its text stays in the draft.
@@ -59,6 +60,7 @@ data class BlubberChannelUiState(
     val historyExhausted: Boolean = false,
     val isUnavailable: Boolean = false,
     val hasLoadedOnce: Boolean = false,
+    val loadFailed: Boolean = false,
     val isFollowed: Boolean = false,
     val editFailed: Boolean = false,
     val sendFailed: Boolean = false,
@@ -122,6 +124,7 @@ class BlubberChannelViewModel(
     val scrollTarget = _scrollTarget.asStateFlow()
 
     private var dividerMarker: Long? = null
+    private var openJob: Job? = null
     private var pollJob: Job? = null
     private var searchJob: Job? = null
     private var consecutiveFailures = 0
@@ -129,6 +132,8 @@ class BlubberChannelViewModel(
     private var currentUserId = ""
     private var hiddenAuthorIds = emptySet<String>()
     private var isOpen = false
+    private var isPaused = false
+    private var hasSynced = false
     private var isQueueing = false
 
     /** Whether the user may write in this channel. */
@@ -142,7 +147,7 @@ class BlubberChannelViewModel(
     fun open() {
         if (isOpen) return
         isOpen = true
-        viewModelScope.launch {
+        openJob = viewModelScope.launch {
             hiddenAuthorIds = hiddenAuthors.all(orgId).mapTo(mutableSetOf()) { it.authorId }
             val organization = organizationRepository.getOrganizationById(orgId)
             if (organization != null) intervals = BlubberPollIntervals.of(organization)
@@ -161,18 +166,36 @@ class BlubberChannelViewModel(
             refreshRows()
             sync(BlubberSyncTrigger.Open)
             _state.update { it.copy(hasLoadedOnce = true) }
-            // A channel the server denies stays denied; polling it again every
-            // few seconds only costs battery and requests.
-            if (!_state.value.isUnavailable) startPolling()
+            startPolling()
         }
     }
 
+    /** The screen went to the background: nothing is polled until [resume]. */
+    fun pause() {
+        isPaused = true
+        pollJob?.cancel()
+        pollJob = null
+    }
+
+    /** The screen is visible again: polls, unless the opening still runs and does so itself. */
+    fun resume() {
+        isPaused = false
+        if (isOpen && openJob?.isActive != true) startPolling()
+    }
+
+    /** Asks the server again after the first load failed. */
+    fun retryLoad() {
+        viewModelScope.launch { sync(BlubberSyncTrigger.Open) }
+    }
+
     /**
-     * Leaves the channel: stops polling, marks it read even when the last
+     * Leaves the channel: stops opening and polling, marks it read even when the last
      * message never became visible, and trims the stored window.
      */
     fun close() {
         isOpen = false
+        openJob?.cancel()
+        openJob = null
         pollJob?.cancel()
         pollJob = null
         viewModelScope.launch {
@@ -375,15 +398,25 @@ class BlubberChannelViewModel(
     private fun backfill(trigger: BlubberSyncTrigger) {
         viewModelScope.launch {
             _state.update { it.copy(isLoadingOlder = true) }
-            sync(trigger)
-            _state.update { it.copy(isLoadingOlder = false) }
+            try {
+                sync(trigger)
+            } finally {
+                _state.update { it.copy(isLoadingOlder = false) }
+            }
         }
     }
 
     private suspend fun sync(trigger: BlubberSyncTrigger) {
         when (syncService.syncChannel(threadId, orgId, trigger)) {
-            is BlubberSyncOutcome.Synced -> consecutiveFailures = 0
-            is BlubberSyncOutcome.Failed -> consecutiveFailures++
+            is BlubberSyncOutcome.Synced -> {
+                consecutiveFailures = 0
+                hasSynced = true
+                _state.update { it.copy(loadFailed = false) }
+            }
+            is BlubberSyncOutcome.Failed -> {
+                consecutiveFailures++
+                if (!hasSynced) _state.update { it.copy(loadFailed = true) }
+            }
             BlubberSyncOutcome.Unavailable -> {
                 _state.update { it.copy(isUnavailable = true) }
                 pollJob?.cancel()
@@ -401,6 +434,9 @@ class BlubberChannelViewModel(
     }
 
     private fun startPolling() {
+        // A channel the server denies stays denied; polling it again every
+        // few seconds only costs battery and requests.
+        if (isPaused || _state.value.isUnavailable) return
         pollJob?.cancel()
         pollJob = viewModelScope.launch {
             while (isActive && !_state.value.isUnavailable) {
