@@ -8,7 +8,6 @@ import android.content.Context
 import android.provider.DocumentsContract
 import de.studapp2.open.core.domain.SessionState
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -27,7 +26,5 @@ internal suspend fun followDocumentRoots(context: Context, session: Flow<Session
         .distinctUntilChanged()
         // The state at the start of the process is no change.
         .drop(1)
-        // An unreadable session store is reported by the root screen.
-        .catch { }
         .collect { context.contentResolver.notifyChange(rootsUri, null) }
 }

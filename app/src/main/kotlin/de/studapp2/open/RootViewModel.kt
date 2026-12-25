@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -126,8 +125,7 @@ class RootViewModel(
             // A session that cannot be read is not a missing one: its tokens stay.
             val session = suspendCatching { sessionRepository.currentSession() }.getOrElse { return@launch }
             when {
-                // Quit in the middle of a sign-in: its tokens belong to nobody.
-                session == null -> suspendCatching { authService.discardUnfinishedSignIns() }
+                session == null -> suspendCatching { clearLeftovers() }
                 session.isLegacy() -> retire(session)
                 // Once per start: the connected site's discovery, in the
                 // background (If-None-Match; a failure keeps the stored snapshot).
@@ -146,6 +144,17 @@ class RootViewModel(
         if (current?.orgId != siteId) return
         SiteIds.toRequest(siteId)?.let(pendingConnect::suggest)
         teardown.start(siteId, reason)
+    }
+
+    /** Without a session, tokens and data on the device belong to nobody. */
+    private suspend fun clearLeftovers() {
+        if (sessionRepository.wasDamaged()) {
+            // Lost with its file; which site it belonged to is not known.
+            teardown.start(orgId = null, TeardownReason.SignOut)
+        } else {
+            // Quit in the middle of a sign-in.
+            authService.discardUnfinishedSignIns()
+        }
     }
 
     /**
@@ -236,7 +245,7 @@ class RootViewModel(
         viewModelScope.launch {
             // Read the session directly (not via `route`, which only has a value
             // while the UI is collecting) so the token wipe is always correct.
-            val orgId = suspendCatching { sessionRepository.observeSession().first() }.getOrNull()?.orgId
+            val orgId = suspendCatching { sessionRepository.currentSession() }.getOrNull()?.orgId
             teardown.start(orgId, TeardownReason.SignOut)
         }
     }

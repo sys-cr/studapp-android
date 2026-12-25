@@ -119,14 +119,26 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `a session lost with its file wipes what is left of it`() = runTest {
+        val repository = repoWith(null)
+        coEvery { repository.wasDamaged() } returns true
+        val teardown = teardownMock()
+        RootViewModel(repository, authMock(), teardown, mockk(relaxed = true), appPrefsMock())
+        advanceUntilIdle()
+        io.mockk.verify(exactly = 1) { teardown.start(null, TeardownReason.SignOut) }
+    }
+
+    @Test
     fun `a session that is there or cannot be read keeps its tokens`() = runTest {
         val unreadable = repoWith(null)
         coEvery { unreadable.currentSession() } throws java.io.IOException("unreadable")
         listOf(repoWith(session), unreadable).forEach { repository ->
             val auth = authMock()
-            RootViewModel(repository, auth, teardownMock(), mockk(relaxed = true), appPrefsMock())
+            val teardown = teardownMock()
+            RootViewModel(repository, auth, teardown, mockk(relaxed = true), appPrefsMock())
             advanceUntilIdle()
             coVerify(exactly = 0) { auth.discardUnfinishedSignIns() }
+            io.mockk.verify(exactly = 0) { teardown.start(any(), any()) }
         }
     }
 
