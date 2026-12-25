@@ -177,8 +177,11 @@ internal fun CalendarSubscribeSheet(
                         scope.launch { viewModel.subscriptionFromStudIp()?.let(open) }
                     } else {
                         subscribeManually(jsonApiBaseUrl, key, onInvalid = { keyInvalid = true }) { url ->
-                            scope.launch { prefs.setIcalKey(orgId, key) }
-                            open(url)
+                            // Saved first: opening dismisses the sheet and ends this scope.
+                            scope.launch {
+                                prefs.setIcalKey(orgId, key)
+                                open(url)
+                            }
                         }
                     }
                 },

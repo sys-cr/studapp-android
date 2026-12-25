@@ -45,6 +45,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +77,7 @@ import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.StudAppColors
 import de.studapp2.open.ui.theme.studAppColors
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -95,6 +97,7 @@ internal data class ListModeActions(
     val onRefresh: () -> Unit,
     val onTogglePast: () -> Unit,
     val onEventClick: (Event) -> Unit,
+    val onJumpHandled: () -> Unit,
 )
 
 /** The appointment list: loading, error, empty or the day sections (iOS `EventsView`). */
@@ -150,10 +153,14 @@ private fun EventTimelineList(events: List<Event>, mode: ListModeState, actions:
     val displayed = if (mode.showPast) split.future + split.past else split.future
     val showHint = displayed.isEmpty() && hasPast
     val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
     LaunchedEffect(mode.jumpTrigger) {
+        if (mode.jumpTrigger == 0) return@LaunchedEffect
+        // Taken at once and scrolled in a scope of its own: resetting the trigger ends this effect.
+        actions.onJumpHandled()
         val target = jumpTargetSection(displayed) ?: return@LaunchedEffect
-        if (mode.jumpTrigger > 0) {
-            val offset = if (showHint) 1 else 0
+        val offset = if (showHint) 1 else 0
+        scrollScope.launch {
             listState.animateScrollToItem(offset + displayed.take(target).sumOf { 1 + it.events.size })
         }
     }

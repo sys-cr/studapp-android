@@ -166,6 +166,12 @@ private val OrangeLight = Color(0xFFFF9500)
 private val OrangeDark = Color(0xFFFF9F0A)
 
 /**
+ * A second on the last day an announcement ending at [expire] is shown: Stud.IP
+ * stores the midnight after that day.
+ */
+internal fun lastVisibleSecond(expire: Long): Long = expire - 1
+
+/**
  * Until when the announcement is shown: orange with a clock while it is
  * visible, the warning colour with an exclamation mark once it has ended.
  * Status by icon and text as well, never by colour alone.
@@ -179,7 +185,8 @@ private fun ExpiryCard(expire: Long) {
         colors.isDark -> OrangeDark
         else -> OrangeLight
     }
-    val date = rememberDateFormat(LocalizedDateFormat.Style.ABBREVIATED_DATE).formatEpochSeconds(expire)
+    val date = rememberDateFormat(LocalizedDateFormat.Style.ABBREVIATED_DATE)
+        .formatEpochSeconds(lastVisibleSecond(expire))
     val headline = if (expired) {
         stringResource(R.string.ui_announcement_expired)
     } else {

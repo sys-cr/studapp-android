@@ -42,7 +42,6 @@
     <string name="events_save_pdf">Stundenplan als PDF …</string>
     <string name="events_print">Stundenplan drucken …</string>
     <string name="event_detail_back">Termine</string>
-    <string name="event_detail_open_course">Veranstaltung öffnen</string>
     <string name="event_detail_ongoing">Läuft gerade</string>
     <string name="event_detail_past">Bereits vorbei</string>
     <string name="events_day_today">Heute</string>
