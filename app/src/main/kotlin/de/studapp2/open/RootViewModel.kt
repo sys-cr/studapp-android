@@ -123,9 +123,11 @@ class RootViewModel(
             authService.attestationInvalid.collect { accessRefused(it, TeardownReason.AttestationInvalid) }
         }
         viewModelScope.launch {
-            val session = suspendCatching { sessionRepository.currentSession() }.getOrNull()
+            // A session that cannot be read is not a missing one: its tokens stay.
+            val session = suspendCatching { sessionRepository.currentSession() }.getOrElse { return@launch }
             when {
-                session == null -> Unit
+                // Quit in the middle of a sign-in: its tokens belong to nobody.
+                session == null -> suspendCatching { authService.discardUnfinishedSignIns() }
                 session.isLegacy() -> retire(session)
                 // Once per start: the connected site's discovery, in the
                 // background (If-None-Match; a failure keeps the stored snapshot).

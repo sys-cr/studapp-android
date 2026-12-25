@@ -34,4 +34,11 @@ class TokenStorageFilesTest {
         val files = listOf(tokenPrefsName("example.org/studip") + ".xml")
         assertEquals(listOf(tokenPrefsName("example.org/studip")), tokenPrefsNames(files))
     }
+
+    @Test
+    fun `a token file names its organisation`() {
+        listOf("studip.example.org", "example.org/lehre/Stud.IP_6", "example.org/a~2Fb", "example.org/~7E").forEach {
+            assertEquals(it, tokenPrefsOrgId(tokenPrefsName(it)))
+        }
+    }
 }

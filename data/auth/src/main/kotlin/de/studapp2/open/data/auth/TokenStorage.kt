@@ -75,11 +75,13 @@ class TokenStorage internal constructor(
     /**
      * Persists the org's OAuth token endpoint + public client id so a background
      * token refresh can run without re-resolving the organisation from the directory.
+     * [revocationUrl] is where a sign-in that never became a session is revoked.
      */
-    fun saveOAuthConfig(orgId: String, tokenUrl: String, clientId: String) {
+    fun saveOAuthConfig(orgId: String, tokenUrl: String, clientId: String, revocationUrl: String? = null) {
         prefs(orgId).edit()
             .putString(KEY_TOKEN_URL, tokenUrl)
             .putString(KEY_CLIENT_ID, clientId)
+            .putString(KEY_REVOCATION_URL, revocationUrl)
             .apply()
     }
 
@@ -100,6 +102,8 @@ class TokenStorage internal constructor(
     fun getTokenUrl(orgId: String): String? = prefs(orgId).getString(KEY_TOKEN_URL, null)
 
     fun getClientId(orgId: String): String? = prefs(orgId).getString(KEY_CLIENT_ID, null)
+
+    fun getRevocationUrl(orgId: String): String? = prefs(orgId).getString(KEY_REVOCATION_URL, null)
 
     fun getAccessToken(orgId: String): String? = prefs(orgId).getString(KEY_ACCESS, null)
 
@@ -132,10 +136,17 @@ class TokenStorage internal constructor(
      */
     suspend fun clearAll(): Unit = withContext(Dispatchers.IO) {
         prefsCache.keys.toList().forEach { clearTokens(it) }
-        val names = File(context.applicationInfo.dataDir, "shared_prefs").list().orEmpty().toList()
-        tokenPrefsNames(names).forEach { context.deleteSharedPreferences(it) }
+        storeNames().forEach { context.deleteSharedPreferences(it) }
         prefsCache.clear()
     }
+
+    /** The ids of all organisations with tokens on the device, also from an earlier process. */
+    suspend fun signedInOrgIds(): List<String> = withContext(Dispatchers.IO) {
+        storeNames().map(::tokenPrefsOrgId).filter { getAccessToken(it) != null || getRefreshToken(it) != null }
+    }
+
+    private fun storeNames(): List<String> =
+        tokenPrefsNames(File(context.applicationInfo.dataDir, "shared_prefs").list().orEmpty().toList())
 
     companion object {
         internal const val PREFS_PREFIX = "studapp_tokens_"
@@ -144,6 +155,7 @@ class TokenStorage internal constructor(
         private const val KEY_ACCESS_EXPIRY = "access_token_expiry"
         private const val KEY_TOKEN_URL = "oauth_token_url"
         private const val KEY_CLIENT_ID = "oauth_client_id"
+        private const val KEY_REVOCATION_URL = "oauth_revocation_url"
         private const val KEY_DEVICE_ID = "device_id"
     }
 }
@@ -156,6 +168,10 @@ class TokenStorage internal constructor(
  */
 internal fun tokenPrefsName(orgId: String): String =
     TokenStorage.PREFS_PREFIX + orgId.replace("~", "~7E").replace("/", "~2F")
+
+/** The organisation id behind a [tokenPrefsName]. */
+internal fun tokenPrefsOrgId(name: String): String =
+    name.removePrefix(TokenStorage.PREFS_PREFIX).replace("~2F", "/").replace("~7E", "~")
 
 /** The token stores among the files in `shared_prefs`, as names for `deleteSharedPreferences`. */
 internal fun tokenPrefsNames(fileNames: List<String>): List<String> = fileNames
