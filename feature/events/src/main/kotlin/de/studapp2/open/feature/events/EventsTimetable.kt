@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -66,8 +67,12 @@ import de.studapp2.open.core.domain.ScheduleSlot
 import de.studapp2.open.ui.components.StudAppIcon
 import de.studapp2.open.ui.components.StudAppSymbol
 import de.studapp2.open.ui.components.bottomBarInset
+import de.studapp2.open.ui.format.LocalizedDateFormat
+import de.studapp2.open.ui.format.rememberDateFormat
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 
 // ── Week timetable ───────────────────────────────────────────────────────────
 
@@ -340,14 +345,16 @@ private fun ScheduleSlotBlock(
     val durMin = TimetableLayout.displayEnd(slot) - slot.startMinutes
     val top = HOUR_HEIGHT * (topMin / 60f)
     val h = maxOf(BLOCK_MIN_HEIGHT, HOUR_HEIGHT * (durMin / 60f))
-    // Course-bound slots inherit the user's Stud.IP group colour, so the block
-    // matches that course everywhere else (course list, home cards, files);
-    // personal blocks and courses without a group colour fall back to the hash.
-    val color = slot.courseId
-        ?.let { colors.colorForCourse(LocalCourseAccents.current[it], it) }
-        ?: colors.colorForCourseId(slot.id)
+    val color = colors.slotTone(slot, LocalCourseAccents.current)
     val location = slot.location?.takeIf { it.isNotBlank() }
     val changeColorLabel = stringResource(R.string.events_color_menu)
+    // The grid shows day and time by place only, so the block says them.
+    val spoken = stringResource(
+        R.string.events_slot_a11y,
+        DayOfWeek.of(slot.weekday).getDisplayName(TextStyle.FULL_STANDALONE, LocalConfiguration.current.locales[0]),
+        slot.timeRange(rememberDateFormat(LocalizedDateFormat.Style.TIME)),
+        listOfNotNull(slot.displayTitle, location).joinToString(", "),
+    )
     val lettering = colors.onCourseTone(color)
     Box(
         modifier
@@ -381,7 +388,10 @@ private fun ScheduleSlotBlock(
         val density = LocalDensity.current
         val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_BLOCK_FONT_SCALE))
         CompositionLocalProvider(LocalDensity provides capped) {
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(
+                Modifier.clearAndSetSemantics { contentDescription = spoken },
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
                 Text(
                     text = slot.displayTitle,
                     fontSize = 12.sp,

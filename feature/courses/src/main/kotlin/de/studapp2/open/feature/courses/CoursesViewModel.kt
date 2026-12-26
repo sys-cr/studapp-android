@@ -27,6 +27,7 @@ import de.studapp2.open.core.repository.EventPlaceRepository
 import de.studapp2.open.core.repository.EventRepository
 import de.studapp2.open.core.repository.MessageRepository
 import de.studapp2.open.core.repository.SemesterRepository
+import de.studapp2.open.core.util.launchWrite
 import de.studapp2.open.core.util.suspendCatching
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -381,26 +382,26 @@ class CoursesViewModel(
 
     /** Keeps [cards] as this course's own arrangement. */
     fun saveCourseCards(courseId: String, cards: List<CourseCardSetting>) {
-        viewModelScope.launch { appPreferences.setCourseCards(courseId, cards) }
+        viewModelScope.launchWrite { appPreferences.setCourseCards(courseId, cards) }
     }
 
     /** Makes [cards] the arrangement of every course and drops the deviations. */
     fun applyCourseCardsToAll(cards: List<CourseCardSetting>) {
-        viewModelScope.launch { appPreferences.setDefaultCourseCards(cards) }
+        viewModelScope.launchWrite { appPreferences.setDefaultCourseCards(cards) }
     }
 
     /** Lets this course follow the arrangement of the others again. */
     fun resetCourseCards(courseId: String) {
-        viewModelScope.launch { appPreferences.resetCourseCards(courseId) }
+        viewModelScope.launchWrite { appPreferences.resetCourseCards(courseId) }
     }
 
     /** Back to the app's own arrangement, for every course. */
     fun resetAllCourseCards() {
-        viewModelScope.launch { appPreferences.resetAllCourseCards() }
+        viewModelScope.launchWrite { appPreferences.resetAllCourseCards() }
     }
 
     fun togglePin(courseId: String) {
-        viewModelScope.launch {
+        viewModelScope.launchWrite {
             val current = appPreferences.pinnedCourseIds.first()
             appPreferences.setPinnedCourseIds(if (courseId in current) current - courseId else current + courseId)
         }

@@ -7,6 +7,7 @@ package de.studapp2.open.feature.events
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
@@ -18,10 +19,12 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import android.text.TextPaint
+import android.text.TextUtils
 import android.util.Log
 import androidx.core.content.FileProvider
-import de.studapp2.open.core.domain.EventTitleCleaner
 import de.studapp2.open.core.domain.ScheduleSlot
+import de.studapp2.open.ui.theme.StudAppColorScheme
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -31,32 +34,24 @@ private const val PAGE_W = 842
 private const val PAGE_H = 595
 private const val MARGIN = 36f
 private const val GUTTER_W = 34f // hour-label column on the left
+private const val BLOCK_LINE_H = 10f
+private const val BLOCK_TEXT_INSET = 3f
+private const val RGB = 0xFFFFFF
 private const val LOG_TAG = "SchedulePdf"
-
-// Deterministic block palette, mirroring the on-screen course colours.
-private val BLOCK_PALETTE = intArrayOf(
-    0xFF2ECDBE.toInt(),
-    0xFF2ECC71.toInt(),
-    0xFFF5B041.toInt(),
-    0xFFE74C3C.toInt(),
-    0xFFE91E63.toInt(),
-    0xFF9B3FA8.toInt(),
-    0xFF2980B9.toInt(),
-)
 
 /**
  * Localized labels drawn into the exported / printed weekly schedule grid
  * (resolved by the caller). [weekdays] is Monday..Sunday in display order
  * (only the days [TimetableLayout.weekdays] picks are drawn);
  * [printFailed] is the generic text the print dialog shows when writing fails.
+ * [toneOf] and [timeOf] give a block its colour and its time as on screen.
  */
-internal data class ScheduleLabels(val weekdays: List<String>, val printFailed: String)
-
-private fun colorForSlot(slot: ScheduleSlot): Int {
-    val key = slot.courseId ?: slot.id
-    val hash = key.sumOf { it.code }
-    return BLOCK_PALETTE[((hash % BLOCK_PALETTE.size) + BLOCK_PALETTE.size) % BLOCK_PALETTE.size]
-}
+internal data class ScheduleLabels(
+    val weekdays: List<String>,
+    val printFailed: String,
+    val toneOf: (ScheduleSlot) -> Int,
+    val timeOf: (ScheduleSlot) -> String,
+)
 
 /**
  * Draws the weekly timetable grid onto a single landscape page: the same days
@@ -64,7 +59,11 @@ private fun colorForSlot(slot: ScheduleSlot): Int {
  */
 private fun drawSchedule(doc: PdfDocument, title: String, slots: List<ScheduleSlot>, labels: ScheduleLabels) {
     val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
-    val canvas = page.canvas
+    drawSchedule(page.canvas, title, slots, labels)
+    doc.finishPage(page)
+}
+
+internal fun drawSchedule(canvas: Canvas, title: String, slots: List<ScheduleSlot>, labels: ScheduleLabels) {
     val titlePaint = Paint().apply {
         textSize = 16f
         isFakeBoldText = true
@@ -87,9 +86,7 @@ private fun drawSchedule(doc: PdfDocument, title: String, slots: List<ScheduleSl
 
     drawGridFrame(canvas, GridFrame(gridLeft, gridRight, rowsTop, gridBottom, dayWidth, rowH, visible))
     drawDayHeaders(canvas, weekdays.map { labels.weekdays.getOrElse(it - 1) { "" } }, gridLeft, gridTop, dayWidth)
-    drawBlocks(canvas, slots, BlockLayout(gridLeft, rowsTop, dayWidth, pxPerMin, visible.first * 60, weekdays))
-
-    doc.finishPage(page)
+    drawBlocks(canvas, slots, BlockLayout(gridLeft, rowsTop, dayWidth, pxPerMin, visible.first * 60, weekdays), labels)
 }
 
 private data class GridFrame(
@@ -150,26 +147,34 @@ private data class BlockLayout(
     val weekdays: List<Int>,
 )
 
-private fun drawBlocks(canvas: Canvas, slots: List<ScheduleSlot>, l: BlockLayout) {
+private fun drawBlocks(canvas: Canvas, slots: List<ScheduleSlot>, l: BlockLayout, labels: ScheduleLabels) {
     val fillPaint = Paint().apply { isAntiAlias = true }
-    val scrimPaint = Paint().apply {
-        color = 0x38000000
-        isAntiAlias = true
-    }
-    val textPaint = Paint().apply {
-        color = 0xFFFFFFFF.toInt()
-        textSize = 8f
-        isAntiAlias = true
-    }
     val lanes = slots.groupBy { it.weekday }.values.fold(emptyMap<String, TimetableLayout.Lane>()) { all, day ->
         all + TimetableLayout.lanes(day)
     }
     for (slot in slots) {
         val rect = slotRect(slot, lanes[slot.id] ?: TimetableLayout.Lane(0, 1), l) ?: continue
-        fillPaint.color = colorForSlot(slot)
+        val tone = labels.toneOf(slot)
+        fillPaint.color = tone
         canvas.drawRoundRect(rect, 4f, 4f, fillPaint)
-        canvas.drawRoundRect(rect, 4f, 4f, scrimPaint)
-        canvas.drawText(EventTitleCleaner.clean(slot.title).take(22), rect.left + 3f, rect.top + 11f, textPaint)
+        val lines = listOfNotNull(slot.displayTitle, labels.timeOf(slot), slot.location?.takeIf { it.isNotBlank() })
+        val darkText = StudAppColorScheme.prefersDarkText(tone and RGB)
+        drawBlockText(canvas, rect, lines, if (darkText) Color.BLACK else Color.WHITE)
+    }
+}
+
+/** As many of [lines] as the block is high, each cut to its width; the first one always shows. */
+private fun drawBlockText(canvas: Canvas, rect: RectF, lines: List<String>, lettering: Int) {
+    val paint = TextPaint().apply {
+        color = lettering
+        textSize = 8f
+        isAntiAlias = true
+    }
+    val fitting = ((rect.height() - BLOCK_TEXT_INSET) / BLOCK_LINE_H).toInt().coerceAtLeast(1)
+    lines.take(fitting).forEachIndexed { i, line ->
+        paint.isFakeBoldText = i == 0
+        val text = TextUtils.ellipsize(line, paint, rect.width() - 2 * BLOCK_TEXT_INSET, TextUtils.TruncateAt.END)
+        canvas.drawText(text.toString(), rect.left + BLOCK_TEXT_INSET, rect.top + BLOCK_LINE_H * (i + 1), paint)
     }
 }
 

@@ -10,6 +10,8 @@ import de.studapp2.open.core.connect.SiteUrls
 import de.studapp2.open.core.domain.IcalKeyAnswer
 import de.studapp2.open.core.repository.AppPreferences
 import de.studapp2.open.core.repository.IcalKeyRepository
+import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,12 +52,14 @@ class CalendarSubscribeViewModel(
      * @property failure The last failed attempt, `null` while nothing failed.
      * @property switchedOff The route answered that the site no longer hands
      *   the key out; the sheet shows the manual way with a short hint.
+     * @property resetDone The last reset worked; the sheet says so.
      */
     data class UiState(
         val automatic: Boolean = false,
         val working: Boolean = false,
         val failure: Failure? = null,
         val switchedOff: Boolean = false,
+        val resetDone: Boolean = false,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -79,7 +83,7 @@ class CalendarSubscribeViewModel(
      */
     suspend fun subscriptionFromStudIp(): String? {
         if (_state.value.working) return null
-        _state.update { it.copy(working = true, failure = null) }
+        _state.update { it.copy(working = true, failure = null, resetDone = false) }
         try {
             val subscription = when (val answer = keys.subscription()) {
                 is IcalKeyAnswer.Key -> answer.subscription
@@ -98,20 +102,33 @@ class CalendarSubscribeViewModel(
                     return null
                 }
             }
-            // Kept so the manual field is filled if the route goes away, and
-            // so the next subscription costs no round trip.
-            prefs.setIcalKey(orgId, subscription.key)
             // The plugin builds the address from the site it is served at, so
             // it has to name that site: an address on any other host or port
             // would send the calendar app – and the key with it – somewhere else.
             // The app's own rule is the fallback, here and for a site the
             // plugin could not build an address for.
-            return subscription.subscribeUrl?.takeIf { SiteUrls.isWebcalOfSite(it, jsonApiBaseUrl) }
+            val url = subscription.subscribeUrl?.takeIf { SiteUrls.isWebcalOfSite(it, jsonApiBaseUrl) }
                 ?: icalWebcalUrl(jsonApiBaseUrl, subscription.key)
+            if (url == null) {
+                _state.update { it.copy(failure = Failure.FETCH) }
+                return null
+            }
+            // Kept so the manual field is filled if the route goes away, and
+            // so the next subscription costs no round trip.
+            if (isValidIcalKey(subscription.key)) keepKey(subscription.key)
+            return url
         } finally {
             _state.update { it.copy(working = false) }
         }
     }
+
+    /** Keeps [key] for the manual field; the subscription does not depend on it. */
+    suspend fun keepKey(key: String) {
+        suspendCatching { prefs.setIcalKey(orgId, key) }
+    }
+
+    /** Runs [resetKey] to its end, also when the sheet is closed meanwhile. */
+    fun startReset(): Job = viewModelScope.launch { resetKey() }
 
     /**
      * Drops the key in Stud.IP and here, which stops every subscription built
@@ -119,13 +136,14 @@ class CalendarSubscribeViewModel(
      */
     suspend fun resetKey() {
         if (_state.value.working) return
-        _state.update { it.copy(working = true, failure = null) }
+        _state.update { it.copy(working = true, failure = null, resetDone = false) }
         try {
             if (!keys.reset()) {
                 _state.update { it.copy(failure = Failure.RESET) }
                 return
             }
-            prefs.setIcalKey(orgId, "")
+            keepKey("")
+            _state.update { it.copy(resetDone = true) }
         } finally {
             _state.update { it.copy(working = false) }
         }

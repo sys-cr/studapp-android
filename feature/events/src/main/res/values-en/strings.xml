@@ -30,6 +30,10 @@
     <string name="events_subscribe_reset">Reset the key</string>
     <string name="events_subscribe_reset_footer">Anyone who knows the key can read the calendar. After a reset every subscription so far stops working; the next subscription makes a new key.</string>
     <string name="events_subscribe_reset_failed">The key could not be reset. Try again later.</string>
+    <string name="events_subscribe_reset_done">The key has been reset. Existing subscriptions no longer receive dates.</string>
+    <string name="events_subscribe_reset_confirm_title">Reset the key?</string>
+    <string name="events_subscribe_reset_confirm_body">All existing subscriptions to your calendar stop, on other devices too.</string>
+    <string name="events_subscribe_reset_cancel">Cancel</string>
     <string name="events_subscribe_switched_off">Your institution currently does not hand the calendar key to the app. Get it in Stud.IP and paste it here.</string>
     <string name="events_subscribe_choose_app">Choose a calendar app</string>
     <string name="events_menu">Options</string>
@@ -60,6 +64,7 @@
     <string name="events_week_error_title">Schedule could not be loaded</string>
     <string name="events_week_error_body">Please try again later.</string>
     <string name="events_week_loading_a11y">Loading schedule</string>
+    <string name="events_slot_a11y">%1$s, %2$s: %3$s</string>
     <string name="event_detail_title">Event</string>
     <string name="event_detail_back_a11y">Back to events</string>
     <string name="event_detail_time_range">%1$s to %2$s</string>
@@ -86,5 +91,5 @@
     <string name="events_subscribe_action_footer">The subscription contains your iCal key and stays in your calendar app even after you sign out of the app. Remove it in the calendar app if needed and renew the key in Stud.IP.</string>
     <string name="events_subscribe_automatic_header">Subscribe to the calendar</string>
     <string name="events_subscribe_failed_title">Subscription could not be opened</string>
-    <string name="events_subscribe_failed_body">Please check the key or try again later.</string>
+    <string name="events_subscribe_failed_body">No app on this device accepts calendar subscriptions. Install a calendar app that can subscribe to calendars and try again.</string>
 </resources>

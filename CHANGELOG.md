@@ -304,6 +304,13 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   App nach spätestens einem Tag beim nächsten Start.
 - Den Vorher-nachher-Vergleich in Courseware kannst du nun auch mit TalkBack
   verschieben.
+- Kalender-Abo: Nimmt keine App auf dem Gerät Abos an, sagt die App das, statt
+  eine leere Auswahl zu öffnen. Vor dem Zurücksetzen des Schlüssels fragt sie
+  nach und bestätigt es danach.
+- Der gedruckte und als PDF gesicherte Stundenplan hat die Farben deiner
+  Veranstaltungen vom Bildschirm und nennt Zeit und Raum. TalkBack liest bei
+  jedem Block Wochentag, Zeit und Raum vor.
+- Ist der Speicher voll, beendet eine geänderte Einstellung die App nicht mehr.
 
 ## [1.0.3] – 2026-11-08
 
@@ -798,6 +805,13 @@ project follows [Semantic Versioning](https://semver.org/).
   once they are a day old.
 - The before and after comparison in Courseware can now be moved with TalkBack
   as well.
+- Calendar subscription: when no app on the device accepts subscriptions, the
+  app says so instead of opening an empty chooser. It asks before resetting the
+  key and confirms it afterwards.
+- The timetable you print or save as a PDF has the course colours from the
+  screen and names time and room. TalkBack reads weekday, time and room of each
+  block.
+- With full storage, changing a setting no longer ends the app.
 
 ### [1.0.3] – 2026-11-08
 

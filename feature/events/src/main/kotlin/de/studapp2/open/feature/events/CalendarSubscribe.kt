@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.connect.SiteUrls
 import de.studapp2.open.core.repository.AppPreferences
+import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.ui.components.FormSheetAction
 import de.studapp2.open.ui.components.StudAppFormSheetHeader
 import de.studapp2.open.ui.components.StudAppIcon
@@ -102,9 +102,12 @@ internal fun icalWebcalUrl(jsonApiBaseUrl: String, key: String): String? {
  * Through a chooser on purpose: the address carries the personal key, which is
  * the whole read access to the calendar. With a plain `ACTION_VIEW` whichever
  * app registered the scheme would receive it without anyone being asked.
+ *
+ * @return false when no app takes the feed; the chooser would open empty.
  */
 internal fun openWebcalSubscription(context: Context, webcalUrl: String): Boolean = runCatching {
     val view = Intent(Intent.ACTION_VIEW, Uri.parse(webcalUrl))
+    if (context.packageManager.queryIntentActivities(view, 0).isEmpty()) return false
     val chooser = Intent.createChooser(view, context.getString(R.string.events_subscribe_choose_app))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     context.startActivity(chooser)
@@ -144,8 +147,9 @@ internal fun CalendarSubscribeSheet(
     val state = subscribeState(viewModel)
     val stored by prefs.icalKey(orgId).collectAsStateWithLifecycle(initialValue = null)
     var key by rememberSaveable { mutableStateOf("") }
-    var keyInvalid by remember { mutableStateOf(false) }
-    var openFailed by remember { mutableStateOf(false) }
+    var keyInvalid by rememberSaveable { mutableStateOf(false) }
+    var openFailed by rememberSaveable { mutableStateOf(false) }
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
     // Prefill once the stored key resolves (and the field is still empty).
     LaunchedEffect(stored) {
         if (key.isEmpty() && !stored.isNullOrEmpty()) key = stored!!
@@ -163,6 +167,7 @@ internal fun CalendarSubscribeSheet(
                 keyInvalid = keyInvalid,
                 working = state.working,
                 failure = state.failure,
+                resetDone = state.resetDone,
                 canOpenProfile = profileUrl != null,
             ),
             actions = SubscribeFormActions(
@@ -179,14 +184,23 @@ internal fun CalendarSubscribeSheet(
                         subscribeManually(jsonApiBaseUrl, key, onInvalid = { keyInvalid = true }) { url ->
                             // Saved first: opening dismisses the sheet and ends this scope.
                             scope.launch {
-                                prefs.setIcalKey(orgId, key)
+                                suspendCatching { prefs.setIcalKey(orgId, key) }
                                 open(url)
                             }
                         }
                     }
                 },
-                onReset = { viewModel?.let { scope.launch { it.resetKey() } } },
+                onReset = { confirmReset = true },
             ),
+        )
+    }
+    if (confirmReset) {
+        ResetKeyDialog(
+            onConfirm = {
+                confirmReset = false
+                viewModel?.startReset()
+            },
+            onDismiss = { confirmReset = false },
         )
     }
     if (openFailed) SubscribeFailedDialog(onDismiss = { openFailed = false })
@@ -218,6 +232,24 @@ private fun SubscribeFailedDialog(onDismiss: () -> Unit) {
     )
 }
 
+/** Asks before the key goes: every subscription built on it stops, on other devices too. */
+@Composable
+private fun ResetKeyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.events_subscribe_reset_confirm_title)) },
+        text = { Text(stringResource(R.string.events_subscribe_reset_confirm_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.events_subscribe_reset), color = studAppColors().dangerOnSurface)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.events_subscribe_reset_cancel)) }
+        },
+    )
+}
+
 /** What the subscribe form shows; see [CalendarSubscribeViewModel.UiState] for the site side. */
 data class SubscribeForm(
     val automatic: Boolean,
@@ -226,6 +258,7 @@ data class SubscribeForm(
     val keyInvalid: Boolean = false,
     val working: Boolean = false,
     val failure: CalendarSubscribeViewModel.Failure? = null,
+    val resetDone: Boolean = false,
     val canOpenProfile: Boolean = true,
 )
 
@@ -269,6 +302,7 @@ fun CalendarSubscribeForm(form: SubscribeForm, actions: SubscribeFormActions, mo
                 if (form.failure == CalendarSubscribeViewModel.Failure.RESET) {
                     FailureNote(R.string.events_subscribe_reset_failed)
                 }
+                if (form.resetDone) FormCaption(stringResource(R.string.events_subscribe_reset_done))
             }
         } else {
             if (form.switchedOff) {

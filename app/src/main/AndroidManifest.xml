@@ -20,6 +20,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
+        <!-- Whether a calendar app takes the subscription of the personal calendar. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="webcal" />
+        </intent>
     </queries>
 
     <application

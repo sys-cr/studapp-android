@@ -15,6 +15,7 @@ import de.studapp2.open.core.domain.SemesterSelector
 import de.studapp2.open.core.repository.AppPreferences
 import de.studapp2.open.core.repository.CatalogueRepository
 import de.studapp2.open.core.repository.CourseRepository
+import de.studapp2.open.core.util.launchWrite
 import de.studapp2.open.core.util.suspendCatching
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -66,7 +67,7 @@ class CatalogueViewModel(
      * The background run watches for the place from here on.
      */
     fun follow(course: Course) {
-        viewModelScope.launch {
+        viewModelScope.launchWrite {
             val followed = PendingEnrolmentPolicy.adding(
                 PendingEnrolment(
                     courseId = course.id,
@@ -87,8 +88,8 @@ class CatalogueViewModel(
     fun refreshMembership(courseId: String) {
         if (membershipCourseId != courseId) _isMember.value = false
         membershipCourseId = courseId
-        viewModelScope.launch {
-            val enrolled = courses.enrolledCourseIds(orgId) ?: return@launch
+        viewModelScope.launchWrite {
+            val enrolled = courses.enrolledCourseIds(orgId) ?: return@launchWrite
             val isMember = courseId in enrolled
             if (membershipCourseId == courseId) _isMember.value = isMember
             if (isMember) {

@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,6 +50,8 @@ import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppSegmented
 import de.studapp2.open.ui.components.StudAppSemesterPicker
+import de.studapp2.open.ui.format.LocalizedDateFormat
+import de.studapp2.open.ui.format.rememberDateFormat
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import java.time.LocalDate
@@ -116,6 +119,9 @@ fun EventsScreen(
     val context = LocalContext.current
     val scheduleTitle = selectedSemester?.let { stringResource(R.string.events_pdf_title_semester, it.title) }
         ?: stringResource(R.string.events_pdf_title)
+    val courseAccents by viewModel.courseAccents.collectAsStateWithLifecycle()
+    val colors = studAppColors()
+    val timeFormat = rememberDateFormat(LocalizedDateFormat.Style.TIME)
     // Weekday headers drawn into the exported / printed weekly timetable grid.
     val scheduleLabels = ScheduleLabels(
         weekdays = listOf(
@@ -128,10 +134,11 @@ fun EventsScreen(
             stringResource(R.string.events_weekday_sun),
         ),
         printFailed = stringResource(R.string.events_print_failed),
+        toneOf = { slot -> colors.slotTone(slot, courseAccents).toArgb() },
+        timeOf = { slot -> slot.timeRange(timeFormat) },
     )
     val showPast by viewModel.showPast.collectAsStateWithLifecycle()
     val jumpTrigger by viewModel.jumpToday.collectAsStateWithLifecycle()
-    val courseAccents by viewModel.courseAccents.collectAsStateWithLifecycle()
     val scheduleStatus by viewModel.scheduleStatus.collectAsStateWithLifecycle()
     // The block whose course colour is being picked.
     var colorSlot by remember { mutableStateOf<ScheduleSlot?>(null) }

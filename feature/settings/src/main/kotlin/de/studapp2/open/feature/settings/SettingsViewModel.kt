@@ -9,13 +9,13 @@ import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.AccessibilityMode
 import de.studapp2.open.core.domain.ThemePreference
 import de.studapp2.open.core.repository.AppPreferences
+import de.studapp2.open.core.util.launchWrite
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /** UI state for the settings screen – all persisted preferences combined. */
 data class SettingsUiState(
@@ -78,9 +78,9 @@ class SettingsViewModel(
         state.copy(sessionRemindersEnabled = on, sessionReminderLeadMinutes = lead, sessionRemindersRefused = refused)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
-    fun setTheme(theme: ThemePreference) = viewModelScope.launch { prefs.setTheme(theme) }
-    fun setFollowLanguage(enabled: Boolean) = viewModelScope.launch { prefs.setFollowStudIpLanguage(enabled) }
-    fun setBackgroundSync(enabled: Boolean) = viewModelScope.launch {
+    fun setTheme(theme: ThemePreference) = viewModelScope.launchWrite { prefs.setTheme(theme) }
+    fun setFollowLanguage(enabled: Boolean) = viewModelScope.launchWrite { prefs.setFollowStudIpLanguage(enabled) }
+    fun setBackgroundSync(enabled: Boolean) = viewModelScope.launchWrite {
         if (enabled && !prefs.backgroundSyncEnabled.first()) resetNewsBaseline()
         prefs.setBackgroundSyncEnabled(enabled)
         // Notifications require background sync – turn them off when it goes off.
@@ -91,7 +91,7 @@ class SettingsViewModel(
      * Stores the notification switch. [requested] marks the answer to a request
      * to turn them on, so a refused permission can say why the switch stayed off.
      */
-    fun setNotifications(enabled: Boolean, requested: Boolean = false) = viewModelScope.launch {
+    fun setNotifications(enabled: Boolean, requested: Boolean = false) = viewModelScope.launchWrite {
         notificationsRefused.value = requested && !enabled
         if (enabled && !prefs.notificationsEnabled.first()) resetNewsBaseline()
         prefs.setNotificationsEnabled(enabled)
@@ -108,13 +108,15 @@ class SettingsViewModel(
      * Stores the reminder switch. [requested] marks the answer to a request to
      * turn them on, so a refused permission can say why the switch stayed off.
      */
-    fun setSessionReminders(enabled: Boolean, requested: Boolean = false) = viewModelScope.launch {
+    fun setSessionReminders(enabled: Boolean, requested: Boolean = false) = viewModelScope.launchWrite {
         remindersRefused.value = requested && !enabled
         prefs.setSessionRemindersEnabled(enabled)
     }
-    fun setSessionReminderLead(minutes: Int) = viewModelScope.launch { prefs.setSessionReminderLeadMinutes(minutes) }
-    fun setColorScheme(id: String) = viewModelScope.launch { prefs.setColorSchemeId(id) }
-    fun setLowBarrierMode(enabled: Boolean) = viewModelScope.launch {
+    fun setSessionReminderLead(minutes: Int) = viewModelScope.launchWrite {
+        prefs.setSessionReminderLeadMinutes(minutes)
+    }
+    fun setColorScheme(id: String) = viewModelScope.launchWrite { prefs.setColorSchemeId(id) }
+    fun setLowBarrierMode(enabled: Boolean) = viewModelScope.launchWrite {
         prefs.setAccessibilityMode(if (enabled) AccessibilityMode.LowBarrier else AccessibilityMode.Standard)
     }
 }
