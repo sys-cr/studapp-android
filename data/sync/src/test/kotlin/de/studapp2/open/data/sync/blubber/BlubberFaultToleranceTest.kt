@@ -5,9 +5,12 @@
 package de.studapp2.open.data.sync.blubber
 
 import de.studapp2.open.core.domain.blubber.BlubberChannelSyncState
+import de.studapp2.open.core.domain.blubber.BlubberChatCreation
+import de.studapp2.open.core.domain.blubber.BlubberChatPerson
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberContextType
 import de.studapp2.open.core.domain.blubber.BlubberOutboxState
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberSyncTrigger
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.data.jsonapi.JsonApiClient
@@ -40,6 +43,7 @@ import org.junit.jupiter.params.provider.EnumSource
 class BlubberFaultToleranceTest {
     private val threads = FakeThreadRepository()
     private val comments = FakeCommentRepository()
+    private val drafts = FakeDraftRepository()
     private val outbox = FakeOutboxRepository()
 
     private data class Snapshot(
@@ -126,8 +130,8 @@ class BlubberFaultToleranceTest {
     @ParameterizedTest
     @EnumSource(TransportFault::class)
     fun `a private chat that could not be started keeps its draft`(fault: TransportFault) = runTest {
-        val service = BlubberConversationService(FaultyServer(fault).client(), threads, comments)
-        val draft = BlubberPrivateChatDraft(participantIds = listOf("u2"), message = "Hallo")
+        val service = BlubberConversationService(FaultyServer(fault).client(), threads, comments, drafts)
+        val draft = BlubberPrivateChatDraft(participants = listOf(LENA), message = "Hallo")
         val before = snapshot()
 
         val result = assertSurvives(fault) { service.startPrivateChat(draft, ORG) }
@@ -142,7 +146,7 @@ class BlubberFaultToleranceTest {
     fun `a failed leave or follow changes nothing locally`(fault: TransportFault) = runTest {
         // Callers wrap these in suspendCatching, so throwing is their contract –
         // but only after the server said yes may the local store follow.
-        val service = BlubberConversationService(FaultyServer(fault).client(), threads, comments)
+        val service = BlubberConversationService(FaultyServer(fault).client(), threads, comments, drafts)
         val before = snapshot()
 
         assertNotNull(thrownUnder(fault) { service.participants(THREAD, ORG) })
@@ -195,8 +199,8 @@ class BlubberFaultToleranceTest {
     @Test
     fun `a cancelled chat start is not turned into an incomplete draft`() = runTest {
         assertCancellationPropagates { client ->
-            BlubberConversationService(client, threads, comments)
-                .startPrivateChat(BlubberPrivateChatDraft(participantIds = listOf("u2"), message = "Hallo"), ORG)
+            BlubberConversationService(client, threads, comments, drafts)
+                .startPrivateChat(BlubberPrivateChatDraft(participants = listOf(LENA), message = "Hallo"), ORG)
         }
     }
 
@@ -229,3 +233,5 @@ class BlubberFaultToleranceTest {
         chdate = mkdate,
     )
 }
+
+private val LENA = BlubberChatPerson("u2", "Lena Testfeld")

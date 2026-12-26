@@ -36,6 +36,7 @@ import de.studapp2.open.core.domain.mensa.MensaMenus
 import de.studapp2.open.core.repository.AnnouncementRepository
 import de.studapp2.open.core.repository.AppPreferences
 import de.studapp2.open.core.repository.BlubberCommentRepository
+import de.studapp2.open.core.repository.BlubberDraftRepository
 import de.studapp2.open.core.repository.BlubberOutboxRepository
 import de.studapp2.open.core.repository.BlubberThreadRepository
 import de.studapp2.open.core.repository.CatalogueRepository
@@ -56,6 +57,7 @@ import de.studapp2.open.core.repository.SessionStateRepository
 import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.data.auth.AuthService
 import de.studapp2.open.data.auth.DataStoreAppPreferences
+import de.studapp2.open.data.auth.DataStoreBlubberDraftRepository
 import de.studapp2.open.data.auth.DataStoreSessionRepository
 import de.studapp2.open.data.auth.EncryptedIcalKeyStore
 import de.studapp2.open.data.auth.IcalKeyStore
@@ -191,6 +193,9 @@ val appModule = module {
     }
     single<AppPreferences> {
         DataStoreAppPreferences(androidContext(), get())
+    }
+    single<BlubberDraftRepository> {
+        DataStoreBlubberDraftRepository(androidContext(), beforeSave = get<SessionWork>()::enlistCurrent)
     }
     // OpenMensa canteen data source for the mensa home widget (public data,
     // no auth/PII). One client, so its cap on parallel requests holds app-wide.
@@ -384,6 +389,7 @@ val appModule = module {
             client = get(parameters = { parametersOf(baseUrl, orgId) }),
             threadRepository = get(),
             commentRepository = get(),
+            draftRepository = get(),
         )
     }
     factory<MessageRepository> { (baseUrl: String, orgId: String) ->

@@ -5,12 +5,14 @@
 package de.studapp2.open.feature.blubber
 
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.domain.blubber.BlubberChatPerson
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.data.sync.blubber.BlubberConversationService
-import de.studapp2.open.data.sync.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.data.sync.blubber.BlubberStartResult
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,7 +34,10 @@ class BlubberNewChatViewModelTest {
     private val conversations = mockk<BlubberConversationService>(relaxed = true)
 
     @BeforeEach
-    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+    fun setUp() {
+        Dispatchers.setMain(StandardTestDispatcher())
+        coEvery { conversations.unfinishedChat(ORG) } returns null
+    }
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
@@ -78,8 +83,8 @@ class BlubberNewChatViewModelTest {
         viewModel.start()
         advanceUntilIdle()
 
-        assertEquals(listOf("a", "b"), attempts[0].participantIds)
-        assertEquals(listOf("b"), attempts[1].participantIds)
+        assertEquals(listOf("a", "b"), attempts[0].participants.map { it.id })
+        assertEquals(listOf("b"), attempts[1].participants.map { it.id })
         assertEquals("t1", attempts[1].threadId)
     }
 
@@ -122,6 +127,56 @@ class BlubberNewChatViewModelTest {
 
         assertEquals(BlubberNewChatUiState(), viewModel.state.value)
     }
+
+    @Test
+    fun `a chat left unfinished comes back with what is final already`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished
+        val attempts = mutableListOf<BlubberPrivateChatDraft>()
+        coEvery { conversations.startPrivateChat(capture(attempts), ORG) } returns
+            BlubberStartResult.Created(mockk<BlubberThread>())
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(listOf("Lena Testfeld"), state.chosen.map { it.fullName })
+        assertEquals("Hallo", state.message)
+        assertTrue(state.resumable && state.peopleLocked)
+
+        viewModel.start()
+        advanceUntilIdle()
+        assertEquals(listOf(unfinished), attempts)
+    }
+
+    @Test
+    fun `a chat already being written is not replaced by the unfinished one`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished
+        val viewModel = viewModel()
+        viewModel.onMessageChange("Neu")
+        advanceUntilIdle()
+
+        assertEquals("Neu", viewModel.state.value.message)
+        assertFalse(viewModel.state.value.resumable)
+    }
+
+    @Test
+    fun `discarding empties the form and forgets the chat`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.discard()
+        advanceUntilIdle()
+
+        assertEquals(BlubberNewChatUiState(), viewModel.state.value)
+        coVerify { conversations.discardUnfinishedChat(ORG) }
+    }
+
+    private val unfinished = BlubberPrivateChatDraft(
+        threadId = "t1",
+        invited = true,
+        participants = listOf(BlubberChatPerson("a", "Lena Testfeld")),
+        message = "Hallo",
+    )
 
     private fun viewModel() = BlubberNewChatViewModel(
         conversationService = conversations,

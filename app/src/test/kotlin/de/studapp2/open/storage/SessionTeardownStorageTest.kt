@@ -18,7 +18,10 @@ import de.studapp2.open.core.domain.SessionReminder
 import de.studapp2.open.core.domain.SessionReminderLeadTime
 import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.domain.ThemePreference
+import de.studapp2.open.core.domain.blubber.BlubberChatPerson
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.repository.AppPreferences
+import de.studapp2.open.core.repository.BlubberDraftRepository
 import de.studapp2.open.core.repository.SessionStateRepository
 import de.studapp2.open.data.auth.EncryptedIcalKeyStore
 import de.studapp2.open.data.auth.IcalKeyStore
@@ -171,6 +174,10 @@ class SessionTeardownStorageTest {
         prefs.setPinnedCourseIds(listOf("pin-$MARKER"))
         prefs.setFavoriteMensaId(ORG, FAVORITE_CANTEEN)
         prefs.setLastActivityPoll(LAST_POLL)
+        koin.get<BlubberDraftRepository>().save(
+            ORG,
+            BlubberPrivateChatDraft(participants = listOf(BlubberChatPerson("u", MARKER)), message = MARKER),
+        )
         // A device choice: must survive sign-out.
         prefs.setTheme(ThemePreference.Dark)
     }

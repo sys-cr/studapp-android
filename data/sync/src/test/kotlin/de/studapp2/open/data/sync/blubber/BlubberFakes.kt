@@ -7,9 +7,11 @@ package de.studapp2.open.data.sync.blubber
 import de.studapp2.open.core.domain.blubber.BlubberChannelSyncState
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.domain.blubber.sortedByTimeline
 import de.studapp2.open.core.repository.BlubberCommentRepository
+import de.studapp2.open.core.repository.BlubberDraftRepository
 import de.studapp2.open.core.repository.BlubberOutboxRepository
 import de.studapp2.open.core.repository.BlubberThreadRepository
 import de.studapp2.open.data.jsonapi.JsonApiResourceObject
@@ -159,3 +161,13 @@ internal fun threadResource(id: String, name: String = "Kanal", latestActivity: 
 )
 
 internal fun emptyIncluded(): List<JsonApiResourceObject> = emptyList()
+
+internal class FakeDraftRepository : BlubberDraftRepository {
+    private val stored = mutableMapOf<String, BlubberPrivateChatDraft>()
+
+    override suspend fun load(orgId: String): BlubberPrivateChatDraft? = stored[orgId]
+
+    override suspend fun save(orgId: String, draft: BlubberPrivateChatDraft?) {
+        if (draft == null) stored.remove(orgId) else stored[orgId] = draft
+    }
+}

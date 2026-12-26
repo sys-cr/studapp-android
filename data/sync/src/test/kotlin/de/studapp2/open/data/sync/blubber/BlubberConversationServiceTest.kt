@@ -4,7 +4,9 @@
 
 package de.studapp2.open.data.sync.blubber
 
+import de.studapp2.open.core.domain.blubber.BlubberChatPerson
 import de.studapp2.open.core.domain.blubber.BlubberComment
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
@@ -13,6 +15,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
@@ -21,6 +24,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -30,8 +34,9 @@ class BlubberConversationServiceTest {
     private val client = mockk<JsonApiClient>(relaxed = true)
     private val threads = FakeThreadRepository()
     private val comments = FakeCommentRepository()
-    private val service = BlubberConversationService(client, threads, comments)
-    private val draft = BlubberPrivateChatDraft(participantIds = listOf("u2"), message = "Hallo")
+    private val drafts = FakeDraftRepository()
+    private val service = BlubberConversationService(client, threads, comments, drafts)
+    private val draft = BlubberPrivateChatDraft(participants = listOf(LENA), message = "Hallo")
 
     @BeforeEach
     fun setUp() {
@@ -149,6 +154,46 @@ class BlubberConversationServiceTest {
         coVerify(exactly = 1) { client.postForResource<BlubberComment>(COMMENTS, any(), any()) }
     }
 
+    @Test
+    fun `an app closed before the answer finds its chat again`() = runTest {
+        // The process ends with the request: only what was stored before it is left.
+        givenCreation { throw CancellationException("process ended") }
+        runCatching { service.startPrivateChat(draft, ORG) }
+        givenOwnChats(chatResource(THREAD))
+        givenMessages()
+
+        val stored = checkNotNull(service.unfinishedChat(ORG))
+        assertTrue(service.startPrivateChat(stored, ORG) is BlubberStartResult.Created)
+
+        coVerify(exactly = 1) { client.postForResource<String>("/blubber-threads", any(), any()) }
+        assertNull(service.unfinishedChat(ORG))
+    }
+
+    @Test
+    fun `an app closed while the message was sent does not send it again`() = runTest {
+        givenCreation { THREAD }
+        givenPost { throw CancellationException("process ended") }
+        runCatching { service.startPrivateChat(draft, ORG) }
+        givenMessages(commentResource("c1", START, ME, "Hallo"))
+
+        val stored = checkNotNull(service.unfinishedChat(ORG))
+        assertTrue(service.startPrivateChat(stored, ORG) is BlubberStartResult.Created)
+
+        coVerify(exactly = 1) { client.postForResource<String>("/blubber-threads", any(), any()) }
+        coVerify(exactly = 1) { client.postForResource<BlubberComment>(COMMENTS, any(), any()) }
+    }
+
+    @Test
+    fun `a discarded chat is forgotten`() = runTest {
+        givenCreation { throw SocketTimeoutException("timeout") }
+        service.startPrivateChat(draft, ORG)
+        assertEquals(draft.participants, service.unfinishedChat(ORG)?.participants)
+
+        service.discardUnfinishedChat(ORG)
+
+        assertNull(service.unfinishedChat(ORG))
+    }
+
     private fun givenCreation(answer: () -> String?) {
         coEvery { client.postForResource<String>("/blubber-threads", any(), any()) } answers { answer() }
     }
@@ -194,3 +239,5 @@ class BlubberConversationServiceTest {
         const val COMMENTS = "/blubber-threads/$THREAD/comments"
     }
 }
+
+private val LENA = BlubberChatPerson("u2", "Lena Testfeld")

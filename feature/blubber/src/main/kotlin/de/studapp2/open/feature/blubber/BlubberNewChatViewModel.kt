@@ -7,11 +7,12 @@ package de.studapp2.open.feature.blubber
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.domain.blubber.BlubberChatPerson
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.blubber.BlubberConversationService
-import de.studapp2.open.data.sync.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.data.sync.blubber.BlubberStartResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,7 +52,8 @@ data class BlubberNewChatUiState(
 /**
  * Starts a private chat. Creating one is three calls to Stud.IP and there is
  * no way to delete a channel again, so a failed attempt is never started over:
- * the draft remembers what already worked and the retry continues from there.
+ * the draft remembers what already worked and the retry continues from there,
+ * also after the app was closed.
  */
 class BlubberNewChatViewModel(
     private val conversationService: BlubberConversationService,
@@ -65,6 +67,39 @@ class BlubberNewChatViewModel(
 
     private var draft: BlubberPrivateChatDraft? = null
     private var searchJob: Job? = null
+
+    init {
+        viewModelScope.launch { resume() }
+    }
+
+    /** Shows the chat an earlier attempt left unfinished, unless a new one is already being written. */
+    private suspend fun resume() {
+        val unfinished = conversationService.unfinishedChat(orgId) ?: return
+        if (_state.value != BlubberNewChatUiState()) return
+        draft = unfinished
+        _state.value = BlubberNewChatUiState(
+            chosen = unfinished.participants.map(::profile),
+            message = unfinished.message,
+        ).continuing(unfinished)
+    }
+
+    private fun profile(person: BlubberChatPerson) = UserProfile(
+        id = person.id,
+        username = "",
+        fullName = person.fullName,
+        firstName = "",
+        lastName = "",
+        email = null,
+        avatarUrl = null,
+        orgId = orgId,
+    )
+
+    private fun BlubberNewChatUiState.continuing(draft: BlubberPrivateChatDraft) = copy(
+        isSending = false,
+        resumable = true,
+        invited = draft.invited,
+        messageSent = draft.sent,
+    )
 
     /** Searches people to chat with; below three characters nothing is sent. */
     fun search(term: String) {
@@ -119,9 +154,9 @@ class BlubberNewChatViewModel(
         if (!canStart()) return
         val current = _state.value
         _state.value = current.copy(isSending = true)
-        val participantIds = current.chosen.map { it.id }
-        val attempt = draft?.copy(participantIds = participantIds, message = current.message)
-            ?: BlubberPrivateChatDraft(participantIds = participantIds, message = current.message)
+        val participants = current.chosen.map { BlubberChatPerson(it.id, it.fullName) }
+        val attempt = draft?.copy(participants = participants, message = current.message)
+            ?: BlubberPrivateChatDraft(participants = participants, message = current.message)
         viewModelScope.launch {
             when (val result = conversationService.startPrivateChat(attempt, orgId)) {
                 is BlubberStartResult.Created -> {
@@ -130,15 +165,19 @@ class BlubberNewChatViewModel(
                 }
                 is BlubberStartResult.Incomplete -> {
                     draft = result.draft
-                    _state.value = _state.value.copy(
-                        isSending = false,
-                        resumable = true,
-                        invited = result.draft.invited,
-                        messageSent = result.draft.sent,
-                    )
+                    _state.value = _state.value.continuing(result.draft)
                 }
             }
         }
+    }
+
+    /** Gives up on an unfinished chat and starts with an empty form. */
+    fun discard() {
+        if (_state.value.isSending) return
+        searchJob?.cancel()
+        draft = null
+        _state.value = BlubberNewChatUiState()
+        viewModelScope.launch { conversationService.discardUnfinishedChat(orgId) }
     }
 
     /** The finished chat has been opened: the next one starts with an empty form. */

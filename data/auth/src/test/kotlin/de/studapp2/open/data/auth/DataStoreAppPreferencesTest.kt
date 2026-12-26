@@ -5,11 +5,15 @@
 package de.studapp2.open.data.auth
 
 import android.content.Context
+import de.studapp2.open.core.domain.blubber.BlubberChatCreation
+import de.studapp2.open.core.domain.blubber.BlubberChatPerson
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -37,6 +41,23 @@ class DataStoreAppPreferencesTest {
 
         assertTrue(prefs.sessionRemindersEnabled.first())
         assertEquals(60, prefs.sessionReminderLeadMinutes.first())
+    }
+
+    @Test
+    fun `an unfinished chat is kept per organisation and goes at sign-out`() = runTest {
+        val drafts = DataStoreBlubberDraftRepository(context)
+        val draft = BlubberPrivateChatDraft(
+            participants = listOf(BlubberChatPerson("u2", "Lena Testfeld")),
+            message = "Hallo, \"du\"",
+            creation = BlubberChatCreation("Hallo", setOf("t1")),
+        )
+        drafts.save("org", draft)
+
+        assertEquals(draft, drafts.load("org"))
+        assertNull(drafts.load("other"))
+
+        clearAccountScopedPreferences(context, mockk(relaxed = true))
+        assertNull(drafts.load("org"))
     }
 
     private companion object {

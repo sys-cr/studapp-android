@@ -83,7 +83,8 @@
     <string name="blubber_new_chat_message">Erste Nachricht</string>
     <string name="blubber_new_chat_send">Chat starten</string>
     <string name="blubber_new_chat_footer">Der Chat entsteht erst mit der ersten Nachricht.</string>
-    <string name="blubber_new_chat_retry_hint">Ein Schritt ist fehlgeschlagen. Der Versuch wird fortgesetzt, es entsteht kein zweiter Chat.</string>
+    <string name="blubber_new_chat_retry_hint">Dieser Chat ist noch nicht fertig. Der Versuch wird fortgesetzt, es entsteht kein zweiter Chat.</string>
+    <string name="blubber_new_chat_discard">Entwurf verwerfen</string>
 
     <string name="blubber_participants_title">Teilnehmende</string>
     <string name="blubber_participants_you">Du</string>

@@ -140,7 +140,8 @@ internal object StorageInventory {
             declaredAt = listOf(Declaration("$AUTH/DataStoreSessionRepository.kt", StorageApi.DATASTORE)),
         ),
         StorageLocation(
-            name = "datastore/studapp_app_prefs (pins, widget layout, canteen, poll cursor; device settings)",
+            name = "datastore/studapp_app_prefs (pins, widget layout, canteen, poll cursor, " +
+                "unfinished private chat; device settings)",
             retention = Retention.WIPED,
             reason = "account-scoped keys are wiped; theme, colour scheme, accessibility, device search, reminder " +
                 "choice and toggles are device choices and stay",

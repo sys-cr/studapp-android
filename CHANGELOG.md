@@ -139,8 +139,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   die Fotos bleiben erhalten.
 - Ging nur die Antwort des Servers verloren, sendet die App eine
   Blubber-Nachricht nicht noch einmal. Das gilt auch für die erste Nachricht
-  eines neuen Chats, und ein zweiter Versuch legt keinen zweiten Chat an. Ein
-  neuer Chat beginnt mit einem leeren Formular.
+  eines neuen Chats, und ein zweiter Versuch legt keinen zweiten Chat an, auch
+  wenn du die App zwischendurch beendet hast: Ein angefangener Chat steht
+  wieder im Formular und lässt sich fortsetzen oder verwerfen. Ist er fertig,
+  beginnt der nächste mit einem leeren Formular.
 - Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
 - Scheitert ein neuer Verbindungsversuch, bleibt der Echtheitsnachweis der
   bestehenden Verbindung erhalten, auch wenn zwei Versuche sich überschneiden.
@@ -521,8 +523,9 @@ project follows [Semantic Versioning](https://semver.org/).
   no incomplete PDF is made and the photos are kept.
 - When only the server’s answer was lost, the app does not send a Blubber
   message a second time. This includes the first message of a new chat, and a
-  second try does not create a second chat. A new chat starts with an empty
-  form.
+  second try does not create a second chat, not even when you closed the app in
+  between: an unfinished chat is back in the form, where you can continue or
+  discard it. Once it is finished, the next one starts with an empty form.
 - An interrupted renewal of the sign-in no longer signs you out.
 - When a new attempt to connect fails, the authenticity check of the existing
   connection stays intact, even when two attempts overlap.
