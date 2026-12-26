@@ -4,9 +4,12 @@
 
 package de.studapp2.open.data.net
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.net.InetAddress
+import java.net.Socket
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
@@ -53,5 +56,53 @@ class TlsFloorSocketFactoryTest {
         val factory = TlsFloorSocketFactory(SSLSocketFactory.getDefault() as SSLSocketFactory)
         val plain = java.net.Socket()
         assertTrue(factory.harden(plain) === plain)
+    }
+
+    @Test
+    fun `every way to open a socket applies the floor`() {
+        val open = TlsFloorSocketFactory(LegacyFactory)
+        val address = InetAddress.getLoopbackAddress()
+
+        listOf(
+            open.createSocket(),
+            open.createSocket("studip.example.org", 443),
+            open.createSocket("studip.example.org", 443, address, 0),
+            open.createSocket(address, 443),
+            open.createSocket(address, 443, address, 0),
+            open.createSocket(Socket(), "studip.example.org", 443, true),
+        ).forEach { socket ->
+            val enabled = (socket as SSLSocket).enabledProtocols.toSet()
+            assertEquals(TlsFloorSocketFactory.ALLOWED_PROTOCOLS, enabled)
+        }
+    }
+
+    /** Hands out sockets, connected to nothing, that would also speak TLS 1.1. */
+    private object LegacyFactory : SSLSocketFactory() {
+        private val platform = getDefault() as SSLSocketFactory
+
+        private fun legacy(): Socket = (platform.createSocket() as SSLSocket).apply {
+            enabledProtocols = arrayOf("TLSv1.1", "TLSv1.2")
+        }
+
+        override fun getDefaultCipherSuites(): Array<String> = platform.defaultCipherSuites
+
+        override fun getSupportedCipherSuites(): Array<String> = platform.supportedCipherSuites
+
+        override fun createSocket(): Socket = legacy()
+
+        override fun createSocket(host: String?, port: Int): Socket = legacy()
+
+        override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = legacy()
+
+        override fun createSocket(host: InetAddress?, port: Int): Socket = legacy()
+
+        override fun createSocket(
+            address: InetAddress?,
+            port: Int,
+            localAddress: InetAddress?,
+            localPort: Int,
+        ): Socket = legacy()
+
+        override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket = legacy()
     }
 }
