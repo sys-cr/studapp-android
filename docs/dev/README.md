@@ -212,7 +212,7 @@ Ein Diagramm liegt unter [`assets/architektur-de.svg`](assets/architektur-de.svg
   (API 33).
 - Ein Emulator oder physisches Gerät für instrumentierte Tests.
 - Zum Anmelden: eine Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem
-  `app-connect`.
+  `app-connect`, am besten 1.3.1 oder neuer (für das Forum nötig).
 
 Die vollständige Anleitung zum Bauen aus dem Quellcode steht in
 [`../install/README.md`](../install/README.md).
@@ -538,7 +538,8 @@ A diagram lives in [`assets/architektur-en.svg`](assets/architektur-en.svg).
 - **Android SDK** with `compileSdk` 37.1 and `targetSdk` 36; minimum supported version
   Android 13 (API 33).
 - An emulator or a physical device for instrumented tests.
-- For signing in: a Stud.IP instance (6.0 or later) with `app-connect` enabled.
+- For signing in: a Stud.IP instance (6.0 or later) with `app-connect` enabled,
+  preferably 1.3.1 or later (needed for the forum).
 
 See [`../install/README.md#english`](../install/README.md#english) for the full
 build-from-source walkthrough.

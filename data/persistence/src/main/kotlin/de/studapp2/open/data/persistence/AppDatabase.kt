@@ -44,6 +44,10 @@ import de.studapp2.open.data.persistence.entity.SemesterEntity
 import de.studapp2.open.data.persistence.entity.SyncStampEntity
 import de.studapp2.open.data.persistence.entity.UserProfileEntity
 
+/**
+ * The local store. The app is signed in to one site at a time and empties the
+ * store at sign-out: the ids of most tables are unique within a site only.
+ */
 @Database(
     entities = [
         CourseEntity::class,

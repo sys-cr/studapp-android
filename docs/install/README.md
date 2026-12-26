@@ -21,7 +21,8 @@ API-Schlüssel nötig.
   USB-Debugging.
 - Für einen Debug-Build ist kein Netzzugang zu einer Hochschule nötig – die App
   startet bei der Hochschul-Auswahl. Zum Anmelden braucht es eine
-  Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem Plugin `app-connect`.
+  Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem Plugin `app-connect`, am
+  besten 1.3.1 oder neuer.
 
 ---
 
@@ -138,7 +139,7 @@ device. No account, secret or API key is required to build.
 - An **emulator** (API 33 or newer) or a physical device with USB debugging.
 - No network access to a university is needed for a debug build: the app starts
   at the university picker. Signing in needs a Stud.IP instance (6.0 or later)
-  with the `app-connect` plugin enabled.
+  with the `app-connect` plugin enabled, preferably 1.3.1 or later.
 
 ---
 
