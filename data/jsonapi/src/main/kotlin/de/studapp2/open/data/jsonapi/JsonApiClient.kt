@@ -121,9 +121,10 @@ data class ListPage(val data: List<JsonApiResourceObject>, val meta: JsonObject?
 class JsonApiClient(
     val baseUrl: String,
     private val tokenProvider: suspend () -> String?,
-    // Called once when a request comes back 401 to obtain a freshly-refreshed
-    // token; the request is then retried a single time. Null = no retry.
-    private val onUnauthorized: (suspend () -> String?)? = null,
+    // Called once when a request comes back 401, with the token it was sent
+    // with, to obtain a freshly-refreshed one; the request is then retried a
+    // single time. Null = no retry.
+    private val onUnauthorized: (suspend (rejected: String?) -> String?)? = null,
     // Called when the plugin refuses the person's app access outright (a 403
     // with the block or privileged code), so the app can end the session and
     // tell them. Gets the [sessionStamp] the request was sent under. The
@@ -229,18 +230,11 @@ class JsonApiClient(
                 contentType(ContentType.parse(VNDAPI))
             }
 
-            val envelope = response.readListEnvelope()
+            val page = response.readList()
 
-            val items = envelope.data
-                ?.mapNotNull { el ->
-                    val res = el.toResource(response.status.value)
-                    decoder(res)
-                }
-                ?: emptyList()
+            emit(page.data.mapNotNull(decoder))
 
-            emit(items)
-
-            nextUrl = nextPage(envelope, pageNumber)
+            nextUrl = nextPage(page, pageNumber)
             pageNumber++
         }
     }
@@ -250,8 +244,8 @@ class JsonApiClient(
      * on where the app cannot follow is an error: callers delete stored rows
      * that a complete list no longer names.
      */
-    private fun nextPage(envelope: JsonApiResponse<JsonArray>, pageNumber: Int): String? {
-        val link = envelope.links?.next ?: return null
+    private fun nextPage(page: ResourceList, pageNumber: Int): String? {
+        val link = page.next ?: return null
         if (pageNumber >= MAX_PAGES) throw IncompleteListException("more than $MAX_PAGES pages")
         return resolveLink(link) ?: throw IncompleteListException("next page on another origin")
     }
@@ -325,12 +319,11 @@ class JsonApiClient(
                 }
                 contentType(ContentType.parse(VNDAPI))
             }
-            val envelope = response.readListEnvelope()
-            val page = envelope.data?.map { it.toResource(response.status.value) }.orEmpty()
-            primary.addAll(page)
-            envelope.included?.forEach { inc -> included.putIfAbsent("${inc.type}:${inc.id}", inc) }
-            if (stopAfterPage?.invoke(page) == true) break
-            nextUrl = nextPage(envelope, pageNumber)
+            val page = response.readList()
+            primary.addAll(page.data)
+            page.included.forEach { inc -> included.putIfAbsent("${inc.type}:${inc.id}", inc) }
+            if (stopAfterPage?.invoke(page.data) == true) break
+            nextUrl = nextPage(page, pageNumber)
             pageNumber++
         }
         return primary to included.values.toList()
@@ -353,12 +346,7 @@ class JsonApiClient(
             for ((k, v) in extraParams) parameter(k, v)
             contentType(ContentType.parse(VNDAPI))
         }
-        if (!response.status.isSuccess()) throw response.toJsonApiException()
-        val envelope = response.document<JsonApiResponse<JsonArray>>()
-        envelope.errors?.let { throw JsonApiException(response.status.value, it) }
-        return envelope.data
-            ?.mapNotNull { el -> decoder(el.toResource(response.status.value)) }
-            ?: emptyList()
+        return response.readList().data.mapNotNull(decoder)
     }
 
     /** Returns the current access token (refreshed if the provider does so). */
@@ -624,7 +612,7 @@ class JsonApiClient(
         var token = tokenProvider()
         var response = attempt(token)
         if (response.status == HttpStatusCode.Unauthorized && onUnauthorized != null) {
-            token = onUnauthorized.invoke()
+            token = onUnauthorized.invoke(token)
             if (token != null) response = attempt(token)
         }
         noteServerClock(response)
@@ -752,9 +740,7 @@ class JsonApiClient(
             for ((k, v) in extraParams) parameter(k, v)
             contentType(ContentType.parse(VNDAPI))
         }
-        if (!response.status.isSuccess()) throw response.toJsonApiException()
-        val envelope = response.document<JsonApiResponse<JsonObject>>()
-        envelope.errors?.let { throw JsonApiException(response.status.value, it) }
+        val envelope = response.readEnvelope<JsonObject>()
         val primary = envelope.data?.let { it.toResource(response.status.value) }
         return primary to envelope.included.orEmpty()
     }
@@ -776,9 +762,8 @@ class JsonApiClient(
             for ((k, v) in extraParams) parameter(k, v)
             contentType(ContentType.parse(VNDAPI))
         }
-        val envelope = response.readListEnvelope()
-        val primary = envelope.data.orEmpty().map { it.toResource(response.status.value) }
-        return primary to envelope.included.orEmpty()
+        val page = response.readList()
+        return page.data to page.included
     }
 
     /**
@@ -792,8 +777,8 @@ class JsonApiClient(
             for ((k, v) in params) parameter(k, v)
             contentType(ContentType.parse(VNDAPI))
         }
-        val envelope = response.readListEnvelope()
-        return ListPage(envelope.data.orEmpty().map { it.toResource(response.status.value) }, envelope.meta)
+        val page = response.readList()
+        return ListPage(page.data, page.meta)
     }
 
     /**
@@ -913,7 +898,7 @@ class JsonApiClient(
             when (outcome) {
                 is BoundedOutcome.Done -> return outcome.document
                 BoundedOutcome.Unauthorized -> {
-                    token = renewedToken(refreshed)
+                    token = renewedToken(token, refreshed)
                     refreshed = true
                 }
                 is BoundedOutcome.RateLimited -> awaitRateLimit(retry++, outcome.retryAfter)
@@ -921,9 +906,9 @@ class JsonApiClient(
         }
     }
 
-    /** The token after the one refresh a `401` earns; a second `401` is final. */
-    private suspend fun renewedToken(alreadyRefreshed: Boolean): String =
-        onUnauthorized?.takeIf { !alreadyRefreshed }?.invoke()
+    /** The token after the one refresh a `401` earns for [rejected]; a second `401` is final. */
+    private suspend fun renewedToken(rejected: String?, alreadyRefreshed: Boolean): String =
+        onUnauthorized?.takeIf { !alreadyRefreshed }?.invoke(rejected)
             ?: throw JsonApiException(HttpStatusCode.Unauthorized.value, emptyList())
 
     private suspend fun awaitRateLimit(retry: Int, retryAfter: String?) {
@@ -998,16 +983,40 @@ class JsonApiClient(
     }
 
     /**
-     * Reads a list envelope, throwing [JsonApiException] for a non-success status
+     * Reads an envelope, throwing [JsonApiException] for a non-success status
      * or an `errors` member. The status is checked first so a non-JSON error body
      * (nginx 502 HTML, empty 500) surfaces as a typed exception instead of an
      * opaque kotlinx.serialization crash.
      */
-    private suspend fun HttpResponse.readListEnvelope(): JsonApiResponse<JsonArray> {
+    private suspend inline fun <reified T> HttpResponse.readEnvelope(): JsonApiResponse<T> {
         if (!status.isSuccess()) throw toJsonApiException()
-        val envelope = document<JsonApiResponse<JsonArray>>()
+        val envelope = document<JsonApiResponse<T>>()
         envelope.errors?.let { throw JsonApiException(status.value, it) }
         return envelope
+    }
+
+    /** The resources of a list document, one page of it, with what came along. */
+    private class ResourceList(
+        val data: List<JsonApiResourceObject>,
+        val included: List<JsonApiResourceObject>,
+        val meta: JsonObject?,
+        val next: String?,
+    )
+
+    /**
+     * Reads a list document. One without `data` comes from something between
+     * the app and Stud.IP: taken for an empty list, it would cost the caller
+     * every stored row.
+     */
+    private suspend fun HttpResponse.readList(): ResourceList {
+        val envelope = readEnvelope<JsonArray>()
+        val data = envelope.data ?: throw UnreadableResponseException(status.value)
+        return ResourceList(
+            data = data.map { it.toResource(status.value) },
+            included = envelope.included.orEmpty(),
+            meta = envelope.meta,
+            next = envelope.links?.next,
+        )
     }
 
     /**

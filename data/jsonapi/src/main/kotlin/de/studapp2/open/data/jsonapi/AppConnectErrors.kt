@@ -22,6 +22,9 @@ object AppConnectErrors {
     const val ICAL_KEY_DISABLED = "app-connect-ical-key-disabled"
     const val WRONG_CLIENT = "app-connect-wrong-client"
 
+    /** `403` at the device registration: the site wants the app check and the code exchange carried no proof. */
+    const val ATTESTATION_REQUIRED = "app-connect-attestation-required"
+
     /** `409`: the sign-in is bound to a device already, which is what the app wanted. */
     const val ALREADY_REGISTERED = "app-connect-already-registered"
 
@@ -40,7 +43,7 @@ object AppConnectErrors {
      */
     val POLICY_REJECTIONS = setOf(
         FEATURE_OFF, DISABLED, AccessRefusal.BLOCKED.code, AccessRefusal.PRIVILEGED.code, WRONG_CLIENT,
-        ICAL_KEY_DISABLED,
+        ATTESTATION_REQUIRED, ICAL_KEY_DISABLED,
         "app-connect-sign-in-required", "app-connect-web-login-disabled",
         "app-connect-no-logo", "app-connect-too-many-requests", "app-connect-token-required",
     )

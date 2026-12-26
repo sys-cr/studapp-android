@@ -23,11 +23,11 @@ import de.studapp2.open.data.persistence.sync.DeltaSyncRunner
 import de.studapp2.open.data.persistence.sync.SyncBatch
 import de.studapp2.open.data.persistence.sync.SyncResource
 import de.studapp2.open.data.persistence.toAnnouncementEntity
+import de.studapp2.open.data.persistence.value
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -186,7 +186,7 @@ class AnnouncementRepositoryImpl(
     private suspend fun isPublished(courseId: String, title: String, content: String, since: Long): Boolean {
         val (news, _) = jsonApiClient.fetchPageWithIncluded("/courses/$courseId/news", NEWS_LOOKUP_SIZE)
         return news.any {
-            val created = it.attributes?.get("mkdate")?.jsonPrimitive?.let(::epochSeconds) ?: 0L
+            val created = it.attributes?.value("mkdate")?.let(::epochSeconds) ?: 0L
             created >= since &&
                 jsonStr(it.attributes?.get("title"))?.trim() == title.trim() &&
                 ForumMarkup.saysTheSame(jsonStr(it.attributes?.get("content")).orEmpty(), content)
@@ -205,7 +205,7 @@ class AnnouncementRepositoryImpl(
         // not cached, so it is read back first and sent unchanged: an
         // announcement scheduled for later must not go out early.
         val current = jsonApiClient.fetchOne("/news/$id") { it.attributes }
-        val start = current?.get("publication-start")?.jsonPrimitive?.contentOrNull
+        val start = current?.value("publication-start")?.contentOrNull
             ?: return@editBoundary AnnouncementEditResult.Failed(AnnouncementEditError.Network)
         // A kept end date is sent as it is, even one already past: editing the
         // text must not quietly bring an expired announcement back. Stud.IP

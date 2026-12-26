@@ -320,6 +320,7 @@ class ConnectViewModel(
             RegistrationOutcome.Registered, RegistrationOutcome.AlreadyRegistered -> connected(org)
             RegistrationOutcome.AccessBlocked -> accessRefused(org, AccessRefusal.BLOCKED)
             RegistrationOutcome.AccessPrivileged -> accessRefused(org, AccessRefusal.PRIVILEGED)
+            RegistrationOutcome.AttestationRequired -> accessRefused(org, AccessRefusal.ATTESTATION_REQUIRED)
             RegistrationOutcome.Failed -> _step.value = ConnectStep.RegistrationFailed(org)
         }
     }

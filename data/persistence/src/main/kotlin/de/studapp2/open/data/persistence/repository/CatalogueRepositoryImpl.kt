@@ -13,6 +13,7 @@ import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.persistence.toCatalogueNode
 import de.studapp2.open.data.persistence.toCourseEntity
 import de.studapp2.open.data.persistence.toSemesterEntity
+import de.studapp2.open.data.persistence.value
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -20,7 +21,6 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
 
 class CatalogueRepositoryImpl(private val jsonApiClient: JsonApiClient) : CatalogueRepository {
@@ -112,7 +112,7 @@ class CatalogueRepositoryImpl(private val jsonApiClient: JsonApiClient) : Catalo
         val params = if (semesterId != null) mapOf("filter[semester]" to semesterId) else emptyMap()
         jsonApiClient
             .getJsonObject("/tree-node/${encodeSegment(treeNodeId)}/courseinfo", params)
-            ?.get("courses")?.jsonPrimitive?.intOrNull
+            ?.value("courses")?.intOrNull
     }.getOrNull()
 
     /** Percent-encodes a tree-node id for use as a path segment (JVM-portable). */

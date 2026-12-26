@@ -25,10 +25,10 @@ import de.studapp2.open.data.persistence.sync.SyncBatch
 import de.studapp2.open.data.persistence.sync.SyncResource
 import de.studapp2.open.data.persistence.toMessageEntity
 import de.studapp2.open.data.persistence.userDisplayName
+import de.studapp2.open.data.persistence.value
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 
 class MessageRepositoryImpl(
@@ -51,7 +51,7 @@ class MessageRepositoryImpl(
 
     override suspend fun fetchMessageBody(id: String): String? = suspendCatching {
         jsonApiClient.fetchOne("/messages/$id") { res ->
-            (res.attributes?.get("message") ?: res.attributes?.get("body"))?.jsonPrimitive?.contentOrNull
+            (res.attributes?.value("message") ?: res.attributes?.value("body"))?.contentOrNull
         }
     }.getOrNull()
 
@@ -279,4 +279,4 @@ private fun List<JsonApiResourceObject>.isDescendingByCreation(): Boolean {
     return first >= last
 }
 
-private fun JsonApiResourceObject.mkdateSeconds(): Long? = attributes?.get("mkdate")?.jsonPrimitive?.let(::epochSeconds)
+private fun JsonApiResourceObject.mkdateSeconds(): Long? = attributes?.value("mkdate")?.let(::epochSeconds)

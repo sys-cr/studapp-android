@@ -61,6 +61,9 @@ enum class RegistrationOutcome {
     /** The site keeps admin and root accounts out of the app; another try does not help. */
     AccessPrivileged,
 
+    /** The site requires the app check, which the sign-in did not carry; another try does not help. */
+    AttestationRequired,
+
     /** Registration failed for good, or every retry failed. */
     Failed,
 }

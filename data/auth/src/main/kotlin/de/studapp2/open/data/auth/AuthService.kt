@@ -611,8 +611,13 @@ class AuthService internal constructor(
      * config persisted at login. Used to recover from a server-side 401 (token
      * revoked before its advertised expiry). Returns the new access token, or null
      * if no refresh is possible (caller should then surface a re-login).
+     *
+     * [rejected] is the token the server refused. Several requests failing at
+     * once all land here; the first one refreshes, the others find a different
+     * access token and use it instead of rotating the refresh token again for
+     * each of them.
      */
-    suspend fun forceRefresh(orgId: String): String? {
+    suspend fun forceRefresh(orgId: String, rejected: String?): String? {
         // forceRefresh only runs after a server-side 401 – when no refresh is
         // possible at all (config or refresh token gone), the session is
         // unrecoverable: signal expiry instead of leaving a zombie session.
@@ -622,11 +627,6 @@ class AuthService internal constructor(
             sessionEnds.expired.raise(orgId)
             return null
         }
-        // The token the server just rejected. Several requests failing at once
-        // all land here; the first one refreshes, the others find a different
-        // access token once they get the lock and use it instead of rotating
-        // the refresh token again for each of them.
-        val rejected = tokenStorage.getAccessToken(orgId)
         return refreshing {
             val current = tokenStorage.getAccessToken(orgId)
             if (current != null && current != rejected && tokenStorage.hasValidAccessToken(orgId)) {

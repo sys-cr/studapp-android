@@ -52,7 +52,7 @@ class SessionEndSignalsTest {
     /** Ends the session as "expired": a 401 with no refresh possible. */
     private suspend fun AuthService.expire() {
         every { storage.getTokenUrl(ORG) } returns null
-        forceRefresh(ORG)
+        forceRefresh(ORG, rejected = "access-1")
     }
 
     /** Ends the session as "revoked": the site refuses the refresh after a 401. */
@@ -61,7 +61,7 @@ class SessionEndSignalsTest {
         every { storage.getClientId(ORG) } returns CLIENT_ID
         every { storage.getRefreshToken(ORG) } returns "refresh"
         every { storage.hasValidAccessToken(ORG) } returns false
-        forceRefresh(ORG)
+        forceRefresh(ORG, rejected = "access-1")
     }
 
     /** What [flow] delivers to a collector started now, until the test ends. */

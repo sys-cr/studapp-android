@@ -46,7 +46,7 @@ class CoursewareClientTest {
         val api = JsonApiClient(
             base,
             tokenProvider = { "t" },
-            onUnauthorized = {
+            onUnauthorized = { _ ->
                 refreshes++
                 "t2"
             },
@@ -119,6 +119,16 @@ class CoursewareClientTest {
         assertNull(answer.etag)
         assertEquals(2, requests.size)
         assertTrue(requests.all { it.url.host == "studip.example.org" })
+    }
+
+    @Test
+    fun `a unit list that goes on where the app cannot follow is refused, not cut`() = runTest {
+        val page = """{"data":[],"links":{"next":"https://intern.example.com/courses/c/courseware-units"}}"""
+        val client = courseware { json(page) }
+
+        val error = assertThrows<CoursewareException> { client.units("a07535cf2f8a72df33c12ddfa4b53dde") }
+
+        assertEquals(CoursewareFailure.Rejected, error.failure)
     }
 
     @Test

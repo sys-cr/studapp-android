@@ -54,6 +54,8 @@ class CoursewareClient(private val client: JsonApiClient) : CoursewareSource {
             "/courses/${segment(courseId)}/courseware-units",
             mapOf("include" to "structural-element", "page[limit]" to UNITS_PAGE.toString()),
         )
+        // Shown and kept as the whole list, a cut one would hide units.
+        if (pages.more) throw CoursewareException(CoursewareFailure.Rejected)
         CoursewareDecoder.units(pages.data, pages.included)
     }
 

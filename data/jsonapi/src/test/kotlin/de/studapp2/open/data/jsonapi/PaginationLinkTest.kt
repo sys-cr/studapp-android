@@ -100,6 +100,23 @@ class PaginationLinkTest {
     }
 
     @Test
+    fun `an answer without a data member is no empty list`() = runTest {
+        for (body in listOf("{}", """{"meta":{"page":{"total":0}}}""", """{"data":null}""")) {
+            val client = clientFor(
+                MockEngine { respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, vndApi)) },
+            )
+            val reads: List<suspend () -> Any> = listOf(
+                { client.paginate("/users/u/events") { it.id }.toList() },
+                { client.fetchAllWithIncluded("/users/u/events") },
+                { client.fetchList("/users/u/schedule") { it.id } },
+                { client.fetchPageWithIncluded("/blubber-threads/t/comments", pageSize = 50) },
+                { client.fetchListPage("/app-connect/user-events", emptyMap()) },
+            )
+            reads.forEach { read -> assertThrows<UnreadableResponseException> { read() } }
+        }
+    }
+
+    @Test
     fun `follows an absolute next link to the same origin regardless of host case`() = runTest {
         val engine = MockEngine { request ->
             val body = if (request.url.encodedQuery.contains("offset")) {

@@ -43,8 +43,8 @@ class UserEventsClient(private val client: JsonApiClient) {
             collected += page.data
             offset += page.data.size
             val total = page.total()
-            val done = page.data.isEmpty() || if (total != null) offset >= total else page.data.size < PAGE_LIMIT
-            if (done) return collected
+            if (if (total != null) offset >= total else page.data.size < PAGE_LIMIT) return collected
+            if (page.data.isEmpty()) throw IncompleteListException("no entries after $offset of $total")
         }
         throw IncompleteListException("more than $MAX_PAGES pages")
     }

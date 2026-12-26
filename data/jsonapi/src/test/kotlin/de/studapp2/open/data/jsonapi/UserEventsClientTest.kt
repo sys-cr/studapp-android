@@ -80,12 +80,12 @@ class UserEventsClientTest {
     }
 
     @Test
-    fun `an empty page ends the window even when the total says more`() = runTest {
+    fun `an empty page before the total is an error, not a short window`() = runTest {
         val (events, seen) = client { offset ->
             HttpStatusCode.OK to page(offset, if (offset == 0) 3 else 0, total = 50)
         }
 
-        assertEquals(3, events.window(route, 0).size)
+        assertThrows<IncompleteListException> { events.window(route, 0) }
         assertEquals(2, seen.size)
     }
 

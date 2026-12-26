@@ -90,8 +90,12 @@ class DeviceRegistrationClientTest {
         }
         assertEquals(RegistrationOutcome.AccessBlocked, refusing("app-connect-access-blocked").register(device))
         assertEquals(RegistrationOutcome.AccessPrivileged, refusing("app-connect-access-privileged").register(device))
+        assertEquals(
+            RegistrationOutcome.AttestationRequired,
+            refusing("app-connect-attestation-required").register(device),
+        )
         assertEquals(RegistrationOutcome.Failed, refusing("app-connect-wrong-client").register(device))
-        assertEquals(3, requests.size)
+        assertEquals(4, requests.size)
     }
 
     @Test

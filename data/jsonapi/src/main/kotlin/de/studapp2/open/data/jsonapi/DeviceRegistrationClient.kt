@@ -66,22 +66,23 @@ class DeviceRegistrationClient(
         throw cancelled
     } catch (rejected: JsonApiException) {
         log("device registration answered ${rejected.httpStatus}")
-        when (AppConnectErrors.accessRefusal(rejected.httpStatus, AppConnectErrors.code(rejected))) {
-            AccessRefusal.BLOCKED -> RegistrationOutcome.AccessBlocked
-            AccessRefusal.PRIVILEGED -> RegistrationOutcome.AccessPrivileged
-            AccessRefusal.ATTESTATION_REQUIRED,
-            AccessRefusal.ATTESTATION_INVALID,
-            null,
-            -> outcomeOf(rejected.httpStatus)
-        }
+        outcomeOf(rejected.httpStatus, AppConnectErrors.code(rejected))
     } catch (unreachable: IOException) {
         log("device registration unreachable: ${unreachable::class.simpleName}")
         null
     }
 
-    private fun outcomeOf(status: Int): RegistrationOutcome? = when {
+    private fun outcomeOf(status: Int, code: String?): RegistrationOutcome? = when {
+        status == HTTP_FORBIDDEN -> refusal(code)
         status == HTTP_CONFLICT -> RegistrationOutcome.AlreadyRegistered
         status >= HTTP_SERVER_ERROR -> null
+        else -> RegistrationOutcome.Failed
+    }
+
+    private fun refusal(code: String?): RegistrationOutcome = when (code) {
+        AccessRefusal.BLOCKED.code -> RegistrationOutcome.AccessBlocked
+        AccessRefusal.PRIVILEGED.code -> RegistrationOutcome.AccessPrivileged
+        AppConnectErrors.ATTESTATION_REQUIRED -> RegistrationOutcome.AttestationRequired
         else -> RegistrationOutcome.Failed
     }
 
@@ -91,6 +92,7 @@ class DeviceRegistrationClient(
         private const val TAG = "DeviceRegistration"
         private const val ATTEMPTS = 4
         private const val FIRST_PAUSE_MS = 1_000L
+        private const val HTTP_FORBIDDEN = 403
         private const val HTTP_CONFLICT = 409
         private const val HTTP_SERVER_ERROR = 500
     }
