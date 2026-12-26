@@ -135,7 +135,13 @@ internal fun BlubberCommentBubble(
     var menuOpen by remember { mutableStateOf(false) }
     val images = remember(comment.bodyHtml, context.mediaHost) {
         BlubberMediaPolicy.imageSources(comment.bodyHtml)
-            .map { BlubberImageSource(it, BlubberMediaPolicy.isLoadable(it, context.mediaHost)) }
+            .map {
+                BlubberImageSource(
+                    url = it,
+                    isLoadable = BlubberMediaPolicy.isLoadable(it, context.mediaHost),
+                    isOpenable = BlubberMediaPolicy.isOpenable(it),
+                )
+            }
     }
     val appContext = LocalContext.current
     val menuItems = bubbleMenuItems(comment, context, callbacks) {
