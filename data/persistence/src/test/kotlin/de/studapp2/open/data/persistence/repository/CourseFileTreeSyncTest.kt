@@ -64,7 +64,7 @@ class CourseFileTreeSyncTest {
         ],"links":{"next":null}}
     """.trimIndent()
 
-    private fun client(status: HttpStatusCode = HttpStatusCode.OK): JsonApiClient {
+    private fun client(status: HttpStatusCode = HttpStatusCode.OK, next: String = "null"): JsonApiClient {
         val engine = MockEngine { request ->
             requests += request
             val body = when {
@@ -72,7 +72,7 @@ class CourseFileTreeSyncTest {
                 request.url.encodedPath.endsWith("/file-refs") -> fileRefs
                 else -> """{"data":[],"links":{"next":null}}"""
             }
-            respond(body, status, headersOf(HttpHeaders.ContentType, vndApi))
+            respond(body.replace("\"next\":null", "\"next\":$next"), status, headersOf(HttpHeaders.ContentType, vndApi))
         }
         return JsonApiClient(
             "https://hs.example/jsonapi.php/v1",
@@ -130,6 +130,17 @@ class CourseFileTreeSyncTest {
     fun `any other failure is reported and keeps the stored files`() = runTest {
         val dao = mockk<FileDao>(relaxed = true)
         val repository = FileRepositoryImpl(dao, client(HttpStatusCode.InternalServerError), FileTreeSyncSession())
+
+        assertTrue(runCatching { repository.syncCourseFilesPreview("c1", "org", force = true) }.isFailure)
+
+        coVerify(exactly = 0) { dao.reconcileCourseTree(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a list that breaks off early removes no stored files`() = runTest {
+        val dao = mockk<FileDao>(relaxed = true)
+        val elsewhere = client(next = "\"https://other.example.org/jsonapi.php/v1/page2\"")
+        val repository = FileRepositoryImpl(dao, elsewhere, FileTreeSyncSession())
 
         assertTrue(runCatching { repository.syncCourseFilesPreview("c1", "org", force = true) }.isFailure)
 

@@ -122,3 +122,6 @@ class ResponseTooLargeException(val httpStatus: Int) : IOException("Response too
  * session is not valid for this request, so no older state may stand in.
  */
 class RedirectedResponseException(val httpStatus: Int) : IOException("Redirected response status=$httpStatus")
+
+/** A list goes on, but its next page cannot be fetched; what arrived is not the whole list. */
+class IncompleteListException(reason: String) : IOException("Incomplete list: $reason")

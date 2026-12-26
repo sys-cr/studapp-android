@@ -90,6 +90,13 @@ class UserEventsClientTest {
     }
 
     @Test
+    fun `a window that never ends is an error, not a short window`() = runTest {
+        val (events, _) = client { offset -> HttpStatusCode.OK to page(offset, 1, total = 1_000) }
+
+        assertThrows<IncompleteListException> { events.window(route, 0) }
+    }
+
+    @Test
     fun `a switched-off route is thrown with its app-connect code`() = runTest {
         val (events, _) = client {
             HttpStatusCode.NotFound to """{"errors":[{"status":"404","code":"app-connect-feature-off"}]}"""

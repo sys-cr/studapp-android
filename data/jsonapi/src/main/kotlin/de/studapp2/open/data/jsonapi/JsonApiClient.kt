@@ -218,7 +218,7 @@ class JsonApiClient(
         var nextUrl: String? = "$baseUrl$path"
         var pageNumber = 1
 
-        while (nextUrl != null && pageNumber <= MAX_PAGES) {
+        while (nextUrl != null) {
             val response = authedGet(nextUrl!!) {
                 header("Accept", VNDAPI)
                 if (pageNumber == 1) {
@@ -240,9 +240,20 @@ class JsonApiClient(
 
             emit(items)
 
-            nextUrl = envelope.links?.next?.let(::resolveLink)
+            nextUrl = nextPage(envelope, pageNumber)
             pageNumber++
         }
+    }
+
+    /**
+     * The page after [pageNumber], or null after the last one. A list that goes
+     * on where the app cannot follow is an error: callers delete stored rows
+     * that a complete list no longer names.
+     */
+    private fun nextPage(envelope: JsonApiResponse<JsonArray>, pageNumber: Int): String? {
+        val link = envelope.links?.next ?: return null
+        if (pageNumber >= MAX_PAGES) throw IncompleteListException("more than $MAX_PAGES pages")
+        return resolveLink(link) ?: throw IncompleteListException("next page on another origin")
     }
 
     private val baseUri: URI = URI(baseUrl)
@@ -258,7 +269,7 @@ class JsonApiClient(
      * ends in "/jsonapi.php/v1", and concatenating doubled the path into a 404,
      * silently truncating every >1-page list (events, news, inbox) to 30 items.
      *
-     * An absolute link to any other origin yields null and ends the pagination:
+     * An absolute link to any other origin yields null and is not followed:
      * the next request carries the bearer token, which must never leave the
      * configured instance.
      */
@@ -287,7 +298,7 @@ class JsonApiClient(
      * document `included` resources (e.g. `?include=user`). Returns the
      * primary resources and the merged, de-duplicated included resources, so
      * a caller can resolve relationship targets (names, e-mails) without a
-     * second round-trip per item. Capped at [MAX_PAGES] pages as a runaway guard.
+     * second round-trip per item. A list longer than [MAX_PAGES] pages is an error.
      *
      * [stopAfterPage] ends the walk after the page it is given – for a route
      * whose newest rows come first, a page holding nothing the caller does not
@@ -305,7 +316,7 @@ class JsonApiClient(
         val included = LinkedHashMap<String, JsonApiResourceObject>()
         var nextUrl: String? = "$baseUrl$path"
         var pageNumber = 1
-        while (nextUrl != null && pageNumber <= MAX_PAGES) {
+        while (nextUrl != null) {
             val response = authedGet(nextUrl!!) {
                 header("Accept", VNDAPI)
                 if (pageNumber == 1) {
@@ -319,7 +330,7 @@ class JsonApiClient(
             primary.addAll(page)
             envelope.included?.forEach { inc -> included.putIfAbsent("${inc.type}:${inc.id}", inc) }
             if (stopAfterPage?.invoke(page) == true) break
-            nextUrl = envelope.links?.next?.let(::resolveLink)
+            nextUrl = nextPage(envelope, pageNumber)
             pageNumber++
         }
         return primary to included.values.toList()

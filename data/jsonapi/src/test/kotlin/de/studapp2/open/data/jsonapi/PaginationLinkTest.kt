@@ -18,6 +18,7 @@ import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /**
  * Guards the pagination link resolution. Stud.IP returns `links.next` as a
@@ -79,7 +80,7 @@ class PaginationLinkTest {
     }
 
     @Test
-    fun `stops at a next link pointing to another host`() = runTest {
+    fun `a next link pointing to another host is not followed and makes the list incomplete`() = runTest {
         val seen = mutableListOf<String>()
         val engine = MockEngine { request ->
             seen += request.url.host
@@ -90,10 +91,12 @@ class PaginationLinkTest {
             )
         }
 
-        val ids = clientFor(engine).paginate("/users/u/events") { it.id }.toList().flatten()
+        val client = clientFor(engine)
 
-        assertEquals(listOf("p1"), ids)
-        assertEquals(listOf("studip.example.org"), seen)
+        assertThrows<IncompleteListException> { client.paginate("/users/u/events") { it.id }.toList() }
+        assertThrows<IncompleteListException> { client.fetchAllWithIncluded("/users/u/events") }
+
+        assertEquals(setOf("studip.example.org"), seen.toSet())
     }
 
     @Test
@@ -113,7 +116,7 @@ class PaginationLinkTest {
     }
 
     @Test
-    fun `a cyclic next link ends at the page cap`() = runTest {
+    fun `a cyclic next link ends at the page cap with an error`() = runTest {
         var calls = 0
         val engine = MockEngine {
             calls++
@@ -124,7 +127,7 @@ class PaginationLinkTest {
             )
         }
 
-        clientFor(engine).paginate("/users/u/events") { it.id }.toList()
+        assertThrows<IncompleteListException> { clientFor(engine).paginate("/users/u/events") { it.id }.toList() }
 
         assertEquals(500, calls)
     }
