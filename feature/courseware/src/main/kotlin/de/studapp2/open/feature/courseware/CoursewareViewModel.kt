@@ -69,6 +69,7 @@ sealed interface CoursewarePageState {
 data class CoursewareUiState(
     val stack: List<CoursewareDestination> = listOf(CoursewareDestination.Units),
     val units: CoursewareUnitsState = CoursewareUnitsState.Loading,
+    val unitsRefreshing: Boolean = false,
     val tree: CoursewareTree? = null,
     val treeStale: Boolean = false,
     val page: CoursewarePageState = CoursewarePageState.Loading,
@@ -140,7 +141,11 @@ class CoursewareViewModel(
 
     /** Asks for the units again (retry, pull to refresh). */
     fun refreshUnits() {
-        viewModelScope.launch { loadUnits(force = true) }
+        viewModelScope.launch {
+            _state.update { it.copy(unitsRefreshing = true) }
+            loadUnits(force = true)
+            _state.update { it.copy(unitsRefreshing = false) }
+        }
     }
 
     private suspend fun loadUnits(force: Boolean) {

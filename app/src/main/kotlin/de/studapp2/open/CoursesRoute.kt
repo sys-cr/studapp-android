@@ -186,18 +186,20 @@ internal fun CoursesRoute(
     }
 
     coursewareCourseId?.let { courseId ->
-        CoursewareRoute(
-            session = session,
-            organization = organization,
-            courseId = courseId,
-            startUnitId = coursewareUnitId,
-            onClose = {
-                coursewareCourseId = null
-                coursewareUnitId = null
-            },
-            onOpenChatChannel = { threadId -> onOpenChatChannel(courseId, threadId) },
-            modifier = modifier,
-        )
+        PageViewModelScope("courseware-$courseId") {
+            CoursewareRoute(
+                session = session,
+                organization = organization,
+                courseId = courseId,
+                startUnitId = coursewareUnitId,
+                onClose = {
+                    coursewareCourseId = null
+                    coursewareUnitId = null
+                },
+                onOpenChatChannel = { threadId -> onOpenChatChannel(courseId, threadId) },
+                modifier = modifier,
+            )
+        }
         return
     }
 

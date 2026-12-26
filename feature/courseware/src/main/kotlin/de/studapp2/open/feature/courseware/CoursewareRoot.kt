@@ -41,6 +41,7 @@ fun CoursewareRoot(
                 onBack = back,
                 onOpenUnit = viewModel::openUnit,
                 onRetry = viewModel::refreshUnits,
+                isRefreshing = state.unitsRefreshing,
             )
             is CoursewareDestination.Page -> CoursewarePageScreen(
                 state = state,

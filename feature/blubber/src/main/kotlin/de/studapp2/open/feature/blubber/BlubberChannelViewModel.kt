@@ -128,6 +128,7 @@ class BlubberChannelViewModel(
     private var openJob: Job? = null
     private var pollJob: Job? = null
     private var searchJob: Job? = null
+    private var followJob: Job? = null
     private var consecutiveFailures = 0
     private var intervals = BlubberPollIntervals.defaults
     private var currentUserId = ""
@@ -291,9 +292,10 @@ class BlubberChannelViewModel(
 
     /** Turns notifications for this channel on or off. */
     fun toggleFollow() {
+        if (followJob?.isActive == true) return
         val wanted = !_state.value.isFollowed
         _state.update { it.copy(isFollowed = wanted) }
-        viewModelScope.launch {
+        followJob = viewModelScope.launch {
             val stored = suspendCatching { conversationService.setFollowed(wanted, threadId, orgId) }
             if (stored.isFailure) _state.update { it.copy(isFollowed = !wanted, editFailed = true) }
         }
@@ -358,6 +360,7 @@ class BlubberChannelViewModel(
         viewModelScope.launch {
             val removed = commentEditor.delete(comment)
             _state.update { it.copy(editFailed = !removed) }
+            if (removed && _editingComment.value?.id == comment.id) cancelEdit()
             refreshRows()
         }
     }

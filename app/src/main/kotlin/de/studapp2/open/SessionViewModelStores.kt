@@ -4,8 +4,10 @@
 
 package de.studapp2.open
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
@@ -68,6 +70,47 @@ internal fun SessionViewModelScope(session: SessionState, content: @Composable (
         object : ViewModelStoreOwner {
             override val viewModelStore: ViewModelStore = store
         }
+    }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content() }
+}
+
+/**
+ * Holds the models of the pages open right now, each page in a store of its
+ * own. Living in the session's store, they survive rotation and end with the session.
+ */
+internal class PageViewModelStores : ViewModel() {
+    private val stores = mutableMapOf<String, ViewModelStore>()
+
+    /** The store of the page [key]; a new one once the page was closed. */
+    fun storeFor(key: String): ViewModelStore = stores.getOrPut(key) { ViewModelStore() }
+
+    /** The page is gone: its models go too, with everything they hold. */
+    fun close(key: String) {
+        stores.remove(key)?.clear()
+    }
+
+    override fun onCleared() {
+        stores.values.forEach { it.clear() }
+        stores.clear()
+    }
+}
+
+/**
+ * Runs [content] with screen models that live as long as the page [key] is
+ * open. Opened again, the page starts fresh instead of showing what it had.
+ */
+@Composable
+internal fun PageViewModelScope(key: String, content: @Composable () -> Unit) {
+    val stores: PageViewModelStores = viewModel()
+    val activity = LocalActivity.current
+    val owner = remember(stores, key) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore = stores.storeFor(key)
+        }
+    }
+    DisposableEffect(stores, key) {
+        // A rotation also takes the page off the screen, but it stays open.
+        onDispose { if (activity?.isChangingConfigurations != true) stores.close(key) }
     }
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content() }
 }

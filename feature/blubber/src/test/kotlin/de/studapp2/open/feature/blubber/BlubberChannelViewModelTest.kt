@@ -313,6 +313,32 @@ class BlubberChannelViewModelTest {
         assertEquals("u-me", viewModel.state.value.currentUserId)
     }
 
+    @Test
+    fun `deleting the message being edited ends the edit`() = runTest {
+        coEvery { commentEditor.delete(any()) } returns true
+        val viewModel = viewModel()
+        viewModel.beginEdit(comment())
+
+        viewModel.delete(comment())
+
+        assertEquals(null, viewModel.editingComment.value)
+        assertEquals("", viewModel.draft.value)
+    }
+
+    @Test
+    fun `a second tap on the notifications waits for the first`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        coEvery { conversationService.setFollowed(any(), any(), any()) } coAnswers { gate.await() }
+        val viewModel = viewModel()
+
+        viewModel.toggleFollow()
+        viewModel.toggleFollow()
+        gate.complete(Unit)
+
+        coVerify(exactly = 1) { conversationService.setFollowed(true, THREAD, ORG) }
+        assertEquals(true, viewModel.state.value.isFollowed)
+    }
+
     private fun profile(id: String) = UserProfile(
         id = id,
         username = id,
