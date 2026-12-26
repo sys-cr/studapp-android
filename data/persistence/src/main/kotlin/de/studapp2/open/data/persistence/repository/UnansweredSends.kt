@@ -43,7 +43,9 @@ internal class UnansweredSends<T : Any>(private val serverTime: () -> Long) {
         }
 
     private suspend fun deliver(text: T, hasArrived: suspend (Long) -> Boolean, post: suspend () -> Unit): Boolean {
-        val since = open.getOrPut(text) { serverTime() - CLOCK_TOLERANCE_SECONDS }
+        val earlier = open[text]
+        val since = earlier ?: (serverTime() - CLOCK_TOLERANCE_SECONDS)
+        open[text] = since
         try {
             post()
         } catch (error: JsonApiException) {
@@ -51,7 +53,11 @@ internal class UnansweredSends<T : Any>(private val serverTime: () -> Long) {
             open.remove(text)
             throw error
         } catch (error: IOException) {
-            if (error.neverReachedServer()) throw error
+            if (error.neverReachedServer()) {
+                // Only an earlier try can have arrived.
+                if (earlier == null) open.remove(text)
+                throw error
+            }
             return look(text, since, hasArrived) == true
         }
         open.remove(text)
