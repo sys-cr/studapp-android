@@ -70,6 +70,8 @@ import de.studapp2.open.ui.format.LocalizedDateFormat
 import de.studapp2.open.ui.format.rememberDateFormat
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
+import kotlinx.coroutines.flow.first
+import java.util.UUID
 
 /**
  * What the composer shows about its request.
@@ -99,19 +101,12 @@ internal fun LecturerComposer(
 ) {
     val isMassMail = mode == CoursesViewModel.ComposerMode.MassMail
     val draft = remember(editing?.id) { editing?.let(::announcementEditDraft) }
+    val composerId = rememberSaveable(editing?.id) { UUID.randomUUID().toString() }
     val input = rememberSaveable(editing?.id, saver = ComposerInput.saver(draft)) { ComposerInput(draft) }
     val course = resolveCourse(viewModel, courseId)
     val status = composerStatus(viewModel, editing?.id)
 
-    LaunchedEffect(Unit) {
-        viewModel.resetAnnounce()
-        viewModel.resetAnnouncementEdit()
-    }
-    if (editing == null) {
-        ComposerSendConfirmation(viewModel = viewModel, onClose = onClose)
-    } else {
-        ComposerSaveConfirmation(viewModel = viewModel, announcementId = editing.id, onClose = onClose)
-    }
+    ComposerConfirmation(viewModel, composerId, isEdit = editing != null, onClose = onClose)
 
     val labels = composerLabels(isMassMail, isEdit = editing != null)
     val submit = {
@@ -236,30 +231,6 @@ private fun ComposerNote(@StringRes text: Int) {
     )
 }
 
-/**
- * Shows a toast and closes the editor once its changes are saved. Listens to
- * the one-shot event for [announcementId] only.
- */
-@Composable
-private fun ComposerSaveConfirmation(
-    viewModel: CoursesViewModel,
-    announcementId: String,
-    onClose: () -> Unit,
-) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val close by rememberUpdatedState(onClose)
-    LaunchedEffect(viewModel, announcementId) {
-        viewModel.announcementEditDone.collect { done ->
-            if (done.id == announcementId && done.outcome == CoursesViewModel.AnnouncementEditOutcome.Saved) {
-                Toast.makeText(context, resources.getString(R.string.announcement_edit_saved), Toast.LENGTH_SHORT)
-                    .show()
-                close()
-            }
-        }
-    }
-}
-
 /** Resolves the course for the composer from the loaded list, or null. */
 @Composable
 private fun resolveCourse(viewModel: CoursesViewModel, courseId: String): Course? {
@@ -267,14 +238,12 @@ private fun resolveCourse(viewModel: CoursesViewModel, courseId: String): Course
     return (state as? CoursesUiState.Loaded)?.courses?.find { it.id == courseId }
 }
 
-/**
- * Shows the delivery toast and closes the composer once a send succeeds.
- * Listens to the one-shot event, not to a state: only a send this composer
- * started can close it.
- */
+/** Shows a toast and closes the composer [composerId] once its text is sent or, for an [isEdit], saved. */
 @Composable
-private fun ComposerSendConfirmation(
+private fun ComposerConfirmation(
     viewModel: CoursesViewModel,
+    composerId: String,
+    isEdit: Boolean,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -282,17 +251,16 @@ private fun ComposerSendConfirmation(
     // locale or configuration change; the context is only used for the toast.
     val resources = LocalResources.current
     val close by rememberUpdatedState(onClose)
-    LaunchedEffect(viewModel) {
-        viewModel.announceSent.collect { sent ->
-            val count = sent.recipientCount
-            val message = if (count != null) {
-                resources.getQuantityString(R.plurals.course_send_success_count, count, count)
-            } else {
-                resources.getString(R.string.course_send_success)
-            }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            close()
+    LaunchedEffect(viewModel, composerId) {
+        viewModel.openComposer(composerId)
+        val count = viewModel.composerDone.first { it?.composerId == composerId }?.recipientCount
+        val message = when {
+            isEdit -> resources.getString(R.string.announcement_edit_saved)
+            count != null -> resources.getQuantityString(R.plurals.course_send_success_count, count, count)
+            else -> resources.getString(R.string.course_send_success)
         }
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        close()
     }
 }
 

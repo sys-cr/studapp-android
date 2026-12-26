@@ -14,6 +14,7 @@ import de.studapp2.open.core.repository.SemesterRepository
 import de.studapp2.open.feature.courses.CoursesViewModel.AnnouncementEditDone
 import de.studapp2.open.feature.courses.CoursesViewModel.AnnouncementEditOutcome
 import de.studapp2.open.feature.courses.CoursesViewModel.AnnouncementEditState
+import de.studapp2.open.feature.courses.CoursesViewModel.ComposerDone
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -34,6 +35,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -93,12 +95,12 @@ class AnnouncementEditViewModelTest {
         coEvery { announcements.updateAnnouncement("n1", ORG, "Titel", "Text", 99L) } returns
             AnnouncementEditResult.Done
         val vm = viewModel()
-        val heard = listen(vm)
+        vm.openComposer("editor")
 
         vm.saveAnnouncement("n1", "Titel", "Text", 99L)
         advanceUntilIdle()
 
-        assertEquals(listOf(AnnouncementEditDone("n1", AnnouncementEditOutcome.Saved)), heard)
+        assertEquals(ComposerDone("editor"), vm.composerDone.value)
         assertEquals(AnnouncementEditState.Idle, vm.announcementEditState.value)
     }
 
@@ -107,7 +109,7 @@ class AnnouncementEditViewModelTest {
         coEvery { announcements.updateAnnouncement(any(), any(), any(), any(), any()) } returns
             AnnouncementEditResult.Failed(AnnouncementEditError.Forbidden)
         val vm = viewModel()
-        val heard = listen(vm)
+        vm.openComposer("editor")
 
         vm.saveAnnouncement("n1", "Titel", "Text", null)
         advanceUntilIdle()
@@ -116,7 +118,7 @@ class AnnouncementEditViewModelTest {
             AnnouncementEditState.SaveFailed("n1", AnnouncementEditError.Forbidden),
             vm.announcementEditState.value,
         )
-        assertTrue(heard.isEmpty())
+        assertNull(vm.composerDone.value)
     }
 
     @Test
