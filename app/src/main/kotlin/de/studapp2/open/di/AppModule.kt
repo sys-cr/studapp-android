@@ -186,6 +186,7 @@ val appModule = module {
             // Looked up at each refresh, so the app check follows the site's
             // stored discovery; resolved late, the repository is built later.
             organizationOf = { orgId -> scope.get<OrganizationRepository>().getOrganizationById(orgId) },
+            clockOffsetOf = { orgId -> scope.get<JsonApiClientProvider>().clockOffset(orgId) },
         )
     } bind AuthGateway::class
     single<SessionStateRepository> { DataStoreSessionRepository(androidContext()) }

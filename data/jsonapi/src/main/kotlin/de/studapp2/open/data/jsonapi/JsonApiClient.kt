@@ -631,8 +631,10 @@ class JsonApiClient(
         return response
     }
 
+    /** [serverClockOffset] as far as an answer has told it; `null` before. */
     @Volatile
-    private var measuredClockOffset: Long? = null
+    var measuredClockOffset: Long? = null
+        private set
 
     /**
      * How many seconds the server's clock is ahead of the device's (negative

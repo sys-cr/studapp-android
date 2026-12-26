@@ -17,8 +17,14 @@ internal sealed interface RefreshResult {
      * The server rejected the grant for good; [status] is the HTTP status.
      * [refusal] is set when the site refuses the person's app access, `null`
      * when the grant itself is gone (device removed, sign-in revoked or run out).
+     * [clockOffset], with a refused proof only: how many seconds the server's
+     * clock is ahead of the device's.
      */
-    data class Dead(val status: Int, val refusal: AccessRefusal? = null) : RefreshResult
+    data class Dead(
+        val status: Int,
+        val refusal: AccessRefusal? = null,
+        val clockOffset: Long? = null,
+    ) : RefreshResult
 
     /** No verdict: network error, outage page or an answer we cannot read. */
     data object Transient : RefreshResult
@@ -60,7 +66,13 @@ internal class RefreshTokenClient(private val endpoint: TokenEndpoint) {
                 answer.isSuccess -> success(document, nowMs)
 
                 refusal != null || isDeadRefreshResponse(answer.status, answer.body) ->
-                    RefreshResult.Dead(answer.status, refusal)
+                    RefreshResult.Dead(
+                        answer.status,
+                        refusal,
+                        answer.serverTimeMs
+                            ?.takeIf { refusal == AccessRefusal.ATTESTATION_INVALID }
+                            ?.let { (it - nowMs) / MILLIS_PER_SECOND },
+                    )
                 else -> RefreshResult.Transient
             }
         }
@@ -70,6 +82,7 @@ internal class RefreshTokenClient(private val endpoint: TokenEndpoint) {
             return RefreshResult.Success(access, document.text("refresh_token"), document.expiresAtMs(nowMs))
         }
 
+        private const val MILLIS_PER_SECOND = 1_000L
         private val REFUSAL_STATUSES = setOf(400, 401, 403)
     }
 }

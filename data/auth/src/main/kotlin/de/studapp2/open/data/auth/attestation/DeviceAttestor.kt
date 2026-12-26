@@ -53,11 +53,13 @@ interface KnownDeviceKeys {
  * two at once can take it away.
  *
  * @param fetchChallenge the request to the site's challenge endpoint; returns the challenge text.
+ * @param clockOffsetOf by how many seconds the site's clock is ahead, if known.
  */
 class DeviceAttestor(
     private val keys: DeviceKeyProvider,
     private val known: KnownDeviceKeys,
     private val fetchChallenge: suspend (url: String) -> String,
+    private val clockOffsetOf: (orgId: String) -> Long? = { null },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** Keys of requests still under way; a sign-out meanwhile leaves them alone. */
@@ -111,16 +113,18 @@ class DeviceAttestor(
      * The signature of a refresh with the site's key, or under `observe` a new
      * key. Null when the key cannot sign right now but the site insists on the
      * signature: the refresh has to wait, as the site would end the sign-in.
+     * The site compares the signed time with its own clock, [clockOffset] seconds ahead.
      */
     suspend fun refreshFields(
         orgId: String,
         clientId: String,
         refreshToken: String,
         attestation: OrganizationAttestation?,
+        clockOffset: Long = clockOffset(orgId),
     ): AttestationFields? {
         attestation ?: return AttestationFields.NONE
         val key = known.deviceKey(orgId) ?: return withoutKey(orgId, attestation)
-        val time = now() / MILLIS_PER_SECOND
+        val time = now() / MILLIS_PER_SECOND + clockOffset
         val signature = try {
             keys.sign(key, message(clientId, refreshToken, time))
         } catch (e: GeneralSecurityException) {
@@ -145,6 +149,9 @@ class DeviceAttestor(
             newKey = null,
         )
     }
+
+    /** By how many seconds the site's clock is ahead; zero while it is not known. */
+    fun clockOffset(orgId: String): Long = clockOffsetOf(orgId) ?: 0
 
     private suspend fun withoutKey(orgId: String, attestation: OrganizationAttestation): AttestationFields =
         if (attestation.isObserve) attestationFields(orgId, attestation) else AttestationFields.NONE
