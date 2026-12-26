@@ -98,6 +98,9 @@ interface BlubberOutboxRepository {
     /** Inserts or replaces an item. */
     suspend fun save(item: BlubberOutboxItem)
 
+    /** Replaces an item still queued; false when it was removed meanwhile, which stays so. */
+    suspend fun update(item: BlubberOutboxItem): Boolean
+
     /** Every queued item of an institution, oldest first. */
     suspend fun all(orgId: String): List<BlubberOutboxItem>
 

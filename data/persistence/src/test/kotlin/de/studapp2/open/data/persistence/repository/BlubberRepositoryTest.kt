@@ -14,6 +14,8 @@ import de.studapp2.open.data.persistence.AppDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,6 +72,19 @@ class BlubberRepositoryTest {
         assertEquals(emptyList<BlubberOutboxItem>(), outbox.all(ORG))
         assertEquals(0, comments.count("t2", ORG))
         assertEquals(emptyList<BlubberThread>(), threads.all(ORG))
+    }
+
+    @Test
+    fun anUpdateChangesAQueuedMessageButBringsNoDiscardedOneBack() = runBlocking {
+        seed("t1", ORG)
+        val queued = outbox.all(ORG).single()
+
+        assertTrue(outbox.update(queued.copy(state = BlubberOutboxState.Sending)))
+        assertEquals(BlubberOutboxState.Sending, outbox.all(ORG).single().state)
+
+        outbox.remove(queued.id, ORG)
+        assertFalse(outbox.update(queued))
+        assertEquals(emptyList<BlubberOutboxItem>(), outbox.all(ORG))
     }
 
     private suspend fun seed(id: String, orgId: String) {

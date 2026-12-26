@@ -9,6 +9,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import de.studapp2.open.data.persistence.entity.BlubberCommentEntity
 import de.studapp2.open.data.persistence.entity.BlubberOutboxEntity
 import de.studapp2.open.data.persistence.entity.BlubberThreadEntity
@@ -150,6 +151,10 @@ interface BlubberOutboxDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: BlubberOutboxEntity)
+
+    /** The number of rows changed: 0 when the item is gone. */
+    @Update
+    suspend fun update(item: BlubberOutboxEntity): Int
 
     @Query("DELETE FROM blubber_outbox WHERE id = :id AND orgId = :orgId")
     suspend fun delete(id: String, orgId: String)

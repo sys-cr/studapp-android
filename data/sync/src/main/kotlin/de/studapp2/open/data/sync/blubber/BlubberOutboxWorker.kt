@@ -68,10 +68,11 @@ class BlubberOutboxWorker(
         return item
     }
 
-    /** Makes a rejected message due again. */
+    /** Makes a rejected message due again; one that is on its way already stays so. */
     suspend fun retry(id: String, orgId: String) {
         val item = outboxRepository.all(orgId).firstOrNull { it.id == id } ?: return
-        outboxRepository.save(item.copy(state = BlubberOutboxState.Pending(now())))
+        if (item.state == BlubberOutboxState.Sending) return
+        outboxRepository.update(item.copy(state = BlubberOutboxState.Pending(now())))
     }
 
     /** Drops a message for good. */
@@ -95,7 +96,7 @@ class BlubberOutboxWorker(
             beforeSave()
             if (!keepsOnlyOwn(orgId)) return
             BlubberOutboxPolicy.recoverInterrupted(outboxRepository.all(orgId), now()).forEach {
-                outboxRepository.save(it)
+                outboxRepository.update(it)
             }
             while (true) {
                 val next = BlubberOutboxPolicy.nextToSend(outboxRepository.all(orgId), now()) ?: return
@@ -123,7 +124,8 @@ class BlubberOutboxWorker(
 
     /** One attempt; true when the server rejected the message for good. */
     private suspend fun deliver(item: BlubberOutboxItem): Boolean {
-        outboxRepository.save(item.copy(state = BlubberOutboxState.Sending))
+        val stillQueued = outboxRepository.update(item.copy(state = BlubberOutboxState.Sending))
+        if (!stillQueued) return false
         return try {
             if (item.attempt > 0 && adoptDuplicate(item)) return false
             val comment = post(item)
@@ -180,7 +182,7 @@ class BlubberOutboxWorker(
     /** Keeps later identical messages still queued from adopting [commentId] as theirs. */
     private suspend fun claim(item: BlubberOutboxItem, commentId: String) {
         BlubberOutboxPolicy.claim(item, commentId, outboxRepository.allInThread(item.threadId, item.orgId))
-            .forEach { outboxRepository.save(it) }
+            .forEach { outboxRepository.update(it) }
     }
 
     private suspend fun post(item: BlubberOutboxItem): BlubberComment? = client.postForResource(
@@ -192,8 +194,7 @@ class BlubberOutboxWorker(
     private suspend fun fail(item: BlubberOutboxItem, status: Int?): Boolean {
         val sending = item.copy(state = BlubberOutboxState.Sending)
         val after = BlubberOutboxPolicy.afterFailure(sending, status, now(), jitter())
-        outboxRepository.save(after)
-        return after.state is BlubberOutboxState.Failed
+        return outboxRepository.update(after) && after.state is BlubberOutboxState.Failed
     }
 
     private companion object {

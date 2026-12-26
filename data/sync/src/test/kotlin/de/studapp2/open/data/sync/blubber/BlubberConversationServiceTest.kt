@@ -11,9 +11,9 @@ import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
 import de.studapp2.open.data.jsonapi.JsonApiResourceObject
+import de.studapp2.open.data.persistence.toBlubberThread
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -168,7 +168,7 @@ class BlubberConversationServiceTest {
 
     @Test
     fun `only a new and untouched chat of one's own is taken for the lost one`() = runTest {
-        threads.upsertAll(listOf(mockk(relaxed = true) { every { id } returns "known" }))
+        threads.upsertAll(listOf(checkNotNull(threadResource("known").toBlubberThread(ORG))))
         givenCreation { throw SocketTimeoutException("timeout") }
         val first = service.startPrivateChat(draft, ORG) as BlubberStartResult.Incomplete
         givenOwnChats(
@@ -222,7 +222,7 @@ class BlubberConversationServiceTest {
             throw SocketTimeoutException("timeout")
         }
 
-        service.startPrivateChat(draft, ORG)
+        assertEquals(BlubberStartResult.Removed, service.startPrivateChat(draft, ORG))
 
         assertNull(service.unfinishedChat(ORG))
     }
@@ -236,7 +236,7 @@ class BlubberConversationServiceTest {
 
         val result = service.startPrivateChat(draft, ORG)
 
-        assertTrue(result is BlubberStartResult.Incomplete)
+        assertEquals(BlubberStartResult.Removed, result)
         assertNull(service.unfinishedChat(ORG))
         coVerify(exactly = 0) { client.writeRelationship(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.postForResource<BlubberComment>(COMMENTS, any(), any()) }

@@ -114,6 +114,8 @@ class BlubberOutboxRepositoryImpl(private val dao: BlubberOutboxDao) : BlubberOu
         dao.insert(item.toEntity())
     }
 
+    override suspend fun update(item: BlubberOutboxItem): Boolean = dao.update(item.toEntity()) > 0
+
     override suspend fun all(orgId: String): List<BlubberOutboxItem> {
         val stored = dao.getForOrg(orgId)
         return stored.mapNotNull { it.toDomainOrNull() }

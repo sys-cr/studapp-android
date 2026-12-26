@@ -84,7 +84,10 @@ class BlubberNewChatViewModel(
     /** Empties the form when its draft went with the Blubber tile, which this model outlives. */
     private suspend fun forgetIfRemoved() {
         val isRemoved = conversationService.unfinishedChat(orgId) == null
-        if (!isRemoved || _state.value.isSending) return
+        if (isRemoved && !_state.value.isSending) startAnew()
+    }
+
+    private fun startAnew() {
         draft = null
         _state.value = BlubberNewChatUiState()
     }
@@ -198,6 +201,7 @@ class BlubberNewChatViewModel(
                     draft = result.draft
                     _state.value = _state.value.continuing(result.draft)
                 }
+                BlubberStartResult.Removed -> startAnew()
             }
         }
     }
@@ -217,8 +221,7 @@ class BlubberNewChatViewModel(
     fun discard() {
         if (_state.value.isSending) return
         searchJob?.cancel()
-        draft = null
-        _state.value = BlubberNewChatUiState()
+        startAnew()
         viewModelScope.launch { conversationService.discardUnfinishedChat(orgId) }
     }
 

@@ -73,6 +73,48 @@ class BlubberOutboxWorkerTest {
     }
 
     @Test
+    fun `a message discarded while it is on its way does not come back`() = runTest {
+        var queued = ""
+        coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } coAnswers {
+            worker.discard(queued, ORG)
+            throw SocketTimeoutException("timeout")
+        }
+
+        queued = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo").id
+        worker.drain(ORG)
+
+        assertTrue(outbox.all(ORG).isEmpty())
+    }
+
+    @Test
+    fun `a retry leaves a message alone that is on its way`() = runTest {
+        var queued = ""
+        coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } coAnswers {
+            worker.retry(queued, ORG)
+            assertEquals(BlubberOutboxState.Sending, outbox.items.getValue(queued).state)
+            throw JsonApiException(422, listOf())
+        }
+
+        queued = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo").id
+        worker.drain(ORG)
+
+        assertEquals(BlubberOutboxState.Failed(422), outbox.items.getValue(queued).state)
+    }
+
+    @Test
+    fun `messages of another site stay where they are`() = runTest {
+        coEvery {
+            client.postForResource<BlubberComment>(any(), any(), any())
+        } returns comment("server-1", START + 1)
+        val other = worker.enqueue(THREAD, "other", authorId = "u-me", content = "Hallo")
+
+        worker.drain(ORG)
+
+        assertEquals(listOf(other), outbox.all("other"))
+        coVerify(exactly = 0) { client.postForResource<BlubberComment>(any(), any(), any()) }
+    }
+
+    @Test
     fun `a retry does not post a message the channel already holds`() = runTest {
         coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } throws JsonApiException(503, listOf())
         val queued = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")

@@ -176,6 +176,17 @@ class BlubberFaultToleranceTest {
     // MARK: cancellation
 
     @Test
+    fun `an edit or delete cut off before its answer puts the message back`() = runTest {
+        val own = comments.stored.getValue("c1")
+        val before = snapshot()
+
+        assertCancellationPropagates { client -> BlubberCommentEditor(client, comments).edit(own, "Neu") }
+        assertCancellationPropagates { client -> BlubberCommentEditor(client, comments).delete(own) }
+
+        assertEquals(before, snapshot())
+    }
+
+    @Test
     fun `a cancelled channel sync is not reported as a failure`() = runTest {
         assertCancellationPropagates { client ->
             BlubberSyncService(client, threads, comments) { START }.syncChannel(THREAD, ORG, BlubberSyncTrigger.Open)

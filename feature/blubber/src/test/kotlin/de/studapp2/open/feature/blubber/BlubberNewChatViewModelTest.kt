@@ -196,6 +196,19 @@ class BlubberNewChatViewModelTest {
     }
 
     @Test
+    fun `an attempt whose draft was removed leaves an empty form, not one to continue`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished
+        coEvery { conversations.startPrivateChat(any(), ORG) } returns BlubberStartResult.Removed
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.start()
+        advanceUntilIdle()
+
+        assertEquals(BlubberNewChatUiState(), viewModel.state.value)
+    }
+
+    @Test
     fun `a chat already being written is not replaced by the unfinished one`() = runTest {
         coEvery { conversations.unfinishedChat(ORG) } returns unfinished
         val viewModel = viewModel()
