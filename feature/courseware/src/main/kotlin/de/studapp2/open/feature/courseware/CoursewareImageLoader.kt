@@ -7,7 +7,6 @@ package de.studapp2.open.feature.courseware
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.courseware.CoursewareRepository
 import de.studapp2.open.core.domain.courseware.CoursewareResult
 import de.studapp2.open.core.repository.FileRepository
@@ -51,20 +50,7 @@ class CoursewareImageLoader(
             val image = info.mimeType?.startsWith("image/") != false
             if (!info.isDownloadable || !image || info.size > MAX_BYTES) return@withPermit null
             val buffer = LimitedBuffer(MAX_BYTES)
-            val file = FileRef(
-                id = info.id,
-                name = info.name,
-                description = null,
-                mimeType = info.mimeType,
-                size = info.size,
-                mkdate = info.changedAt,
-                chdate = info.changedAt,
-                folderId = "",
-                courseId = null,
-                downloadUrl = null,
-                isDownloadable = true,
-                orgId = "",
-            )
+            val file = info.toFileRef(courseId = null, orgId = "")
             if (!files.downloadContent(file) { buffer }) return@withPermit null
             withContext(Dispatchers.Default) { decode(buffer.bytes(), maxWidthPx) }
                 ?.also { memory.put(key(fileId, maxWidthPx), it) }

@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import de.studapp2.open.ui.components.StudAppMenuItem
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.components.bottomBarPadding
+import de.studapp2.open.ui.files.FileRefSaver
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import kotlinx.coroutines.flow.flowOf
@@ -86,7 +88,8 @@ fun FolderScreen(
     val uploadError by viewModel.uploadError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val handler = rememberFileHandler(viewModel, snackbarHostState)
-    var preview by remember { mutableStateOf<FileRef?>(null) }
+    RefreshFailureNotice(viewModel, snackbarHostState)
+    var preview by rememberSaveable(stateSaver = FileRefSaver) { mutableStateOf<FileRef?>(null) }
     if (uploadError) UploadErrorDialog(onDismiss = viewModel::clearUploadError)
     preview?.let { FilePreviewSheet(file = it, handler = handler, onDismiss = { preview = null }) }
 
@@ -97,7 +100,7 @@ fun FolderScreen(
     // Scan to folder: pages photographed with the system camera, bound into one PDF
     // or read as text, and fed straight into the upload path, as on iOS.
     val capture = rememberDocumentCapture(scope) { scan ->
-        if (folderId != null) viewModel.uploadFromUri(scan, context.contentResolver, folderId, courseId)
+        if (folderId != null) viewModel.uploadScan(scan, context.contentResolver, folderId, courseId)
     }
     DocumentCaptureDialog(capture)
 

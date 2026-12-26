@@ -93,6 +93,19 @@ class DocumentCaptureTest {
         assertEquals(1, handed.size)
     }
 
+    @Test
+    fun recognisedTextAndARunningRecognitionSurviveARecreatedScreen() {
+        val page = photo("page-1.jpg").path
+
+        val recognised = DocumentCapture.restored(context, listOf("", "", "Text", page))
+        assertEquals(CapturePhase.Recognised("Text"), recognised.phase)
+        assertEquals(listOf("", "", "Text", page), recognised.saveState())
+
+        val reading = DocumentCapture.restored(context, listOf("", "reading", "", page))
+        assertEquals(CapturePhase.Recognising, reading.phase)
+        assertEquals(listOf("", "reading", "", page), reading.saveState())
+    }
+
     private fun DocumentCapture.finishAndWait() = runBlocking {
         scope = CoroutineScope(coroutineContext)
         finish()

@@ -28,10 +28,10 @@ import de.studapp2.open.data.auth.IcalKeyStore
 import de.studapp2.open.data.auth.TokenStorage
 import de.studapp2.open.data.persistence.AppDatabase
 import de.studapp2.open.di.appModule
-import de.studapp2.open.feature.files.FILES_OPEN_CACHE_DIR
 import de.studapp2.open.feature.files.SCAN_CACHE_DIR
 import de.studapp2.open.news.NewsNotifier
 import de.studapp2.open.reminders.SessionReminderScheduler
+import de.studapp2.open.ui.files.FILES_OPEN_CACHE_DIR
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After

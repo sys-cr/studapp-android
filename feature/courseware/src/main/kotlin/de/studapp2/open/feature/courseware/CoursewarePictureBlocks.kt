@@ -62,11 +62,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -141,7 +143,11 @@ private const val PLACEHOLDER_RATIO = 4f / 3f
 @Composable
 internal fun ChartBlock(block: CoursewareBlock.Chart) {
     val colors = studAppColors()
-    val label = stringResource(R.string.courseware_chart_label, block.heading)
+    val label = if (block.heading.isEmpty()) {
+        stringResource(R.string.courseware_type_chart)
+    } else {
+        stringResource(R.string.courseware_chart_label, block.heading)
+    }
     val summary = block.entries.joinToString(", ") { "${it.label}: ${formatValue(it.value)}" }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         if (block.heading.isNotEmpty()) {
@@ -461,6 +467,7 @@ internal fun ComparisonBlock(block: CoursewareBlock.Comparison, handlers: BlockH
             .clearAndSetSemantics {
                 contentDescription = label
                 stateDescription = value
+                progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f)
                 setProgress { target ->
                     share = target.coerceIn(0f, 1f)
                     true

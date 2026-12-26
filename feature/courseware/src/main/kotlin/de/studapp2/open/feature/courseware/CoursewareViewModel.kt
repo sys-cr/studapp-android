@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.courseware.CoursewareElement
 import de.studapp2.open.core.domain.courseware.CoursewareFailure
-import de.studapp2.open.core.domain.courseware.CoursewareFileInfo
 import de.studapp2.open.core.domain.courseware.CoursewareFileKind
 import de.studapp2.open.core.domain.courseware.CoursewarePage
 import de.studapp2.open.core.domain.courseware.CoursewarePurpose
@@ -108,6 +107,8 @@ sealed interface CoursewareFileCheck {
  *
  * @param images Loads internal pictures (in memory only).
  * @param isMetered Whether the active network is metered (asked per file).
+ * @param startUnitId The course's only unit, opened without the unit list before it.
+ * @param lastPage The page that was open when the system ended the app.
  */
 class CoursewareViewModel(
     private val repository: CoursewareRepository,
@@ -117,6 +118,7 @@ class CoursewareViewModel(
     val images: CoursewareImageLoader,
     private val isMetered: () -> Boolean,
     startUnitId: String? = null,
+    lastPage: CoursewareDestination.Page? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CoursewareUiState())
 
@@ -129,9 +131,11 @@ class CoursewareViewModel(
     init {
         viewModelScope.launch {
             loadUnits(force = false)
-            // Opened straight into its only unit: back leaves Courseware instead of showing a one-row list.
-            startUnitId?.let(::unitById)?.let { unit ->
-                _state.update { it.copy(stack = listOf(CoursewareDestination.Page(unit.id, unit.rootId))) }
+            val start = lastPage ?: startUnitId?.let(::unitById)?.let { CoursewareDestination.Page(it.id, it.rootId) }
+            if (start != null && unitById(start.unitId) != null) {
+                // Opened straight into its only unit: back leaves Courseware instead of showing a one-row list.
+                val before = if (startUnitId == null) listOf(CoursewareDestination.Units) else emptyList()
+                _state.update { it.copy(stack = before + start) }
                 loadCurrent()
             }
         }
@@ -252,12 +256,26 @@ class CoursewareViewModel(
             _state.update { it.copy(page = blocked) }
             return
         }
-        val page = when (val result = repository.page(elementId)) {
+        val result = repository.page(elementId)
+        val page = when (result) {
             is CoursewareResult.Fresh -> pageState(result.value, stale = false)
             is CoursewareResult.Stale -> pageState(result.value, stale = true)
             is CoursewareResult.Failed -> failedPage(result.failure)
         }
         _state.update { it.copy(page = page) }
+        // The page is gone; the tree may have changed with it.
+        if (page == CoursewarePageState.Gone) reloadTree(tree.unitId)
+    }
+
+    /** Asks for the tree again beside a page that is gone; the page's own message stays. */
+    private suspend fun reloadTree(unitId: String) {
+        loadedTreeUnit = null
+        val unit = unitById(unitId) ?: return
+        when (val result = repository.tree(unit)) {
+            is CoursewareResult.Fresh -> setTree(unitId, result.value, stale = false)
+            is CoursewareResult.Stale -> setTree(unitId, result.value, stale = true)
+            is CoursewareResult.Failed -> _state.update { it.copy(tree = null) }
+        }
     }
 
     private fun lockedOrTask(element: CoursewareElement): CoursewarePageState? = when {
@@ -269,13 +287,8 @@ class CoursewareViewModel(
     private fun pageState(page: CoursewarePage, stale: Boolean): CoursewarePageState =
         lockedOrTask(page.element) ?: CoursewarePageState.Loaded(page, stale)
 
-    private fun failedPage(failure: CoursewareFailure): CoursewarePageState {
-        if (!failure.withdrawsAccess) return CoursewarePageState.Failed(failure)
-        // The page is gone; the tree may have changed with it.
-        loadedTreeUnit = null
-        _state.value.unit?.let { unit -> viewModelScope.launch { treeFor(unit) } }
-        return CoursewarePageState.Gone
-    }
+    private fun failedPage(failure: CoursewareFailure): CoursewarePageState =
+        if (failure.withdrawsAccess) CoursewarePageState.Gone else CoursewarePageState.Failed(failure)
 
     // ── Web ─────────────────────────────────────────────────────────────────
 
@@ -305,8 +318,8 @@ class CoursewareViewModel(
         return when {
             !info.isDownloadable -> CoursewareFileCheck.Unavailable
             kind.isMedia && info.size > MEDIA_LIMIT -> CoursewareFileCheck.TooLarge
-            info.size >= CONFIRM_FROM && isMetered() -> CoursewareFileCheck.Confirm(fileRef(info))
-            else -> CoursewareFileCheck.Ready(fileRef(info))
+            info.size >= CONFIRM_FROM && isMetered() -> CoursewareFileCheck.Confirm(info.toFileRef(courseId, orgId))
+            else -> CoursewareFileCheck.Ready(info.toFileRef(courseId, orgId))
         }
     }
 
@@ -319,21 +332,6 @@ class CoursewareViewModel(
     /** Streams [file] into the sink through the authenticated file route. */
     suspend fun download(file: FileRef, openSink: (String) -> OutputStream): Boolean =
         files.downloadContent(file, openSink)
-
-    private fun fileRef(info: CoursewareFileInfo) = FileRef(
-        id = info.id,
-        name = info.name,
-        description = null,
-        mimeType = info.mimeType,
-        size = info.size,
-        mkdate = info.changedAt,
-        chdate = info.changedAt,
-        folderId = "",
-        courseId = courseId,
-        downloadUrl = null,
-        isDownloadable = info.isDownloadable,
-        orgId = orgId,
-    )
 
     companion object {
         /** Largest audio or video the app loads (150 MB). */

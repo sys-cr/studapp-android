@@ -188,8 +188,9 @@ internal object StorageInventory {
             retention = Retention.WIPED,
             reason = "course files, also those opened from Courseware blocks",
             declaredAt = listOf(
-                Declaration(feature("files", "FileHandler.kt"), StorageApi.CACHE_DIR),
-                Declaration(feature("courseware", "CoursewareFileOpener.kt"), StorageApi.CACHE_DIR),
+                Declaration("ui/src/main/kotlin/de/studapp2/open/ui/files/ViewedFiles.kt", StorageApi.CACHE_DIR),
+                // Deletes copies more than a day old here and in cache/scan.
+                Declaration(feature("files", "InterruptedDownloads.kt"), StorageApi.CACHE_DIR),
             ),
         ),
         StorageLocation(

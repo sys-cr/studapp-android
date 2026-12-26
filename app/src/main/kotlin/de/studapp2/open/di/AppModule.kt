@@ -118,6 +118,7 @@ import de.studapp2.open.feature.blubber.BlubberStores
 import de.studapp2.open.feature.catalogue.CatalogueViewModel
 import de.studapp2.open.feature.courses.CoursesViewModel
 import de.studapp2.open.feature.courseware.CoursewareCardViewModel
+import de.studapp2.open.feature.courseware.CoursewareDestination
 import de.studapp2.open.feature.courseware.CoursewareImageLoader
 import de.studapp2.open.feature.courseware.CoursewareViewModel
 import de.studapp2.open.feature.courseware.isActiveNetworkMetered
@@ -661,6 +662,7 @@ val appModule = module {
             images = CoursewareImageLoader(repository, files),
             isMetered = { isActiveNetworkMetered(androidContext()) },
             startUnitId = params.values.getOrNull(3) as? String,
+            lastPage = params.values.getOrNull(4) as? CoursewareDestination.Page,
         )
     }
 

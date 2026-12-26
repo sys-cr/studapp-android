@@ -39,6 +39,7 @@ import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.components.bottomBarPadding
+import de.studapp2.open.ui.files.FileRefSaver
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import kotlinx.coroutines.flow.Flow
@@ -82,7 +83,7 @@ fun RecentFilesScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var selected by rememberSaveable { mutableStateOf<RecentSection?>(null) }
     val handler = rememberFileHandler(viewModel, snackbarHostState)
-    var preview by remember { mutableStateOf<FileRef?>(null) }
+    var preview by rememberSaveable(stateSaver = FileRefSaver) { mutableStateOf<FileRef?>(null) }
     preview?.let { FilePreviewSheet(file = it, handler = handler, onDismiss = { preview = null }) }
     val onFile = FileCallbacks(onOpen = { preview = it }, onSave = { handler.save(it) })
 

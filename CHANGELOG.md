@@ -290,6 +290,20 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Stud.IP öffnen“ öffnet nur noch einen Tab.
 - Vor „Hochschule wechseln“ sagt die App nun, dass sie dabei alle lokalen Daten
   dieser Hochschule löscht.
+- Dateien: Findet die Suche nichts, steht dort „Keine Treffer“ statt „Noch keine
+  Dateien“. „Meine Dateien“ bleibt erreichbar, wenn die Dateien deiner
+  Veranstaltungen nicht laden, und ein fehlgeschlagenes Aktualisieren sagt die
+  App.
+- Dateien: Scheitert ein Hochladen oder eine Vorschau, nennt die App die
+  möglichen Gründe statt immer einen Netzwerkfehler. Die Fortschrittsanzeige
+  bleibt, bis die letzte von zwei Dateien hochgeladen ist.
+- Drehst du das Gerät, bleiben die Dateivorschau, der erkannte Text eines Scans
+  und ausgeklappte Abschnitte in Courseware offen. Courseware öffnet die zuletzt
+  gelesene Seite wieder, wenn Android die App zwischendurch beendet hat.
+- Kopien, die zum Ansehen einer Datei oder beim Scannen entstehen, löscht die
+  App nach spätestens einem Tag beim nächsten Start.
+- Den Vorher-nachher-Vergleich in Courseware kannst du nun auch mit TalkBack
+  verschieben.
 
 ## [1.0.3] – 2026-11-08
 
@@ -771,6 +785,19 @@ project follows [Semantic Versioning](https://semver.org/).
   Stud.IP” opens one tab only.
 - Before “Switch university” the app now says that this deletes all local data
   of the current university.
+- Files: a search without a match says “No results” instead of “No files yet”.
+  “My files” stays within reach when the files of your courses do not load, and
+  the app says when a refresh failed.
+- Files: when an upload or a preview fails, the app names the possible reasons
+  instead of always a network error. The progress bar stays until the last of
+  two files is uploaded.
+- When you turn the device, the file preview, the recognised text of a scan and
+  expanded sections in Courseware stay open. Courseware reopens the page you
+  were reading if Android ended the app meanwhile.
+- Copies made for viewing a file or while scanning are deleted at the next start
+  once they are a day old.
+- The before and after comparison in Courseware can now be moved with TalkBack
+  as well.
 
 ### [1.0.3] – 2026-11-08
 

@@ -5,10 +5,8 @@
 package de.studapp2.open.feature.courseware
 
 import android.content.Context
-import android.content.Intent
 import android.net.ConnectivityManager
 import android.text.format.Formatter
-import android.webkit.MimeTypeMap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -20,15 +18,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.FileProvider
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.courseware.CoursewareFileKind
 import de.studapp2.open.core.util.RunningKeys
+import de.studapp2.open.ui.files.FileRefSaver
+import de.studapp2.open.ui.files.fetchForViewing
+import de.studapp2.open.ui.files.viewFile
 import kotlinx.coroutines.launch
-import java.io.File
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -54,7 +54,8 @@ internal fun rememberCoursewareFileOpener(
     // A second tap neither asks nor downloads again while the first one is on its way.
     val checks = remember { RunningKeys() }
     val downloads = remember { RunningKeys() }
-    var pending by remember { mutableStateOf<Pair<FileRef, CoursewareFileKind?>?>(null) }
+    var pending by rememberSaveable(stateSaver = FileRefSaver) { mutableStateOf<FileRef?>(null) }
+    var pendingKind by rememberSaveable { mutableStateOf<CoursewareFileKind?>(null) }
     val messages = FileMessages(
         loading = stringResource(R.string.courseware_file_loading),
         failed = stringResource(R.string.courseware_file_failed),
@@ -75,13 +76,13 @@ internal fun rememberCoursewareFileOpener(
         }
     }
 
-    pending?.let { (file, kind) ->
+    pending?.let { file ->
         LargeFileDialog(
             name = file.name,
             size = Formatter.formatShortFileSize(context, file.size),
             onConfirm = {
                 pending = null
-                download(file, kind)
+                download(file, pendingKind)
             },
             onDismiss = { pending = null },
         )
@@ -91,7 +92,10 @@ internal fun rememberCoursewareFileOpener(
         scope.launch {
             when (val check = checks.runOnce(fileId) { viewModel.checkFile(fileId, kind) }) {
                 is CoursewareFileCheck.Ready -> download(check.file, kind)
-                is CoursewareFileCheck.Confirm -> pending = check.file to kind
+                is CoursewareFileCheck.Confirm -> {
+                    pending = check.file
+                    pendingKind = kind
+                }
                 else -> snackbar.report(check, messages, onOpenWeb)
             }
         }
@@ -156,23 +160,12 @@ private suspend fun downloadAndOpen(
     kind: CoursewareFileKind?,
 ): FileOutcome {
     val media = kind == CoursewareFileKind.Audio || kind == CoursewareFileKind.Video
-    var target: File? = null
-    val ok = viewModel.download(file) { name ->
-        val dir = File(context.cacheDir, "$OPEN_DIR/${file.id.replace(UNSAFE_ID, "_")}").apply { mkdirs() }
-        val stream = File(dir, name).also { target = it }.outputStream()
-        if (media) CappedStream(stream, CoursewareViewModel.MEDIA_LIMIT) else stream
-    }
-    val downloaded = target
-    if (!ok || downloaded == null) {
-        downloaded?.delete()
-        return FileOutcome.Failed
-    }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", downloaded)
-    val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, mimeTypeFor(downloaded.name))
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    return runCatching { context.startActivity(intent) }
-        .fold(onSuccess = { FileOutcome.Opened }, onFailure = { FileOutcome.NoViewer })
+    val downloaded = context.fetchForViewing(file.id) { openSink ->
+        viewModel.download(file) { name ->
+            if (media) CappedStream(openSink(name), CoursewareViewModel.MEDIA_LIMIT) else openSink(name)
+        }
+    } ?: return FileOutcome.Failed
+    return if (context.viewFile(downloaded)) FileOutcome.Opened else FileOutcome.NoViewer
 }
 
 /** Fails the transfer once more than [limit] bytes arrive, whatever the metadata said. */
@@ -191,17 +184,7 @@ private class CappedStream(out: OutputStream, private val limit: Long) : FilterO
     }
 }
 
-/** MIME type from the file extension; never from the server. */
-private fun mimeTypeFor(fileName: String): String {
-    val extension = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
-}
-
 /** Whether the active network is metered; unknown counts as metered, so the person is asked. */
 fun isActiveNetworkMetered(context: Context): Boolean = runCatching {
     context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 }.getOrDefault(true)
-
-/** Same directory as the files area: the copies handed to a viewer, wiped with the session. */
-private const val OPEN_DIR = "files_open"
-private val UNSAFE_ID = Regex("[^A-Za-z0-9._-]")
