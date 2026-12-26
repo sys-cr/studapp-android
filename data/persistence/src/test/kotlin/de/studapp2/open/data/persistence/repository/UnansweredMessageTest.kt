@@ -108,6 +108,26 @@ class UnansweredMessageTest {
     }
 
     @Test
+    fun `without a connection the second try is a plain failure too`() = runTest {
+        onPost = { throw UnknownHostException("offline") }
+        listed = null
+        assertEquals(MessageSendResult.Failed, send())
+        assertEquals(MessageSendResult.Failed, send())
+    }
+
+    @Test
+    fun `a missing connection does not forget an earlier lost answer`() = runTest {
+        onPost = { throw SocketTimeoutException("timeout") }
+        assertEquals(MessageSendResult.Unconfirmed, send())
+        onPost = { throw UnknownHostException("offline") }
+        assertEquals(MessageSendResult.Failed, send())
+
+        listed = outbox("Hallo", "u1")
+        assertEquals(MessageSendResult.Sent, send())
+        assertEquals(2, posts)
+    }
+
+    @Test
     fun `the same message sent twice on purpose goes out twice`() = runTest {
         listed = outbox("Hallo", "u1")
 
