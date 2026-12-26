@@ -33,12 +33,25 @@ Datenschutzerklärung der Hochschule.
 | Punkt | Wert |
 |---|---|
 | Stud.IP-Version | 6.0 oder neuer |
+| Version von `app-connect` | 1.3.1 oder neuer empfohlen, siehe unten |
 | Redirect-URI der App | `de.studapp2.open:/oauth2/callback` |
 | Transport | HTTPS; TLS 1.3 empfohlen, TLS 1.2 Mindestversion |
 | Android-Version | Android 13 (API 33) oder neuer |
 
 Die Feature-Registry entscheidet nur über die **Anzeige** in der App. Sie ist
 kein Zugriffsschutz; Berechtigungen regeln weiterhin Stud.IP-Rechte und Scopes.
+
+### Version von `app-connect`
+
+Die App liest aus dem Discovery-Dokument, was das Plugin anbietet, und zeigt nur
+das. Mit einer älteren Version fehlen deshalb Funktionen. Zwei Dinge kommen mit
+1.3.1:
+
+- **Forum:** Den Schalter `APP_CONNECT_FEATURE_FORUM` gibt es ab 1.3.1. Davor
+  zeigt die App nichts vom Forum.
+- **Verlorene Antwort beim Erneuern der Anmeldung:** Kommt die Antwort nicht an,
+  versucht es die App mit demselben Token noch einmal. Ab 1.3.1 nimmt das Plugin
+  das innerhalb einer Minute an.
 
 ## Was Nutzende von der Konfiguration sehen
 
@@ -97,6 +110,7 @@ policy.
 | Item | Value |
 |---|---|
 | Stud.IP version | 6.0 or later |
+| Version of `app-connect` | 1.3.1 or later recommended, see below |
 | App redirect URI | `de.studapp2.open:/oauth2/callback` |
 | Transport | HTTPS; TLS 1.3 recommended, TLS 1.2 minimum |
 | Android version | Android 13 (API 33) or later |
@@ -104,6 +118,17 @@ policy.
 The feature registry only controls what the app **displays**. It is not an
 access control mechanism; access is still governed by Stud.IP permissions and
 scopes.
+
+#### Version of `app-connect`
+
+The app reads from the discovery document what the plugin offers and shows only
+that, so an older version means fewer features. Two things come with 1.3.1:
+
+- **Forum:** the switch `APP_CONNECT_FEATURE_FORUM` exists from 1.3.1 on. Before
+  that, the app shows nothing of the forum.
+- **Lost answer when renewing the sign-in:** when the answer does not arrive, the
+  app tries again with the same token. From 1.3.1 on, the plugin accepts this
+  within a minute.
 
 ### What people see of the configuration
 

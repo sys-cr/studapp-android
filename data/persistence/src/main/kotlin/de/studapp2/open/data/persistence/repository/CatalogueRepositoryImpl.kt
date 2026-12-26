@@ -59,8 +59,8 @@ class CatalogueRepositoryImpl(private val jsonApiClient: JsonApiClient) : Catalo
 
     override suspend fun childNodes(nodeId: String?, semesterId: String?): List<CatalogueNode> {
         val node = nodeId ?: ROOT_NODE_ID
-        // The tree-node endpoints are NOT paginated and reject `page[limit]` with a
-        // 400 ("Page parameter limit is not allowed."), so they use the single-GET
+        // This endpoint is NOT paginated and rejects `page[limit]` with a
+        // 400 ("Page parameter limit is not allowed."), so it uses the single-GET
         // fetchList rather than paginate. A genuine load failure is NOT swallowed –
         // it propagates so the VM can show an error+retry instead of a false-empty.
         val raw = jsonApiClient.fetchList("/tree-node/${encodeSegment(node)}/children") { res ->
@@ -73,6 +73,7 @@ class CatalogueRepositoryImpl(private val jsonApiClient: JsonApiClient) : Catalo
         return pruneEmptyBranches(visible, semesterId)
     }
 
+    /** The first page, whose default size on the server is [RESULT_CAP]. */
     override suspend fun coursesAtNode(nodeId: String, orgId: String, semesterId: String?): List<Course> =
         jsonApiClient.fetchList(
             "/tree-node/${encodeSegment(nodeId)}/courses",

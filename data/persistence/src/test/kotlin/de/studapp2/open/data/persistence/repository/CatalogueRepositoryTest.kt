@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
 /**
  * Locks down the two Stud.IP filter/pagination quirks that 400'd the whole
  * catalogue: `/courses` rejects `filter[search]` (wants `filter[q]`), and the
- * `tree-node` endpoints reject `page[limit]`.
+ * children of a `tree-node` reject `page[limit]`.
  */
 class CatalogueRepositoryTest {
 

@@ -25,7 +25,8 @@ Hochschule.
 - Android Studio (aktuelle stabile Fassung), JDK 21 (siehe
   [`docs/install`](docs/install/README.md))
 - Android 13 (API 33) oder neuer
-- Eine Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem `app-connect`
+- Eine Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem `app-connect`, am besten
+  1.3.1 oder neuer (siehe [`docs/admin`](docs/admin/README.md#version-von-app-connect))
 
 ## Bauen und testen
 
@@ -131,7 +132,8 @@ what your university enables.
 - Android Studio (current stable release), JDK 21 (see
   [`docs/install`](docs/install/README.md#english))
 - Android 13 (API 33) or later
-- A Stud.IP instance (6.0 or later) with `app-connect` enabled
+- A Stud.IP instance (6.0 or later) with `app-connect` enabled, preferably 1.3.1
+  or later (see [`docs/admin`](docs/admin/README.md#version-of-app-connect))
 
 ### Build and test
 
