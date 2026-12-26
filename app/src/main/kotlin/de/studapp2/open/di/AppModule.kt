@@ -268,7 +268,7 @@ val appModule = module {
                 },
                 // Recovery path for a server-side 401 (token revoked before its
                 // advertised expiry): force a refresh and retry the request once.
-                onUnauthorized = { authService.forceRefresh(orgId) },
+                onUnauthorized = { rejected -> authService.forceRefresh(orgId, rejected) },
                 // The plugin refused this account's app access: end the session
                 // with a message instead of a bare connection error.
                 onAccessRefused = { refusal, stamp -> authService.raiseAccessRefused(orgId, refusal, stamp) },

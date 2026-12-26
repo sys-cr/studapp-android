@@ -11,7 +11,6 @@ import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.data.jsonapi.JsonApiResourceObject
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /**
@@ -30,14 +29,14 @@ fun JsonApiResourceObject.toBlubberThread(orgId: String): BlubberThread? {
         contextId = relId("context"),
         name = jsonStr(attrs["name"]).orEmpty(),
         bodyHtml = BlubberMarkup.body(jsonStr(attrs["content-html"])),
-        isCommentable = attrs["is-commentable"]?.jsonPrimitive?.booleanOrNull ?: false,
-        isWritable = attrs["is-writable"]?.jsonPrimitive?.booleanOrNull ?: false,
-        isFollowed = attrs["is-followed"]?.jsonPrimitive?.booleanOrNull ?: false,
+        isCommentable = attrs.value("is-commentable")?.booleanOrNull ?: false,
+        isWritable = attrs.value("is-writable")?.booleanOrNull ?: false,
+        isFollowed = attrs.value("is-followed")?.booleanOrNull ?: false,
         latestActivity = BlubberThread.latestActivityOrNull(
-            attrs["latest-activity"]?.jsonPrimitive?.let(::epochSeconds),
+            attrs.value("latest-activity")?.let(::epochSeconds),
         ),
-        mkdate = attrs["mkdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
-        chdate = attrs["chdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
+        mkdate = attrs.value("mkdate")?.let(::epochSeconds) ?: 0L,
+        chdate = attrs.value("chdate")?.let(::epochSeconds) ?: 0L,
         serverUnseenCount = unseenComments(),
     )
 }
@@ -79,9 +78,9 @@ fun JsonApiResourceObject.toBlubberComment(
         bodyHtml = body,
         bodyPlain = BlubberMarkup.plainText(body),
         contentRaw = jsonStr(attrs["content"]).orEmpty(),
-        isWritable = attrs["is-writable"]?.jsonPrimitive?.booleanOrNull ?: false,
-        mkdate = attrs["mkdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
-        chdate = attrs["chdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
+        isWritable = attrs.value("is-writable")?.booleanOrNull ?: false,
+        mkdate = attrs.value("mkdate")?.let(::epochSeconds) ?: 0L,
+        chdate = attrs.value("chdate")?.let(::epochSeconds) ?: 0L,
         authorAvatarUrl = author?.avatarUrl,
     )
 }
@@ -109,6 +108,6 @@ fun blubberAuthors(included: List<JsonApiResourceObject>): Map<String, BlubberAu
 private fun JsonApiResourceObject.unseenComments(): Int? {
     val comments = relationships?.get("comments") as? JsonObject ?: return null
     val meta = comments["meta"] as? JsonObject ?: return null
-    val raw = meta["unseen-comments"]?.jsonPrimitive ?: return null
+    val raw = meta.value("unseen-comments") ?: return null
     return raw.longOrNull?.toInt() ?: raw.content.toIntOrNull()
 }

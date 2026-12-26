@@ -27,7 +27,7 @@ class DeviceContractTest {
             assertEquals(failure, exception.failure)
             assertTrue(exception.message.orEmpty().contains(failure.name))
         }
-        assertEquals(5, RegistrationOutcome.entries.size)
+        assertEquals(6, RegistrationOutcome.entries.size)
     }
 
     @Test

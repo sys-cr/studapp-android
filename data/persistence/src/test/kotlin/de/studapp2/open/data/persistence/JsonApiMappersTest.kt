@@ -6,6 +6,7 @@ package de.studapp2.open.data.persistence
 
 import de.studapp2.open.data.jsonapi.JsonApiResourceObject
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -115,6 +116,14 @@ class JsonApiMappersTest {
         assertEquals("c-tutor", membership("tutor").teachingCourseId())
         assertNull(membership("autor").teachingCourseId())
         assertNull(membership("user").teachingCourseId())
+    }
+
+    @Test
+    fun `a time no calendar holds counts as unknown`() {
+        for (odd in listOf(JsonPrimitive(Long.MAX_VALUE), JsonPrimitive(Long.MIN_VALUE), JsonPrimitive("soon"))) {
+            assertEquals(0L, epochSeconds(odd), "$odd")
+        }
+        assertEquals(253_402_300_799, epochSeconds(JsonPrimitive("9999-12-31T23:59:59Z")))
     }
 
     @Test

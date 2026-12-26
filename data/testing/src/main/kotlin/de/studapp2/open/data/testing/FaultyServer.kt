@@ -68,7 +68,7 @@ class FaultyServer(
     fun client(baseUrl: String = FAULTY_BASE_URL): JsonApiClient = JsonApiClient(
         baseUrl = baseUrl,
         tokenProvider = { "token" },
-        onUnauthorized = { "refreshed-token" },
+        onUnauthorized = { _ -> "refreshed-token" },
         httpClient = HttpClient(engine) {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
         },

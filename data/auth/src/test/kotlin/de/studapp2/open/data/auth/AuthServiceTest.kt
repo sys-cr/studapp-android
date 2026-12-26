@@ -74,7 +74,7 @@ class AuthServiceTest {
         every { storage.getTokenUrl(ORG) } returns null
         val expired = async(UnconfinedTestDispatcher(testScheduler)) { service.sessionExpired.first() }
 
-        assertNull(service.forceRefresh(ORG))
+        assertNull(service.forceRefresh(ORG, rejected = "access-1"))
         assertEquals(ORG, expired.await())
     }
 
@@ -85,7 +85,7 @@ class AuthServiceTest {
         every { storage.getRefreshToken(ORG) } returns null
         val expired = async(UnconfinedTestDispatcher(testScheduler)) { service.sessionExpired.first() }
 
-        assertNull(service.forceRefresh(ORG))
+        assertNull(service.forceRefresh(ORG, rejected = "access-1"))
         assertEquals(ORG, expired.await())
     }
 
@@ -260,14 +260,31 @@ class AuthServiceTest {
             answer.await()
         }
 
-        val first = async { service.forceRefresh(ORG) }
-        val second = async { service.forceRefresh(ORG) }
+        val first = async { service.forceRefresh(ORG, rejected = "access-1") }
+        val second = async { service.forceRefresh(ORG, rejected = "access-1") }
         testScheduler.runCurrent()
         answer.complete(RefreshResult.Success("access-2", "refresh-2", null))
 
         assertEquals("access-2", first.await())
         assertEquals("access-2", second.await())
         assertEquals(1, calls, "the refresh token was rotated once per rejected request")
+    }
+
+    @Test
+    fun `a request rejected with the token before gets the one that replaced it`() = runTest {
+        every { storage.getTokenUrl(ORG) } returns TOKEN_URL
+        every { storage.getClientId(ORG) } returns CLIENT_ID
+        every { storage.getAccessToken(ORG) } returns "access-2"
+        every { storage.hasValidAccessToken(ORG) } returns true
+        every { storage.getRefreshToken(ORG) } returns "refresh-2"
+        var calls = 0
+        service = AuthService(mockk<Context>(relaxed = true), storage) { _, _, _, _ ->
+            calls++
+            RefreshResult.Success("access-3", "refresh-3", null)
+        }
+
+        assertEquals("access-2", service.forceRefresh(ORG, rejected = "access-1"))
+        assertEquals(0, calls)
     }
 
     @Test
@@ -285,7 +302,7 @@ class AuthServiceTest {
             service.sessionExpired.collect { expired = true }
         }
 
-        assertNull(service.forceRefresh(ORG))
+        assertNull(service.forceRefresh(ORG, rejected = "access-1"))
 
         assertEquals(ORG, revoked.await())
         assertFalse(expired, "a revocation is reported as such, not as a local expiry")

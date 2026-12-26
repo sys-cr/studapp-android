@@ -322,7 +322,11 @@ class ConnectViewModelTest {
         registration = RegistrationOutcome.AccessPrivileged
         signInAndReturn(vm)
         assertRefused(vm, R.string.connect_access_privileged_body)
-        coVerify(exactly = 2) { auth.discardSession(site()) }
+
+        registration = RegistrationOutcome.AttestationRequired
+        signInAndReturn(vm)
+        assertRefused(vm, R.string.connect_attestation_required_body)
+        coVerify(exactly = 3) { auth.discardSession(site()) }
     }
 
     private fun TestScope.signInAndReturn(vm: ConnectViewModel) = with(vm) {

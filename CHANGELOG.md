@@ -241,6 +241,11 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   voll ist oder die App dabei endet. Bisher konnte eine halbe übrig bleiben, die
   sich nicht erneuern ließ. Beim Abmelden verschwindet der Schlüssel deines
   Kalenders sofort vom Gerät.
+- Antwortet statt Stud.IP etwas anderes im Netz, etwa eine Wartungsseite,
+  löscht die App keine gespeicherten Einträge mehr. Ein einzelner ungewöhnlicher
+  Wert in einer Antwort bringt sie nicht mehr zum Absturz.
+- Verlangt die Hochschule den Echtheitsnachweis und fehlt er bei der Anmeldung
+  im Browser, sagt die App das, statt zu einem neuen Versuch zu raten.
 
 ## [1.0.3] – 2026-11-08
 
@@ -675,6 +680,11 @@ project follows [Semantic Versioning](https://semver.org/).
 - A sign-in is stored completely or not at all, even when the storage is full or
   the app ends meanwhile. Before, half of one could be left that could not be
   renewed. Signing out removes the key of your calendar from the device at once.
+- When something else in the network answers instead of Stud.IP, such as a
+  maintenance page, the app no longer deletes stored entries. A single unusual
+  value in an answer no longer makes it crash.
+- When the institution requires the authenticity check and the sign-in in the
+  browser came without it, the app says so instead of suggesting another try.
 
 ### [1.0.3] – 2026-11-08
 

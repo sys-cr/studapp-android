@@ -22,10 +22,16 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.time.Instant
 import java.time.OffsetDateTime
+
+/**
+ * The plain value under [key]; null when it is missing or an object or array
+ * instead. A single odd field must not cost the whole list, as `jsonPrimitive`
+ * would: it throws.
+ */
+internal fun JsonObject.value(key: String): JsonPrimitive? = this[key] as? JsonPrimitive
 
 /**
  * Extracts the linked resource id from a to-one relationship, e.g.
@@ -35,14 +41,14 @@ import java.time.OffsetDateTime
 internal fun JsonApiResourceObject.relId(name: String): String? {
     val rel = (relationships?.get(name) as? JsonObject) ?: return null
     val data = (rel["data"] as? JsonObject) ?: return null
-    return data["id"]?.jsonPrimitive?.contentOrNull
+    return data.value("id")?.contentOrNull
 }
 
 /** The linked resource ids of a to-many relationship; null when the server sent none. */
 internal fun JsonApiResourceObject.relIds(name: String): List<String>? {
     val rel = (relationships?.get(name) as? JsonObject) ?: return null
     val data = (rel["data"] as? JsonArray) ?: return null
-    return data.mapNotNull { (it as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull }
+    return data.mapNotNull { (it as? JsonObject)?.value("id")?.contentOrNull }
 }
 
 /**
@@ -72,7 +78,7 @@ fun JsonApiResourceObject.membershipCourseId(): String? {
 fun JsonApiResourceObject.membershipColorGroup(): Pair<String, Int>? {
     if (type != "course-memberships") return null
     val courseId = relId("course") ?: return null
-    val group = attributes?.get("group")?.jsonPrimitive
+    val group = attributes?.value("group")
         ?.let { it.longOrNull?.toInt() ?: it.contentOrNull?.toIntOrNull() } ?: return null
     return if (group in 0..8) courseId to group else null
 }
@@ -85,16 +91,16 @@ fun JsonApiResourceObject.courseMemberInfo(users: Map<String, JsonApiResourceObj
     if (type != "course-memberships") return null
     val uid = relId("user") ?: id
     val userAttrs = users[uid]?.attributes
-    fun userField(key: String) = userAttrs?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+    fun userField(key: String) = userAttrs?.value(key)?.contentOrNull?.takeIf { it.isNotBlank() }
     // The membership `label` is usually blank – resolve the real name from the
     // included user (`formatted-name`, then `given + family`), falling back to
     // the label and finally the id.
     val name = userField("formatted-name")
         ?: listOfNotNull(userField("given-name"), userField("family-name"))
             .joinToString(" ").takeIf { it.isNotBlank() }
-        ?: attributes?.get("label")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        ?: attributes?.value("label")?.contentOrNull?.takeIf { it.isNotBlank() }
         ?: uid
-    val perm = attributes?.get("permission")?.jsonPrimitive?.contentOrNull ?: "user"
+    val perm = attributes?.value("permission")?.contentOrNull ?: "user"
     return CourseMember(
         id = uid,
         name = name,
@@ -109,11 +115,11 @@ fun JsonApiResourceObject.toCatalogueNode(): CatalogueNode? {
     val attrs = attributes ?: return null
     return CatalogueNode(
         id = id,
-        name = attrs["name"]?.jsonPrimitive?.contentOrNull ?: return null,
-        hasChildren = attrs["has-children"]?.jsonPrimitive?.booleanOrNull ?: false,
+        name = attrs.value("name")?.contentOrNull ?: return null,
+        hasChildren = attrs.value("has-children")?.booleanOrNull ?: false,
         // Defaults to true when the server does not expose the field,
         // matching the iOS StudyAreaResource decoder.
-        visible = attrs["visible"]?.jsonPrimitive?.booleanOrNull ?: true,
+        visible = attrs.value("visible")?.booleanOrNull ?: true,
     )
 }
 
@@ -123,7 +129,7 @@ fun JsonApiResourceObject.toCatalogueNode(): CatalogueNode? {
  */
 fun JsonApiResourceObject.teachingCourseId(): String? {
     if (type != "course-memberships") return null
-    val perm = attributes?.get("permission")?.jsonPrimitive?.contentOrNull
+    val perm = attributes?.value("permission")?.contentOrNull
     if (perm != "dozent" && perm != "tutor") return null
     return relId("course")
 }
@@ -182,12 +188,12 @@ fun JsonApiResourceObject.toCourseEntity(orgId: String, semesterId: String?): Co
     val attrs = attributes ?: return null
     return CourseEntity(
         id = id,
-        number = attrs["course-number"]?.jsonPrimitive?.contentOrNull,
-        title = attrs["title"]?.jsonPrimitive?.contentOrNull ?: return null,
-        subtitle = attrs["subtitle"]?.jsonPrimitive?.contentOrNull,
-        description = attrs["description"]?.jsonPrimitive?.contentOrNull,
-        courseType = attrs["course-type"]?.jsonPrimitive?.contentOrNull,
-        location = attrs["location"]?.jsonPrimitive?.contentOrNull,
+        number = attrs.value("course-number")?.contentOrNull,
+        title = attrs.value("title")?.contentOrNull ?: return null,
+        subtitle = attrs.value("subtitle")?.contentOrNull,
+        description = attrs.value("description")?.contentOrNull,
+        courseType = attrs.value("course-type")?.contentOrNull,
+        location = attrs.value("location")?.contentOrNull,
         semesterId = semesterId,
         orgId = orgId,
         colorGroup = null,
@@ -205,12 +211,12 @@ fun JsonApiResourceObject.toAnnouncementEntity(orgId: String): AnnouncementEntit
     val attrs = attributes ?: return null
     return AnnouncementEntity(
         id = id,
-        title = attrs["title"]?.jsonPrimitive?.contentOrNull ?: return null,
-        content = attrs["content"]?.jsonPrimitive?.contentOrNull ?: "",
-        mkdate = attrs["mkdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
+        title = attrs.value("title")?.contentOrNull ?: return null,
+        content = attrs.value("content")?.contentOrNull ?: "",
+        mkdate = attrs.value("mkdate")?.let(::epochSeconds) ?: 0L,
         // Stud.IP 6.2 exposes the expiry as `publication-end` (ISO-8601);
         // `expire` is read as a fallback for servers that still send it.
-        expire = (attrs["publication-end"] ?: attrs["expire"])?.jsonPrimitive?.let(::epochSeconds),
+        expire = (attrs.value("publication-end") ?: attrs.value("expire"))?.let(::epochSeconds),
         authorId = relId("author") ?: relId("user"),
         courseId = relId("course") ?: relId("range"),
         orgId = orgId,
@@ -225,16 +231,16 @@ fun JsonApiResourceObject.toEventEntity(orgId: String): EventEntity? {
     val attrs = attributes ?: return null
     return EventEntity(
         id = id,
-        title = attrs["title"]?.jsonPrimitive?.contentOrNull,
-        description = attrs["description"]?.jsonPrimitive?.contentOrNull,
-        start = attrs["start"]?.jsonPrimitive?.let(::epochSeconds) ?: return null,
-        end = attrs["end"]?.jsonPrimitive?.let(::epochSeconds) ?: return null,
-        location = attrs["location"]?.jsonPrimitive?.contentOrNull,
+        title = attrs.value("title")?.contentOrNull,
+        description = attrs.value("description")?.contentOrNull,
+        start = attrs.value("start")?.let(::epochSeconds) ?: return null,
+        end = attrs.value("end")?.let(::epochSeconds) ?: return null,
+        location = attrs.value("location")?.contentOrNull,
         courseId = relId("course") ?: relId("range"),
-        eventType = attrs["event-type"]?.jsonPrimitive?.contentOrNull,
+        eventType = attrs.value("event-type")?.contentOrNull,
         orgId = orgId,
-        isCancelled = attrs["is-cancelled"]?.jsonPrimitive?.booleanOrNull
-            ?: (attrs["cancelled"]?.jsonPrimitive?.contentOrNull == "true"),
+        isCancelled = attrs.value("is-cancelled")?.booleanOrNull
+            ?: (attrs.value("cancelled")?.contentOrNull == "true"),
         categories = attrs["categories"].parseCategories(),
     )
 }
@@ -265,8 +271,8 @@ fun JsonApiResourceObject.userEventColorGroup(): Pair<String, Int>? {
 /** The `owner` of a calendar-route date when that is a course. */
 private fun JsonApiResourceObject.ownerCourseId(): String? {
     val data = (relationships?.get("owner") as? JsonObject)?.get("data") as? JsonObject ?: return null
-    if (data["type"]?.jsonPrimitive?.contentOrNull != "courses") return null
-    return data["id"]?.jsonPrimitive?.contentOrNull
+    if (data.value("type")?.contentOrNull != "courses") return null
+    return data.value("id")?.contentOrNull
 }
 
 private const val MAX_COLOR_GROUP = 8
@@ -279,7 +285,7 @@ private const val MAX_COLOR_GROUP = 8
  */
 private fun JsonElement?.parseCategories(): String? {
     val items = when (this) {
-        is JsonArray -> mapNotNull { it.jsonPrimitive.contentOrNull }
+        is JsonArray -> mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         is JsonPrimitive -> contentOrNull?.split(",").orEmpty()
         else -> emptyList()
     }.map { it.trim() }.filter { it.isNotEmpty() }
@@ -306,14 +312,14 @@ fun JsonApiResourceObject.toFolderEntity(
         orgId = orgId,
         parentFolderId = parentFolderId,
         courseId = courseId,
-        name = attrs["name"]?.jsonPrimitive?.contentOrNull ?: return null,
-        description = attrs["description"]?.jsonPrimitive?.contentOrNull,
-        mkdate = attrs["mkdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
-        chdate = attrs["chdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
+        name = attrs.value("name")?.contentOrNull ?: return null,
+        description = attrs.value("description")?.contentOrNull,
+        mkdate = attrs.value("mkdate")?.let(::epochSeconds) ?: 0L,
+        chdate = attrs.value("chdate")?.let(::epochSeconds) ?: 0L,
         // Server authority (Stud.IP `attributes.is-readable` / `is-writable`).
         // Default readable (most folders are) but NOT writable (upload is the rarer grant).
-        isReadable = attrs["is-readable"]?.jsonPrimitive?.booleanOrNull ?: true,
-        isWritable = attrs["is-writable"]?.jsonPrimitive?.booleanOrNull ?: false,
+        isReadable = attrs.value("is-readable")?.booleanOrNull ?: true,
+        isWritable = attrs.value("is-writable")?.booleanOrNull ?: false,
     )
 }
 
@@ -326,17 +332,17 @@ fun JsonApiResourceObject.toFileRefEntity(orgId: String, folderId: String, cours
         orgId = orgId,
         folderId = folderId,
         courseId = courseId,
-        name = attrs["name"]?.jsonPrimitive?.contentOrNull ?: return null,
-        description = attrs["description"]?.jsonPrimitive?.contentOrNull,
-        mimeType = attrs["mime-type"]?.jsonPrimitive?.contentOrNull,
-        size = attrs["filesize"]?.jsonPrimitive?.longOrNull ?: 0L,
-        isDownloadable = attrs["is-downloadable"]?.jsonPrimitive?.booleanOrNull ?: false,
-        isReadable = attrs["is-readable"]?.jsonPrimitive?.booleanOrNull ?: true,
+        name = attrs.value("name")?.contentOrNull ?: return null,
+        description = attrs.value("description")?.contentOrNull,
+        mimeType = attrs.value("mime-type")?.contentOrNull,
+        size = attrs.value("filesize")?.longOrNull ?: 0L,
+        isDownloadable = attrs.value("is-downloadable")?.booleanOrNull ?: false,
+        isReadable = attrs.value("is-readable")?.booleanOrNull ?: true,
         // The actual download path lives in the resource `meta` block
         // (e.g. "/sendfile.php?type=0&file_id=...&file_name=..."), not in attributes.
-        downloadUrl = meta?.get("download-url")?.jsonPrimitive?.contentOrNull,
-        mkdate = attrs["mkdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
-        chdate = attrs["chdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
+        downloadUrl = meta?.value("download-url")?.contentOrNull,
+        mkdate = attrs.value("mkdate")?.let(::epochSeconds) ?: 0L,
+        chdate = attrs.value("chdate")?.let(::epochSeconds) ?: 0L,
         ownerId = relId("owner") ?: relId("user"),
     )
 }
@@ -358,7 +364,7 @@ fun JsonApiResourceObject.toScheduleSlotEntity(orgId: String, semesterId: String
         id = id,
         orgId = orgId,
         semesterId = semesterId,
-        title = attrs["title"]?.jsonPrimitive?.contentOrNull ?: return null,
+        title = attrs.value("title")?.contentOrNull ?: return null,
         weekday = weekday,
         startMinutes = start,
         endMinutes = end,
@@ -377,10 +383,10 @@ fun JsonApiResourceObject.toScheduleSlotEntity(orgId: String, semesterId: String
 private fun JsonApiResourceObject.owningCourseId(): String? = relId("owner") ?: relId("course") ?: relId("range")
 
 /** Reads an "HH:mm" attribute as minutes since midnight, or null. */
-private fun JsonObject.minutesAttr(key: String): Int? = this[key]?.jsonPrimitive?.contentOrNull?.let(::hhmmToMinutes)
+private fun JsonObject.minutesAttr(key: String): Int? = value(key)?.contentOrNull?.let(::hhmmToMinutes)
 
 /** Reads an integer attribute delivered either as a JSON number or as a numeric string. */
-private fun JsonObject.intAttr(key: String): Int? = this[key]?.jsonPrimitive?.let {
+private fun JsonObject.intAttr(key: String): Int? = value(key)?.let {
     it.longOrNull?.toInt() ?: it.contentOrNull?.toIntOrNull()
 }
 
@@ -404,16 +410,15 @@ fun JsonApiResourceObject.toMessageEntity(orgId: String): MessageEntity? {
     return MessageEntity(
         id = id,
         orgId = orgId,
-        subject = attrs["subject"]?.jsonPrimitive?.contentOrNull ?: "",
+        subject = attrs.value("subject")?.contentOrNull ?: "",
         senderId = relId("sender") ?: relId("from"),
-        senderName = attrs["sender-name"]?.jsonPrimitive?.contentOrNull,
-        isRead = attrs["is-read"]?.jsonPrimitive?.booleanOrNull ?: false,
-        mkdate = attrs["mkdate"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
+        senderName = attrs.value("sender-name")?.contentOrNull,
+        isRead = attrs.value("is-read")?.booleanOrNull ?: false,
+        mkdate = attrs.value("mkdate")?.let(::epochSeconds) ?: 0L,
     )
 }
 
-/** Type-safe string read: `jsonPrimitive` THROWS on an object/array (e.g. the
- * `meta.avatar` object), so a nested value would otherwise tank the whole decode. */
+/** Type-safe string read, null for an object or array (e.g. the `meta.avatar` object). */
 internal fun jsonStr(e: JsonElement?): String? = (e as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
 /** First non-blank string value across the given attribute keys. */
@@ -479,7 +484,7 @@ fun JsonApiResourceObject.userDisplayName(): String? {
     if (type != "users") return null
     val attrs = attributes ?: return null
     fun a(vararg keys: String): String? = keys.firstNotNullOfOrNull {
-        attrs[it]?.jsonPrimitive?.contentOrNull?.takeIf { v -> v.isNotBlank() }
+        attrs.value(it)?.contentOrNull?.takeIf { v -> v.isNotBlank() }
     }
     a("formatted-name", "formatted_name", "name", "fullname")?.let { return it }
     val given = a("given-name", "given_name", "first-name", "vorname") ?: ""
@@ -494,12 +499,12 @@ fun JsonApiResourceObject.toSemesterEntity(orgId: String): SemesterEntity? {
     val attrs = attributes ?: return null
     return SemesterEntity(
         id = id,
-        title = attrs["title"]?.jsonPrimitive?.contentOrNull ?: return null,
-        token = attrs["token"]?.jsonPrimitive?.contentOrNull ?: "",
-        begin = attrs["start"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
-        end = attrs["end"]?.jsonPrimitive?.let(::epochSeconds) ?: 0L,
-        isCurrent = attrs["is-current"]?.jsonPrimitive?.booleanOrNull ?: false,
-        visible = attrs["visible"]?.jsonPrimitive?.booleanOrNull ?: true,
+        title = attrs.value("title")?.contentOrNull ?: return null,
+        token = attrs.value("token")?.contentOrNull ?: "",
+        begin = attrs.value("start")?.let(::epochSeconds) ?: 0L,
+        end = attrs.value("end")?.let(::epochSeconds) ?: 0L,
+        isCurrent = attrs.value("is-current")?.booleanOrNull ?: false,
+        visible = attrs.value("visible")?.booleanOrNull ?: true,
         orgId = orgId,
     )
 }
@@ -507,9 +512,14 @@ fun JsonApiResourceObject.toSemesterEntity(orgId: String): SemesterEntity? {
 /**
  * Dual-mode date parser. Stud.IP is inconsistent: some endpoints send Unix epoch
  * numbers, others ISO-8601 strings (e.g. "2025-04-01T00:00:00+02:00"). Returns
- * epoch seconds, or 0 if unparseable.
+ * epoch seconds, or 0 if unparseable or outside the years 1 to 9999, where
+ * the date functions of the platform fail.
  */
-internal fun epochSeconds(p: JsonPrimitive): Long {
+internal fun epochSeconds(p: JsonPrimitive): Long = parsedEpochSeconds(p).takeIf { it in EPOCH_SECONDS } ?: 0L
+
+private val EPOCH_SECONDS = -62_135_596_800L..253_402_300_799L
+
+private fun parsedEpochSeconds(p: JsonPrimitive): Long {
     p.longOrNull?.let { return it }
     val s = p.contentOrNull ?: return 0L
     s.toLongOrNull()?.let { return it }
