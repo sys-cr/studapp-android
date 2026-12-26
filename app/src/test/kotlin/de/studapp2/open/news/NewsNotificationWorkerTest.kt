@@ -40,7 +40,9 @@ class NewsNotificationWorkerTest {
             orgDisplayName = "Universität Musterstadt",
         )
     }
-    private val stream = mockk<ActivityStreamClient>()
+    private val stream = mockk<ActivityStreamClient> {
+        coEvery { serverNow() } returns SERVER_NOW
+    }
 
     @BeforeEach
     fun setUp() {
@@ -63,14 +65,14 @@ class NewsNotificationWorkerTest {
     @Test
     fun `without an answer the next poll asks for the same span again`() = runTest {
         run(answer = null)
-        coVerify(exactly = 1) { stream.newSince(LAST_POLL, any(), any()) }
+        coVerify(exactly = 1) { stream.newSince(LAST_POLL, SERVER_NOW, any()) }
         coVerify(exactly = 0) { prefs.setLastActivityPoll(any()) }
     }
 
     @Test
     fun `an answer without news moves the span on`() = runTest {
         run(answer = emptyList())
-        coVerify(exactly = 1) { prefs.setLastActivityPoll(any()) }
+        coVerify(exactly = 1) { prefs.setLastActivityPoll(SERVER_NOW) }
     }
 
     private suspend fun run(answer: List<Activity>?) {
@@ -80,5 +82,6 @@ class NewsNotificationWorkerTest {
 
     private companion object {
         const val LAST_POLL = 1_750_000_000L
+        const val SERVER_NOW = 1_750_003_600L
     }
 }

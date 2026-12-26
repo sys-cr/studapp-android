@@ -49,7 +49,7 @@ internal class UnansweredSends<T : Any>(private val serverTime: () -> Long) {
         try {
             post()
         } catch (error: JsonApiException) {
-            if (error.httpStatus >= SERVER_ERROR) return look(text, since, hasArrived) == true
+            if (error.leavesOutcomeOpen) return look(text, since, hasArrived) == true
             open.remove(text)
             throw error
         } catch (error: IOException) {
@@ -75,8 +75,6 @@ internal class UnansweredSends<T : Any>(private val serverTime: () -> Long) {
         this is UnknownHostException || this is ConnectException || this is NoRouteToHostException
 
     private companion object {
-        const val SERVER_ERROR = 500
-
         /** Both clocks count whole seconds, and the offset between them is measured on arrival of an answer. */
         const val CLOCK_TOLERANCE_SECONDS = 10L
     }

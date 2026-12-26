@@ -251,6 +251,13 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Nachricht beantwortet ist, zeigt die App wieder den Stand auf dem Server.
 - Wer die Chat-Kachel entfernt, während ein neuer Chat angelegt wird, bekommt
   ihn nicht mehr zum Fortsetzen angeboten.
+- Wird eine Antwort im Forum gesendet, ohne dass der Server antwortet, merkt sich
+  die App das auch nach dem Verlassen des Themas: Beim nächsten Senden schaut sie
+  erst nach, statt doppelt zu posten.
+- Eine gelesene Nachricht bleibt gelesen, auch wenn gerade keine Verbindung
+  bestand. Die App meldet es dem Server beim nächsten Abgleich.
+- Benachrichtigungen über Neues verpassen nichts mehr, wenn die Uhr des Geräts
+  falsch geht.
 
 ## [1.0.3] – 2026-11-08
 
@@ -695,6 +702,13 @@ project follows [Semantic Versioning](https://semver.org/).
   app shows what the server holds again.
 - Removing the chat tile while a new chat is being created no longer offers that
   chat to be continued.
+- When a forum reply gets no answer from the server, the app remembers that after
+  you leave the thread too: the next time you send, it looks first instead of
+  posting twice.
+- A message you read stays read, even without a connection at that moment. The
+  app tells the server with the next refresh.
+- Notifications about news miss nothing any more when the clock of the device is
+  wrong.
 
 ### [1.0.3] – 2026-11-08
 

@@ -74,8 +74,8 @@ enum class ForumReplyResult {
 
 /**
  * Reads the forum of a course into the local store and writes replies and
- * reactions. One instance serves one screen: it remembers the reply whose fate
- * is open.
+ * reactions. One instance serves one screen; the replies whose fate is open are
+ * kept in [openReplies], which outlives it.
  *
  * Authors are asked for with the postings only. The thread list would name who
  * started a thread even when the opening posting is anonymous (and fails with
@@ -86,9 +86,9 @@ class ForumSyncService(
     private val client: JsonApiClient,
     private val discussions: ForumDiscussionRepository,
     private val postings: ForumPostingRepository,
+    private val openReplies: OpenForumReplies,
 ) {
     private val courseLocks = ConcurrentHashMap<String, Mutex>()
-    private var openReply: OpenReply? = null
 
     /** The signed-in person's id, or null while the server cannot be asked. */
     suspend fun currentUserId(): String? = client.currentUserId()
@@ -189,7 +189,7 @@ class ForumSyncService(
         orgId: String,
     ): ForumReplyResult = holdingProblemNotices({ it != ForumReplyResult.Sent }) {
         val content = ForumMarkup.reply(text, quote)
-        val earlier = openReply
+        val earlier = openReplies.of(discussionId, orgId)
         val settled = when {
             content.isEmpty() -> ForumReplyResult.Failed
             earlier != null -> settle(earlier, content, discussionId, courseId, orgId)
@@ -200,10 +200,10 @@ class ForumSyncService(
             content = content,
             knownIds = postings.ofDiscussion(discussionId, orgId).mapTo(mutableSetOf()) { it.id },
         )
-        openReply = attempt
+        openReplies.remember(attempt, discussionId, orgId)
         val arrived = post(attempt, quote?.postingId, discussionId, orgId)
         if (arrived == null) return@holdingProblemNotices fateOf(attempt, discussionId, courseId, orgId)
-        openReply = null
+        openReplies.settle(discussionId, orgId)
         if (arrived) ForumReplyResult.Sent else ForumReplyResult.Failed
     }
 
@@ -230,7 +230,7 @@ class ForumSyncService(
             if (created != null) storeOwn(created)
             true
         } catch (error: JsonApiException) {
-            if (error.httpStatus >= SERVER_ERROR) null else false
+            if (error.leavesOutcomeOpen) null else false
         } catch (_: IOException) {
             null
         }
@@ -315,7 +315,7 @@ class ForumSyncService(
                 ForumMarkup.saysTheSame(it.bodyHtml, attempt.content)
         }
         if (!arrived) return ForumReplyResult.Failed
-        openReply = null
+        openReplies.settle(discussionId, orgId)
         return ForumReplyResult.Sent
     }
 
@@ -345,12 +345,8 @@ class ForumSyncService(
         )
     }
 
-    /** A reply whose answer never came, with the postings known before it was sent. */
-    private class OpenReply(val content: String, val knownIds: Set<String>)
-
     private companion object {
         const val FORBIDDEN = 403
         const val NOT_FOUND = 404
-        const val SERVER_ERROR = 500
     }
 }

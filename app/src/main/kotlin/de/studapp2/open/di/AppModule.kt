@@ -91,6 +91,7 @@ import de.studapp2.open.data.persistence.repository.ForumDiscussionRepositoryImp
 import de.studapp2.open.data.persistence.repository.ForumPostingRepositoryImpl
 import de.studapp2.open.data.persistence.repository.HiddenAuthorRepositoryImpl
 import de.studapp2.open.data.persistence.repository.IcalKeyRepositoryImpl
+import de.studapp2.open.data.persistence.repository.MessageReadMarks
 import de.studapp2.open.data.persistence.repository.MessageRepositoryImpl
 import de.studapp2.open.data.persistence.repository.RoomMensaCache
 import de.studapp2.open.data.persistence.repository.RoomOrganizationRepository
@@ -107,6 +108,7 @@ import de.studapp2.open.data.sync.blubber.BlubberConversationService
 import de.studapp2.open.data.sync.blubber.BlubberOutboxWorker
 import de.studapp2.open.data.sync.blubber.BlubberSyncService
 import de.studapp2.open.data.sync.forum.ForumSyncService
+import de.studapp2.open.data.sync.forum.OpenForumReplies
 import de.studapp2.open.feature.announcements.AnnouncementsViewModel
 import de.studapp2.open.feature.blubber.BlubberChannelViewModel
 import de.studapp2.open.feature.blubber.BlubberListViewModel
@@ -360,8 +362,10 @@ val appModule = module {
             client = get(parameters = { parametersOf(baseUrl, orgId) }),
             discussions = get(),
             postings = get(),
+            openReplies = get(),
         )
     }
+    single { OpenForumReplies() }
     single { BlubberStores(threads = get(), comments = get(), outbox = get()) }
     single { LocalBlubberData(outbox = get(), drafts = get(), comments = get(), threads = get()) }
     factory { (baseUrl: String, orgId: String) ->
@@ -393,11 +397,13 @@ val appModule = module {
             draftRepository = get(),
         )
     }
+    single { MessageReadMarks() }
     factory<MessageRepository> { (baseUrl: String, orgId: String) ->
         MessageRepositoryImpl(
             dao = get(),
             jsonApiClient = get(parameters = { parametersOf(baseUrl, orgId) }),
             deltaSync = get(),
+            readMarks = get(),
         )
     }
     factory<ScheduleRepository> { (baseUrl: String, orgId: String) ->
@@ -466,6 +472,8 @@ val appModule = module {
                 enrolledCourseIds = get(),
                 courseware = get(),
                 serverProblems = get(),
+                messageReadMarks = get(),
+                openForumReplies = get(),
             ),
             sessionRepository = get(),
             clearDeviceTraces = {

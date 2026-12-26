@@ -57,7 +57,9 @@ class NewsNotificationWorker(
         pollEnrolments(session, notify = notificationsOn)
         if (!notificationsOn) return
 
-        val now = System.currentTimeMillis() / 1000
+        val client: ActivityStreamClient =
+            getKoin().get { parametersOf(session.jsonApiBaseUrl, session.orgId) }
+        val now = client.serverNow()
         val last = prefs.lastActivityPoll.first()
         // First run: only set the baseline so we never flood with backlog.
         if (last == 0L) {
@@ -65,8 +67,6 @@ class NewsNotificationWorker(
             return
         }
 
-        val client: ActivityStreamClient =
-            getKoin().get { parametersOf(session.jsonApiBaseUrl, session.orgId) }
         val hidden = suspendCatching { hiddenAuthors.all(session.orgId) }.getOrDefault(emptyList())
             .mapTo(mutableSetOf()) { it.authorId }
         // Without an answer the next run asks for the same span again.
