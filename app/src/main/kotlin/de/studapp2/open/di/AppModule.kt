@@ -552,6 +552,7 @@ val appModule = module {
                 blubberThreadRepository = get(),
                 blubberCommentRepository = get(),
                 blubberOutboxRepository = get(),
+                blubberDraftRepository = get(),
                 scheduleRepository = get(parameters = { parametersOf(baseUrl, orgId) }),
                 forumDiscussionRepository = get(),
                 forumPostingRepository = get(),

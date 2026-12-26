@@ -6,6 +6,7 @@ package de.studapp2.open
 
 import de.studapp2.open.core.repository.AnnouncementRepository
 import de.studapp2.open.core.repository.BlubberCommentRepository
+import de.studapp2.open.core.repository.BlubberDraftRepository
 import de.studapp2.open.core.repository.BlubberOutboxRepository
 import de.studapp2.open.core.repository.BlubberThreadRepository
 import de.studapp2.open.core.repository.CourseRepository
@@ -33,6 +34,7 @@ data class LocalDataRepositories(
     val blubberThreadRepository: BlubberThreadRepository,
     val blubberCommentRepository: BlubberCommentRepository,
     val blubberOutboxRepository: BlubberOutboxRepository,
+    val blubberDraftRepository: BlubberDraftRepository,
     val forumDiscussionRepository: ForumDiscussionRepository,
     val forumPostingRepository: ForumPostingRepository,
     val scheduleRepository: ScheduleRepository,

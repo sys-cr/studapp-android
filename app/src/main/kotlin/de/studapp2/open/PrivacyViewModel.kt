@@ -17,6 +17,7 @@ import de.studapp2.open.core.domain.PendingEnrolment
 import de.studapp2.open.core.domain.ScheduleSlot
 import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.domain.forum.ForumPosting
 import de.studapp2.open.core.repository.AppPreferences
@@ -72,6 +73,7 @@ class PrivacyViewModel(
             files = suspendCatching { repositories.fileRepository.allFiles(orgId) }.getOrDefault(emptyList()),
             slots = suspendCatching { repositories.scheduleRepository.allSlots(orgId) }.getOrDefault(emptyList()),
             outbox = suspendCatching { repositories.blubberOutboxRepository.all(orgId) }.getOrDefault(emptyList()),
+            chatDraft = suspendCatching { repositories.blubberDraftRepository.load(orgId) }.getOrNull(),
             hidden = suspendCatching { repositories.hiddenAuthorRepository.all(orgId) }.getOrDefault(emptyList()),
             session = suspendCatching { repositories.sessionRepository.currentSession() }.getOrNull(),
         )
@@ -276,18 +278,13 @@ class PrivacyViewModel(
             )
             add("File contents are not duplicated here; only the fact that a file was opened, and when.")
             add(
-                "An on-device search index holds copies of the course titles and descriptions, " +
-                    "announcement titles and file names and descriptions listed above; it is not " +
-                    "searchable from outside the app and is deleted at sign-out.",
-            )
-            add(
                 "Chat pictures shown in the app are kept in an image cache until sign-out; they are " +
                     "the pictures of the chats listed above and are not copied into this export.",
             )
         }
     }
 
-    /** Folders, file entries, timetable, unsent chat messages, hidden people and the session. */
+    /** Folders, file entries, timetable, unsent chat texts, hidden people and the session. */
     private fun JsonObjectBuilder.putStoredExtras(stored: StoredExtras) {
         putJsonArray("folders") {
             stored.folders.forEach {
@@ -327,23 +324,28 @@ class PrivacyViewModel(
                 )
             }
         }
+        stored.chatDraft?.let { put("chatDraft", buildChatDraft(it)) }
         putJsonArray("hiddenPeople") {
             stored.hidden.forEach { add(strObj(it.authorId, it.name, formatStamp(it.hiddenAt))) }
         }
-        stored.session?.let { session ->
-            put(
-                "session",
-                buildJsonObject {
-                    put("organization", session.orgId)
-                    put("organizationName", session.orgDisplayName)
-                    put("apiUrl", session.jsonApiBaseUrl)
-                    put("signedInAt", formatStamp(session.loggedInAt))
-                    put("lastForegroundAt", formatStamp(session.lastForegroundAt))
-                    session.lastBackgroundedAt?.let { put("lastBackgroundedAt", formatStamp(it)) }
-                    session.subClaim?.let { put("accountSubject", it) }
-                },
-            )
-        }
+        stored.session?.let { put("session", buildSession(it)) }
+    }
+
+    private fun buildSession(session: SessionState) = buildJsonObject {
+        put("organization", session.orgId)
+        put("organizationName", session.orgDisplayName)
+        put("apiUrl", session.jsonApiBaseUrl)
+        put("signedInAt", formatStamp(session.loggedInAt))
+        put("lastForegroundAt", formatStamp(session.lastForegroundAt))
+        session.lastBackgroundedAt?.let { put("lastBackgroundedAt", formatStamp(it)) }
+        session.subClaim?.let { put("accountSubject", it) }
+    }
+
+    /** The unfinished new chat: its text and the people it is meant for. */
+    private fun buildChatDraft(draft: BlubberPrivateChatDraft) = buildJsonObject {
+        put("text", draft.message)
+        putJsonArray("people") { draft.participants.forEach { add(strObj(it.id, it.fullName, null)) } }
+        draft.threadId?.let { put("channel", it) }
     }
 
     /** The locally-held app settings (Art. 15: they are personal configuration data too). */
@@ -409,6 +411,7 @@ class PrivacyViewModel(
         val files: List<FileRef>,
         val slots: List<ScheduleSlot>,
         val outbox: List<BlubberOutboxItem>,
+        val chatDraft: BlubberPrivateChatDraft?,
         val hidden: List<HiddenAuthor>,
         val session: SessionState?,
     )

@@ -57,7 +57,6 @@ internal val EXPORT_PDF_EXCLUSIONS: List<Pair<Int, Int>> = listOf(
     R.string.export_pdf_exclusion_forum_label to R.string.export_pdf_exclusion_forum_reason,
     R.string.export_pdf_exclusion_file_contents_label to R.string.export_pdf_exclusion_file_contents_reason,
     R.string.export_pdf_exclusion_downloads_label to R.string.export_pdf_exclusion_downloads_reason,
-    R.string.export_pdf_exclusion_search_index_label to R.string.export_pdf_exclusion_search_index_reason,
     R.string.export_pdf_exclusion_chat_pictures_label to R.string.export_pdf_exclusion_chat_pictures_reason,
 )
 
@@ -349,7 +348,15 @@ private class ExportPdfMapper(private val context: Context, zone: ZoneId) {
             row(R.string.export_pdf_row_status, parts.getOrNull(1)),
             row(R.string.export_pdf_row_channel, it.text("channel")),
         )
-    }
+    } + listOfNotNull(root.optJSONObject("chatDraft")?.let(::chatDraft))
+
+    private fun chatDraft(draft: JSONObject) = card(
+        draft.text("text"),
+        R.string.export_pdf_value_no_title,
+        row(R.string.export_pdf_row_status, str(R.string.export_pdf_value_chat_draft)),
+        row(R.string.export_pdf_row_people, draft.objects("people").mapNotNull { it.text("title") }.joinToString()),
+        row(R.string.export_pdf_row_channel, draft.text("channel")),
+    )
 
     private fun hidden(root: JSONObject) = root.objects("hiddenPeople").map {
         card(

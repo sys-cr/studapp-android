@@ -148,8 +148,6 @@
     <string name="export_pdf_exclusion_file_contents_reason">Opened files stay in the app’s cache until sign-out. Their contents are not duplicated here, only the fact that a file was opened, and when.</string>
     <string name="export_pdf_exclusion_downloads_label">Saved downloads</string>
     <string name="export_pdf_exclusion_downloads_reason">Files in the device’s Download folder belong to you, not to the app. They are not listed here and are not removed at sign-out.</string>
-    <string name="export_pdf_exclusion_search_index_label">Device search index</string>
-    <string name="export_pdf_exclusion_search_index_reason">It holds copies of the course, announcement and file details in this export, cannot be searched from outside the app and is deleted at sign-out.</string>
     <string name="export_pdf_exclusion_chat_pictures_label">Pictures from chats</string>
     <string name="export_pdf_exclusion_chat_pictures_reason">Pictures shown in the app stay in an image cache until sign-out. They belong to the chats in this export and are not copied here.</string>
     <string name="export_pdf_empty_title">No entries.</string>
@@ -211,6 +209,7 @@
     <string name="export_pdf_row_description">Description</string>
     <string name="export_pdf_row_status">Status</string>
     <string name="export_pdf_row_channel">Channel</string>
+    <string name="export_pdf_row_people">People</string>
     <string name="export_pdf_row_hidden_at">Hidden on</string>
     <string name="export_pdf_row_enrolled_at">Enrolled on</string>
     <string name="export_pdf_row_last_checked">Last checked</string>
@@ -225,6 +224,7 @@
     <string name="export_pdf_value_none">–</string>
     <string name="export_pdf_value_no_subject">(no subject)</string>
     <string name="export_pdf_value_no_title">(no title)</string>
+    <string name="export_pdf_value_chat_draft">Draft of a new chat</string>
     <string name="export_pdf_value_content_not_stored">not stored (only in Stud.IP)</string>
     <string name="export_pdf_value_folder">Folder</string>
     <string name="export_pdf_value_file">File</string>
