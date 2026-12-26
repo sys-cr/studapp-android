@@ -81,11 +81,13 @@ fun LicenseDocument.titleRes(): Int = when (this) {
     LicenseDocument.SupplementalTerms -> R.string.license_doc_supplemental
     LicenseDocument.StoreException -> R.string.license_doc_store
     LicenseDocument.ThirdPartyNotices -> R.string.license_doc_third_party
+    LicenseDocument.ComponentLicenses -> R.string.license_doc_components
 }
 
 /**
  * The licence texts bundled with the app (GPL-3.0, the additional terms under
- * section 7, the app-store permission and the third-party notices): a list,
+ * section 7, the app-store permission, the third-party notices and the texts
+ * they refer to): a list,
  * and each text on its own page. Opened with [initialDocument], the screen
  * shows that text and goes straight back from it. [openAsset] defaults to the
  * app's assets.
