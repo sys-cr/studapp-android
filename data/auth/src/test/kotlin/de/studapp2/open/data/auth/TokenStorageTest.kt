@@ -22,9 +22,11 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 
 /**
  * [TokenStorage] over the secure store with a fake cipher and in-memory files
@@ -175,6 +177,27 @@ class TokenStorageTest {
         assertEquals(listOf("studapp_ical_keys.xml"), sharedPrefs.list().orEmpty().toList())
         assertNull(storage().getAccessToken(ORG))
         assertNull(storage().getRefreshToken(OTHER_ORG))
+    }
+
+    @Test
+    fun `a keystore that fails for now ends no session, and signing out still deletes the tokens`() = runTest {
+        storage().saveTokens(ORG, "access", "refresh", null)
+        cipher.failure = ProviderException("busy")
+        val storage = storage()
+        val resets = mutableListOf<String>()
+        storage.onStoreReset = { resets += it }
+
+        assertThrows<KeystoreUnavailableException> { storage.getAccessToken(ORG) }
+        assertEquals(listOf(ORG), storage.signedInOrgIds())
+        cipher.failure = null
+        assertEquals("access", storage.getAccessToken(ORG))
+
+        cipher.failure = ProviderException("busy")
+        val next = storage()
+        next.clearTokens(ORG)
+        cipher.failure = null
+        assertNull(next.getAccessToken(ORG))
+        assertEquals(emptyList<String>(), resets)
     }
 
     @Test

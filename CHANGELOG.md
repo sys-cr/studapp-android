@@ -186,6 +186,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Das Widget mit dem nächsten Termin übernimmt neue Daten sofort. Die
   Dateiauswahl von Android erfährt vom An- und Abmelden.
 - TalkBack kann den Zurück-Knopf und die Farbkarten auslösen.
+- Antwortet der Schlüsselspeicher des Geräts gerade nicht, bleibst du
+  angemeldet, und deine Daten bleiben auf dem Gerät. Bisher galt die Anmeldung
+  dann als verloren.
 
 ## [1.0.3] – 2026-11-08
 
@@ -572,6 +575,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - The widget with the next event takes over new data at once. Android’s file
   picker learns about signing in and out.
 - TalkBack can trigger the back button and the colour cards.
+- If the device’s key store does not answer for the moment, you stay signed in
+  and your data stays on the device. Until now the sign-in counted as lost.
 
 ### [1.0.3] – 2026-11-08
 

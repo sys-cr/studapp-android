@@ -83,7 +83,7 @@ internal object LegacyEncryptedPreferences {
         .filterKeys { it != KEY_KEYSET && it != VALUE_KEYSET }
         .mapNotNull { (storedName, stored) ->
             val key = decryptName(storedName).decodeToString()
-            val text = stored as? String ?: error("unexpected stored value type")
+            val text = requireNotNull(stored as? String) { "unexpected stored value type" }
             val value = decodeValue(decryptValue(storedName, text))
             if (key == NULL_VALUE || value == null) null else key to value
         }

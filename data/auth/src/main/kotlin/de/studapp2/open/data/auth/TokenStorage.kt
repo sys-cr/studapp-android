@@ -131,7 +131,12 @@ class TokenStorage internal constructor(
 
     /** Committed for the same reason as [saveTokens]: a wipe must survive process death. */
     suspend fun clearTokens(orgId: String): Unit = withContext(Dispatchers.IO) {
-        prefs(orgId).edit().clear().commit()
+        try {
+            prefs(orgId).edit().clear().commit()
+        } catch (_: KeystoreUnavailableException) {
+            // What cannot be opened can still be deleted.
+            context.deleteSharedPreferences(tokenPrefsName(orgId))
+        }
         prefsCache.remove(orgId) // Evict cached instance after clear
     }
 
@@ -147,9 +152,18 @@ class TokenStorage internal constructor(
         prefsCache.clear()
     }
 
-    /** The ids of all organisations with tokens on the device, also from an earlier process. */
+    /**
+     * The ids of all organisations with tokens on the device, also from an
+     * earlier process. A store the Keystore cannot open right now counts.
+     */
     suspend fun signedInOrgIds(): List<String> = withContext(Dispatchers.IO) {
-        storeNames().map(::tokenPrefsOrgId).filter { getAccessToken(it) != null || getRefreshToken(it) != null }
+        storeNames().map(::tokenPrefsOrgId).filter(::mayHoldTokens)
+    }
+
+    private fun mayHoldTokens(orgId: String): Boolean = try {
+        getAccessToken(orgId) != null || getRefreshToken(orgId) != null
+    } catch (_: KeystoreUnavailableException) {
+        true
     }
 
     private fun storeNames(): List<String> =

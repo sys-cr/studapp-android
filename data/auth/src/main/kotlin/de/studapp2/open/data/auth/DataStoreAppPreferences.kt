@@ -291,16 +291,25 @@ class DataStoreAppPreferences(
     @Volatile private var icalMigrated = false
 
     override fun icalKey(orgId: String): Flow<String?> = flow {
-        migrateLegacyIcalKeys()
-        emitAll(icalKeyChanges.map { icalKeyStore.get(orgId) })
+        ifKeystoreAnswers { migrateLegacyIcalKeys() }
+        emitAll(icalKeyChanges.map { ifKeystoreAnswers { icalKeyStore.get(orgId) } })
     }.flowOn(Dispatchers.IO)
 
     override suspend fun setIcalKey(orgId: String, key: String) {
         withContext(Dispatchers.IO) {
-            migrateLegacyIcalKeys()
-            icalKeyStore.put(orgId, key)
+            ifKeystoreAnswers {
+                migrateLegacyIcalKeys()
+                icalKeyStore.put(orgId, key)
+            }
         }
         icalKeyChanges.update { it + 1 }
+    }
+
+    /** The kept key only saves asking for it again, so without the Keystore there is none for now. */
+    private inline fun <T> ifKeystoreAnswers(use: () -> T): T? = try {
+        use()
+    } catch (_: KeystoreUnavailableException) {
+        null
     }
 
     private suspend fun migrateLegacyIcalKeys() {

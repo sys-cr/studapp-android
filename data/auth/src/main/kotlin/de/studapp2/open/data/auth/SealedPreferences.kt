@@ -20,6 +20,9 @@ internal interface ValueCipher {
 
     /** The plaintext of [sealed]; throws when it was not sealed by this key for [aad]. */
     fun decrypt(sealed: ByteArray, aad: ByteArray): ByteArray
+
+    /** Another value once [encrypt] had to replace the key: what the old one sealed no longer opens. */
+    val keyVersion: Int
 }
 
 /**
@@ -43,9 +46,12 @@ internal class SealedPreferences(
     private val cipher: ValueCipher,
 ) : SharedPreferences {
 
+    /** The key all values of the file are sealed with. */
+    private var sealedWith = cipher.keyVersion
+
     private val values: MutableMap<String, Any> = ConcurrentHashMap(
         raw.all.mapValues { (key, stored) ->
-            val text = stored as? String ?: error("unexpected ${stored?.let { it::class.simpleName }} for a value")
+            val text = requireNotNull(stored as? String) { "not a sealed value: ${stored?.javaClass?.simpleName}" }
             SealedValue.decode(cipher.decrypt(Base64.getDecoder().decode(text), aad(name, key)).decodeToString())
         },
     )
@@ -111,24 +117,29 @@ internal class SealedPreferences(
         /** Updates memory and returns the raw editor holding the sealed changes, not yet written. */
         private fun write(): SharedPreferences.Editor {
             // Seal first: a cipher failure must leave memory and file untouched.
-            val sealed = changes.mapValues { (key, value) -> value?.let { seal(name, key, it, cipher) } }
+            val sealed = sealed(changes, if (clearFirst) emptyMap() else values - changes.keys)
             val editor = raw.edit()
             if (clearFirst) {
                 editor.clear()
                 values.clear()
             }
-            changes.forEach { (key, value) ->
-                val text = sealed[key]
-                if (value == null || text == null) {
-                    editor.remove(key)
-                    values.remove(key)
-                } else {
-                    editor.putString(key, text)
-                    values[key] = value
-                }
-            }
+            changes.forEach { (key, value) -> if (value == null) values.remove(key) else values[key] = value }
+            changes.filterValues { it == null }.keys.forEach(editor::remove)
+            sealed.forEach(editor::putString)
             return editor
         }
+
+        /** [changed] sealed; after a change of the key also the [unchanged] ones, which the old key holds. */
+        private fun sealed(changed: Map<String, Any?>, unchanged: Map<String, Any>): Map<String, String> {
+            val sealed = sealAll(changed)
+            val version = cipher.keyVersion
+            if (version == sealedWith) return sealed
+            return sealAll(unchanged + changed).also { sealedWith = version }
+        }
+
+        private fun sealAll(entries: Map<String, Any?>): Map<String, String> = entries
+            .mapNotNull { (key, value) -> value?.let { key to seal(name, key, it, cipher) } }
+            .toMap()
     }
 }
 

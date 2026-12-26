@@ -22,9 +22,13 @@ interface IcalKeyStore {
  * file of the old `EncryptedSharedPreferences` format is migrated on first use).
  */
 class EncryptedIcalKeyStore internal constructor(
+    private val deleteStore: (name: String) -> Unit,
     private val openStore: (name: String, onReset: () -> Unit) -> SharedPreferences,
 ) : IcalKeyStore {
-    constructor(context: Context) : this({ name, onReset -> openSecurePreferences(context, name, onReset) })
+    constructor(context: Context) : this(
+        deleteStore = { context.deleteSharedPreferences(it) },
+        openStore = { name, onReset -> openSecurePreferences(context, name, onReset) },
+    )
 
     // A store the keystore can no longer decrypt is recreated empty; the user
     // simply enters the key again, so there is nobody to tell.
@@ -37,7 +41,11 @@ class EncryptedIcalKeyStore internal constructor(
     }
 
     override fun clear() {
-        prefs.edit().clear().apply()
+        try {
+            prefs.edit().clear().apply()
+        } catch (_: KeystoreUnavailableException) {
+            deleteStore(FILE_NAME)
+        }
     }
 
     internal companion object {
