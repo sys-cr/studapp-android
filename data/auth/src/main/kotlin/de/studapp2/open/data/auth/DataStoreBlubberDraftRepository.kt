@@ -40,4 +40,11 @@ class DataStoreBlubberDraftRepository(
             if (draft == null) prefs -= key(orgId) else prefs[key(orgId)] = json.encodeToString(draft)
         }
     }
+
+    override suspend fun update(orgId: String, draft: BlubberPrivateChatDraft) {
+        beforeSave()
+        context.appPrefsDataStore.edit { prefs ->
+            if (key(orgId) in prefs) prefs[key(orgId)] = json.encodeToString(draft)
+        }
+    }
 }

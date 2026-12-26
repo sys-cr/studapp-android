@@ -78,6 +78,15 @@ class BlubberNewChatViewModel(
     /** The form shows; a chat finished from now on is opened. */
     fun onOpened() {
         isOpen = true
+        if (draft != null) viewModelScope.launch { forgetIfRemoved() }
+    }
+
+    /** Empties the form when its draft went with the Blubber tile, which this model outlives. */
+    private suspend fun forgetIfRemoved() {
+        val isRemoved = conversationService.unfinishedChat(orgId) == null
+        if (!isRemoved || _state.value.isSending) return
+        draft = null
+        _state.value = BlubberNewChatUiState()
     }
 
     /**

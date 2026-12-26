@@ -16,6 +16,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -212,6 +213,34 @@ class BlubberConversationServiceTest {
 
         coVerify(exactly = 1) { client.postForResource<String>("/blubber-threads", any(), any()) }
         coVerify(exactly = 1) { client.postForResource<BlubberComment>(COMMENTS, any(), any()) }
+    }
+
+    @Test
+    fun `a running attempt does not bring a removed draft back`() = runTest {
+        givenCreation {
+            runBlocking { drafts.save(ORG, null) }
+            throw SocketTimeoutException("timeout")
+        }
+
+        service.startPrivateChat(draft, ORG)
+
+        assertNull(service.unfinishedChat(ORG))
+    }
+
+    @Test
+    fun `an attempt whose draft is removed sends and stores nothing more`() = runTest {
+        givenCreation {
+            runBlocking { drafts.save(ORG, null) }
+            THREAD
+        }
+
+        val result = service.startPrivateChat(draft, ORG)
+
+        assertTrue(result is BlubberStartResult.Incomplete)
+        assertNull(service.unfinishedChat(ORG))
+        coVerify(exactly = 0) { client.writeRelationship(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.postForResource<BlubberComment>(COMMENTS, any(), any()) }
+        assertTrue(threads.all(ORG).none { it.id == THREAD })
     }
 
     @Test

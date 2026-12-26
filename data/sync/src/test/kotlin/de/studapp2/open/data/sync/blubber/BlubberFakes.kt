@@ -170,4 +170,8 @@ internal class FakeDraftRepository : BlubberDraftRepository {
     override suspend fun save(orgId: String, draft: BlubberPrivateChatDraft?) {
         if (draft == null) stored.remove(orgId) else stored[orgId] = draft
     }
+
+    override suspend fun update(orgId: String, draft: BlubberPrivateChatDraft) {
+        if (orgId in stored) stored[orgId] = draft
+    }
 }
