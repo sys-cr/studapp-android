@@ -5,6 +5,8 @@
 package de.studapp2.open.feature.courses
 
 import de.studapp2.open.core.domain.Announcement
+import de.studapp2.open.core.util.decodeHtmlEntities
+import de.studapp2.open.core.util.withoutInvisibleHtml
 
 /**
  * What the composer starts with when it edits [Announcement].
@@ -79,9 +81,7 @@ internal fun editableAnnouncementBody(stored: String): EditableAnnouncementBody 
 }
 
 private fun htmlToEditableText(html: String): String {
-    val flowed = html
-        .replace(INVISIBLE_BLOCK, "")
-        .replace(COMMENT, "")
+    val flowed = withoutInvisibleHtml(html)
         // Source whitespace has no meaning in HTML; only tags break lines.
         .replace(WHITESPACE, " ")
         .replace(LINE_BREAK, "\n")
@@ -89,38 +89,18 @@ private fun htmlToEditableText(html: String): String {
         .replace(BLOCK_END, "\n\n")
         .replace(CELL_END, " ")
         .replace(TAG, "")
-    val decoded = decodeEntities(flowed)
+    val decoded = decodeHtmlEntities(flowed)
     return decoded.lines()
         .joinToString("\n") { it.trim() }
         .replace(BLANK_LINES, "\n\n")
         .trim()
 }
 
-private fun decodeEntities(text: String): String = ENTITY.replace(text) { match ->
-    val name = match.groupValues[1]
-    when {
-        name.startsWith("#x", ignoreCase = true) -> name.drop(2).toIntOrNull(HEX)?.let(::codePoint)
-        name.startsWith("#") -> name.drop(1).toIntOrNull()?.let(::codePoint)
-        else -> NAMED_ENTITIES[name]
-    } ?: match.value
-}
-
-private fun codePoint(value: Int): String? =
-    if (Character.isValidCodePoint(value) && value != 0) String(Character.toChars(value)) else null
-
-private const val HEX = 16
-
 /** Stud.IP's `Markup::HTML_MARKER_REGEXP`. */
 private val HTML_MARKER = Regex("^\\s*<!--\\s*HTML.*?-->", RegexOption.IGNORE_CASE)
 
 // Linear in the body: a tag also ends before the next `<`, so a never-closed
-// `<a<a<a…` is not rescanned to the end from every `<`, and an unclosed comment
-// or script block runs to the end once (as in a browser) instead of failing there.
-private val INVISIBLE_BLOCK = Regex(
-    "<(script|style)\\b[^<>]*>.*?(</\\1\\s*>|$)",
-    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
-)
-private val COMMENT = Regex("<!--.*?(-->|$)", RegexOption.DOT_MATCHES_ALL)
+// `<a<a<a…` is not rescanned to the end from every `<`.
 private val WHITESPACE = Regex("\\s+")
 private val LINE_BREAK = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 private val LIST_ITEM = Regex("<li\\b[^<>]*>", RegexOption.IGNORE_CASE)
@@ -131,39 +111,9 @@ private val BLOCK_END = Regex(
 private val CELL_END = Regex("</t[dh]\\s*>", RegexOption.IGNORE_CASE)
 private val TAG = Regex("<[^<>]*>")
 private val BLANK_LINES = Regex("\n{3,}")
-private val ENTITY = Regex("&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);")
 
 /** Tags whose effect a plain-text body cannot carry; paragraphs and breaks it can. */
 private val FORMATTING_TAG = Regex(
     "<(b|strong|i|em|u|s|strike|del|a|ul|ol|li|table|img|h[1-6]|blockquote|pre|code|sup|sub|span|font)\\b",
     RegexOption.IGNORE_CASE,
-)
-
-private val NAMED_ENTITIES = mapOf(
-    "amp" to "&",
-    "lt" to "<",
-    "gt" to ">",
-    "quot" to "\"",
-    "apos" to "'",
-    "nbsp" to " ",
-    "auml" to "ä",
-    "ouml" to "ö",
-    "uuml" to "ü",
-    "Auml" to "Ä",
-    "Ouml" to "Ö",
-    "Uuml" to "Ü",
-    "szlig" to "ß",
-    "euro" to "€",
-    "ndash" to "–",
-    "mdash" to "—",
-    "hellip" to "…",
-    "bdquo" to "„",
-    "ldquo" to "“",
-    "rdquo" to "”",
-    "sbquo" to "‚",
-    "lsquo" to "‘",
-    "rsquo" to "’",
-    "laquo" to "«",
-    "raquo" to "»",
-    "shy" to "",
 )

@@ -6,6 +6,8 @@ package de.studapp2.open.feature.courses
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,12 +36,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -48,11 +52,16 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.CourseMember
+import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.ui.components.WidgetCard
 import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 /**
  * The course's participants, for its lecturers. As on iOS the page holds one
@@ -69,8 +78,6 @@ internal fun ParticipantListScreen(
     includeEmails: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val colors = studAppColors()
-    val context = LocalContext.current
     val membersState by viewModel.members.collectAsStateWithLifecycle()
     LaunchedEffect(courseId) { viewModel.loadMembers(courseId) }
     val list = (membersState as? CoursesViewModel.MembersState.Loaded)?.members
@@ -80,15 +87,7 @@ internal fun ParticipantListScreen(
         onBack = onBack,
         modifier = modifier,
         actions = {
-            if (!list.isNullOrEmpty()) {
-                IconButton(onClick = { shareParticipantsCsv(context, list, includeEmails) }) {
-                    Icon(
-                        Icons.Default.Share,
-                        contentDescription = stringResource(R.string.course_participants_export_csv),
-                        tint = colors.onBackground,
-                    )
-                }
-            }
+            if (!list.isNullOrEmpty()) ShareParticipantsButton(list, includeEmails)
         },
     ) {
         CourseParticipantsSection(
@@ -99,6 +98,35 @@ internal fun ParticipantListScreen(
                 onRetry = { viewModel.loadMembers(courseId) },
             ),
             initiallyExpanded = true,
+        )
+    }
+}
+
+/** Shares the roster as a CSV in the app's language; says so when that fails. */
+@Composable
+private fun ShareParticipantsButton(members: List<CourseMember>, includeEmails: Boolean) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val header = listOf(R.string.course_participants_csv_name, R.string.course_participants_csv_role)
+    IconButton(
+        onClick = {
+            val labels = CsvLabels(
+                header = header.map(resources::getString),
+                email = resources.getString(R.string.course_participants_csv_email),
+                roleOf = { permission -> resources.getString(roleText(permission)) },
+            )
+            scope.launch {
+                if (!shareParticipantsCsv(context, buildParticipantsCsv(members, includeEmails, labels))) {
+                    Toast.makeText(context, R.string.course_participants_export_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        },
+    ) {
+        Icon(
+            Icons.Default.Share,
+            contentDescription = stringResource(R.string.course_participants_export_csv),
+            tint = studAppColors().onBackground,
         )
     }
 }
@@ -254,7 +282,7 @@ private fun ParticipantRow(
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(member.name, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
             Text(
-                roleLabel(member.permission),
+                stringResource(roleText(member.permission)),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant,
             )
@@ -271,15 +299,16 @@ private fun ParticipantRow(
     }
 }
 
-@Composable
-private fun roleLabel(permission: String): String = stringResource(
-    when (permission) {
-        "dozent" -> R.string.course_participants_role_dozent
-        "tutor" -> R.string.course_participants_role_tutor
-        "autor" -> R.string.course_participants_role_autor
-        else -> R.string.course_participants_role_user
-    },
-)
+@StringRes
+private fun roleText(permission: String): Int = when (permission) {
+    "dozent" -> R.string.course_participants_role_dozent
+    "tutor" -> R.string.course_participants_role_tutor
+    "autor" -> R.string.course_participants_role_autor
+    else -> R.string.course_participants_role_user
+}
+
+/** The words of the CSV in the app's language: the first two column names, the address column, the roles. */
+internal class CsvLabels(val header: List<String>, val email: String, val roleOf: (String) -> String)
 
 private val CSV_INJECTION_TRIGGERS = setOf('=', '+', '-', '@', '\t', '\r')
 private val CSV_QUOTE_TRIGGERS = setOf(',', '"', '\n', '\r')
@@ -296,37 +325,40 @@ private fun csvCell(v: String): String {
 }
 
 /**
- * Serializes the roster as RFC-4180 CSV (CRLF rows, header first).
+ * Serializes the roster as RFC-4180 CSV (CRLF rows, header first). It starts
+ * with a byte order mark; without it spreadsheets misread the umlauts.
  *
  * Other people's e-mail addresses leave the app only for those who teach the
  * course (dozent/tutor) – they need them to organise it. Everyone else gets
  * names and roles only, no address column at all.
  */
-internal fun buildParticipantsCsv(members: List<CourseMember>, includeEmails: Boolean): String = buildString {
-    append(if (includeEmails) "Name,Role,Email\r\n" else "Name,Role\r\n")
-    members.forEach {
-        append(csvCell(it.name)).append(',').append(csvCell(it.permission))
-        if (includeEmails) append(',').append(csvCell(it.email ?: ""))
-        append("\r\n")
+internal fun buildParticipantsCsv(members: List<CourseMember>, includeEmails: Boolean, labels: CsvLabels): String {
+    val header = if (includeEmails) labels.header + labels.email else labels.header
+    val rows = members.map { member ->
+        listOfNotNull(member.name, labels.roleOf(member.permission), member.email.orEmpty().takeIf { includeEmails })
+    }
+    return (listOf(header) + rows).joinToString("", prefix = "\uFEFF") { cells ->
+        cells.joinToString(",", transform = ::csvCell) + "\r\n"
     }
 }
 
-/** Writes the roster to a CSV in cacheDir/export and shares it (FileProvider). */
-private fun shareParticipantsCsv(
-    context: Context,
-    members: List<CourseMember>,
-    includeEmails: Boolean,
-) {
-    runCatching {
-        val dir = File(context.cacheDir, "export").apply { mkdirs() }
-        val file = File(dir, "participants.csv")
-        file.writeText(buildParticipantsCsv(members, includeEmails))
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/csv"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(Intent.createChooser(intent, null))
+/**
+ * Writes the roster into a folder of its own and shares it (FileProvider);
+ * false when that failed. The one before goes: an app that still holds its
+ * address must not find another course's roster there.
+ */
+private suspend fun shareParticipantsCsv(context: Context, csv: String): Boolean = suspendCatching {
+    val file = withContext(Dispatchers.IO) {
+        val exports = File(context.cacheDir, "export/participants")
+        exports.deleteRecursively()
+        File(File(exports, UUID.randomUUID().toString()).apply { mkdirs() }, "participants.csv")
+            .apply { writeText(csv) }
     }
-}
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, null))
+}.isSuccess

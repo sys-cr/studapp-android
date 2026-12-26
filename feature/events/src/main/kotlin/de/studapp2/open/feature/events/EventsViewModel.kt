@@ -18,6 +18,8 @@ import de.studapp2.open.core.repository.ScheduleRepository
 import de.studapp2.open.core.repository.SemesterRepository
 import de.studapp2.open.core.util.suspendCatching
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,10 +30,11 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 
@@ -107,19 +110,25 @@ class EventsViewModel(
     /** Where the events sync stands: only after a complete one does an empty store mean "none". */
     private val eventsSync = MutableStateFlow(EventsSync.RUNNING)
 
+    /** Bumped to read the store again after it failed. */
+    private val retries = MutableStateFlow(0)
+
     // Cache first, like iOS: stored sessions show at once, and only an empty
     // store waits for the sync with the loading state or reports its failure.
-    val uiState: StateFlow<EventsUiState> = flow { emit(eventListWindow(nowSec())) }
-        .flatMapLatest { window -> repository.getEventsInRange(window.from, window.until, orgId) }
-        .combine(eventsSync) { events, sync ->
+    val uiState: StateFlow<EventsUiState> = retries
+        .flatMapLatest { storedEvents().catch { emit(EventsUiState.Error) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventsUiState.Loading)
+
+    private fun storedEvents(): Flow<EventsUiState> {
+        val window = eventListWindow(nowSec())
+        return repository.getEventsInRange(window.from, window.until, orgId).combine(eventsSync) { events, sync ->
             when {
                 events.isNotEmpty() || sync == EventsSync.DONE -> EventsUiState.Loaded(events)
                 sync == EventsSync.RUNNING -> EventsUiState.Loading
                 else -> EventsUiState.Error
             }
         }
-        .catch { emit(EventsUiState.Error) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventsUiState.Loading)
+    }
 
     /** Visible semesters for the timetable picker. */
     val semesters: StateFlow<List<Semester>> = semesterRepository.getVisibleSemesters(orgId)
@@ -172,8 +181,18 @@ class EventsViewModel(
         eventsSync.value = if (result.isSuccess) EventsSync.DONE else EventsSync.FAILED
     }
 
+    private val refreshFailures = Channel<Unit>(Channel.CONFLATED)
+
+    /** One signal per refresh that failed while the list shows what it had before. */
+    val refreshFailed: Flow<Unit> = refreshFailures.receiveAsFlow()
+
     fun refresh() {
-        viewModelScope.launch { syncEvents() }
+        if (uiState.value is EventsUiState.Error) retries.update { it + 1 }
+        viewModelScope.launch {
+            syncEvents()
+            val keptList = uiState.value is EventsUiState.Loaded
+            if (eventsSync.value == EventsSync.FAILED && keptList) refreshFailures.send(Unit)
+        }
         selectedSemester.value?.let { viewModelScope.launch { syncSchedule(it) } }
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.saveable.SaverScope
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
+import java.util.TimeZone
 
 /** What was typed into the composer outlives a rotation. */
 class ComposerInputTest {
@@ -30,5 +32,21 @@ class ComposerInputTest {
         assertTrue(restored.hasExpiry)
         assertEquals(1_800_000_000_000L, restored.expiresAtMillis)
         assertTrue(restored.hasChanges())
+    }
+
+    @Test
+    fun `the end is the same day in every time zone`() {
+        val device = TimeZone.getDefault()
+        try {
+            for (zone in listOf("Pacific/Honolulu", "Europe/Berlin", "Pacific/Auckland")) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                val input = ComposerInput(null)
+                assertEquals(LocalDate.now().plusDays(7), input.expiryDay)
+                input.expiresAtMillis = 1_800_057_600_000L // midnight UTC, as the picker answers
+                assertEquals(LocalDate.of(2027, 1, 16), input.expiryDay)
+            }
+        } finally {
+            TimeZone.setDefault(device)
+        }
     }
 }

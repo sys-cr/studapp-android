@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.Folder
 import de.studapp2.open.core.util.suspendCatching
+import de.studapp2.open.ui.components.RefreshFailedNotice
 import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppErrorState
@@ -88,7 +89,7 @@ fun FolderScreen(
     val uploadError by viewModel.uploadError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val handler = rememberFileHandler(viewModel, snackbarHostState)
-    RefreshFailureNotice(viewModel, snackbarHostState)
+    RefreshFailedNotice(viewModel.refreshFailed)
     var preview by rememberSaveable(stateSaver = FileRefSaver) { mutableStateOf<FileRef?>(null) }
     if (uploadError) UploadErrorDialog(onDismiss = viewModel::clearUploadError)
     preview?.let { FilePreviewSheet(file = it, handler = handler, onDismiss = { preview = null }) }

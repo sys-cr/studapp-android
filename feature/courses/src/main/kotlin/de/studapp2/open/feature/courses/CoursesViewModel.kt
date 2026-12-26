@@ -27,9 +27,11 @@ import de.studapp2.open.core.repository.EventPlaceRepository
 import de.studapp2.open.core.repository.EventRepository
 import de.studapp2.open.core.repository.MessageRepository
 import de.studapp2.open.core.repository.SemesterRepository
+import de.studapp2.open.core.util.RunningKeys
 import de.studapp2.open.core.util.launchWrite
 import de.studapp2.open.core.util.suspendCatching
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,8 +45,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface CoursesUiState {
     data object Loading : CoursesUiState
@@ -213,16 +219,24 @@ class CoursesViewModel(
     fun canEditAnnouncement(announcement: Announcement, teaching: Set<String> = teachingState.value): Boolean =
         announcement.courseId?.let { it in teaching } == true
 
-    private fun editInFlight(): Boolean = _announcementEditState.value.let {
-        it is AnnouncementEditState.Saving || it is AnnouncementEditState.Deleting
+    private val runningEdits = RunningKeys()
+    private val editTurn = Mutex()
+
+    /**
+     * Saves or deletes announcement [id]. A second tap on it while that runs
+     * starts nothing; another announcement waits for its turn, since
+     * [announcementEditState] speaks about one at a time.
+     */
+    private fun edit(id: String, request: suspend () -> Unit) {
+        viewModelScope.launch { runningEdits.runOnce(id) { editTurn.withLock { request() } } }
     }
 
     /** Saves new title, body and visibility end of announcement [id] (`PATCH /news/{id}`). */
     fun saveAnnouncement(id: String, title: String, content: String, expiresAt: Long?) {
-        if (title.isBlank() || content.isBlank() || editInFlight()) return
+        if (title.isBlank() || content.isBlank()) return
         val composer = composerId
-        _announcementEditState.value = AnnouncementEditState.Saving(id)
-        viewModelScope.launch {
+        edit(id) {
+            _announcementEditState.value = AnnouncementEditState.Saving(id)
             when (val result = announcementRepository.updateAnnouncement(id, orgId, title, content, expiresAt)) {
                 AnnouncementEditResult.Done -> {
                     _announcementEditState.value = AnnouncementEditState.Idle
@@ -236,9 +250,8 @@ class CoursesViewModel(
 
     /** Deletes announcement [id] (`DELETE /news/{id}`) after the user confirmed it. */
     fun deleteAnnouncement(id: String) {
-        if (editInFlight()) return
-        _announcementEditState.value = AnnouncementEditState.Deleting(id)
-        viewModelScope.launch {
+        edit(id) {
+            _announcementEditState.value = AnnouncementEditState.Deleting(id)
             val result = announcementRepository.deleteAnnouncement(id, orgId)
             if (result is AnnouncementEditResult.Failed && result.error != AnnouncementEditError.NotFound) {
                 _announcementEditState.value = AnnouncementEditState.DeleteFailed(id, result.error)
@@ -442,7 +455,10 @@ class CoursesViewModel(
             ?: SemesterSelector.currentSemester(sems, System.currentTimeMillis() / 1000)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val uiState: StateFlow<CoursesUiState> = selectedSemester
+    /** Bumped to read the store again after it failed. */
+    private val retries = MutableStateFlow(0)
+
+    val uiState: StateFlow<CoursesUiState> = combine(selectedSemester, retries) { semester, _ -> semester }
         .flatMapLatest { sem ->
             val semId = sem?.id ?: ""
             courseRepository.getCoursesForSemester(semId, orgId)
@@ -467,11 +483,25 @@ class CoursesViewModel(
         }
     }
 
+    private val _refreshing = MutableStateFlow(false)
+
+    /** True while a refresh of the course list runs. */
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    private val refreshFailures = Channel<Unit>(Channel.CONFLATED)
+
+    /** One signal per refresh of the course list that failed. */
+    val refreshFailed: Flow<Unit> = refreshFailures.receiveAsFlow()
+
     fun refresh() {
+        if (uiState.value is CoursesUiState.Error) retries.update { it + 1 }
         viewModelScope.launch { loadTeaching() }
         viewModelScope.launch {
+            _refreshing.value = true
             val semId = selectedSemester.value?.id ?: ""
-            suspendCatching { courseRepository.syncCoursesForSemester(semId, orgId) }
+            val result = suspendCatching { courseRepository.syncCoursesForSemester(semId, orgId) }
+            _refreshing.value = false
+            if (result.isFailure) refreshFailures.send(Unit)
         }
     }
 

@@ -38,4 +38,5 @@
     <string name="ui_announcement_expired">Abgelaufen</string>
     <string name="ui_announcement_visible_until">Sichtbar bis %1$s</string>
     <string name="ui_announcement_visible_until_hint">Danach wird sie automatisch ausgeblendet.</string>
+    <string name="ui_refresh_failed">Aktualisieren fehlgeschlagen. Du siehst den letzten Stand.</string>
 </resources>

@@ -144,6 +144,24 @@ class AnnouncementEditViewModelTest {
     }
 
     @Test
+    fun `deleting a second announcement waits for the first`() = runTest {
+        val gate = CompletableDeferred<AnnouncementEditResult>()
+        coEvery { announcements.deleteAnnouncement("n1", ORG) } coAnswers { gate.await() }
+        coEvery { announcements.deleteAnnouncement("n2", ORG) } returns AnnouncementEditResult.Done
+        val vm = viewModel()
+        val heard = listen(vm)
+
+        vm.deleteAnnouncement("n1")
+        vm.deleteAnnouncement("n2")
+        advanceUntilIdle()
+        assertEquals(AnnouncementEditState.Deleting("n1"), vm.announcementEditState.value)
+
+        gate.complete(AnnouncementEditResult.Done)
+        advanceUntilIdle()
+        assertEquals(listOf("n1", "n2"), heard.map { it.id })
+    }
+
+    @Test
     fun `blank input saves nothing`() = runTest {
         val vm = viewModel()
 

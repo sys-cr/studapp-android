@@ -33,7 +33,6 @@ class CourseCardCatalogTest {
     fun `a course with everything offers every card`() {
         val catalog = cardCatalogOf(
             course("Quellen und Methoden."),
-            announcementCount = 2,
             isLecturer = true,
             hasBlubber = true,
         )
@@ -43,7 +42,7 @@ class CourseCardCatalogTest {
 
     @Test
     fun `the plan, the lecturers and the tools are always there`() {
-        val catalog = cardCatalogOf(course(null), announcementCount = 0, isLecturer = false, hasBlubber = false)
+        val catalog = cardCatalogOf(course(null), isLecturer = false, hasBlubber = false)
 
         assertTrue(CourseCards.SCHEDULE_PLAN in catalog)
         assertTrue(CourseCards.LECTURERS in catalog)
@@ -54,14 +53,14 @@ class CourseCardCatalogTest {
     fun `a course without a description offers no description card`() {
         assertFalse(
             CourseCards.DESCRIPTION in
-                cardCatalogOf(course("  "), announcementCount = 0, isLecturer = false, hasBlubber = false),
+                cardCatalogOf(course("  "), isLecturer = false, hasBlubber = false),
         )
     }
 
     @Test
     fun `participants are for the people teaching the course`() {
-        val asStudent = cardCatalogOf(course(null), announcementCount = 0, isLecturer = false, hasBlubber = false)
-        val asLecturer = cardCatalogOf(course(null), announcementCount = 0, isLecturer = true, hasBlubber = false)
+        val asStudent = cardCatalogOf(course(null), isLecturer = false, hasBlubber = false)
+        val asLecturer = cardCatalogOf(course(null), isLecturer = true, hasBlubber = false)
 
         assertFalse(CourseCards.PARTICIPANTS in asStudent)
         assertTrue(CourseCards.PARTICIPANTS in asLecturer)
@@ -71,7 +70,7 @@ class CourseCardCatalogTest {
     fun `a site without the chat offers no chat card`() {
         // The page is handed a chat card for every course; only the
         // institution's answer keeps it out of the arrangement.
-        val catalog = cardCatalogOf(course(null), announcementCount = 0, isLecturer = false, hasBlubber = false)
+        val catalog = cardCatalogOf(course(null), isLecturer = false, hasBlubber = false)
 
         assertFalse(CourseCards.BLUBBER in catalog)
     }

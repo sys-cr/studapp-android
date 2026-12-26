@@ -133,6 +133,11 @@ class AnnouncementClustersTest {
     }
 
     @Test
+    fun `the search sees the text a reader sees`() {
+        assertEquals("Raum „A“ …", visibleText("<!-- HTML --><style>p{}</style><p>Raum &bdquo;A&ldquo; &hellip;</p>"))
+    }
+
+    @Test
     fun `the search uses the precomputed body text`() {
         val items = listOf(news("a", courseId = null, mkdate = 1).copy(content = "<p>Raum</p>"))
 

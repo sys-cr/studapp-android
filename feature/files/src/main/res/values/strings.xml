@@ -6,7 +6,6 @@
     <string name="files_error_title">Dateien konnten nicht geladen werden</string>
     <string name="files_error_message">Bitte prüfe deine Internetverbindung.</string>
     <string name="files_error_retry">Erneut versuchen</string>
-    <string name="files_refresh_failed">Aktualisieren fehlgeschlagen. Du siehst den letzten Stand.</string>
     <string name="files_loading">Lade Dateien …</string>
     <string name="files_loading_a11y">Dateien werden geladen</string>
     <string name="files_folder_empty_title">Dieser Ordner ist leer</string>

@@ -38,4 +38,5 @@
     <string name="ui_announcement_expired">Expired</string>
     <string name="ui_announcement_visible_until">Visible until %1$s</string>
     <string name="ui_announcement_visible_until_hint">After that it disappears automatically.</string>
+    <string name="ui_refresh_failed">Could not refresh. You are seeing the last known state.</string>
 </resources>

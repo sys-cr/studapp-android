@@ -12,14 +12,17 @@ import de.studapp2.open.core.repository.CourseRepository
 import de.studapp2.open.core.repository.ListWindow
 import de.studapp2.open.core.util.launchWrite
 import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface AnnouncementsUiState {
@@ -36,6 +39,7 @@ sealed interface AnnouncementsUiState {
  * @param hasSynced Whether the announcements were ever fetched completely. A
  *   sync reports no failure, and before the first one an empty store says nothing.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AnnouncementsViewModel(
     private val repository: AnnouncementRepository,
     private val courseRepository: CourseRepository,
@@ -48,18 +52,21 @@ class AnnouncementsViewModel(
 
     private val firstLoad = MutableStateFlow(FirstLoad.Running)
 
-    val uiState: StateFlow<AnnouncementsUiState> = combine(
-        repository.getAnnouncements(orgId, ListWindow.PAGE),
-        firstLoad,
-    ) { items, load ->
-        when {
-            items.isNotEmpty() || load == FirstLoad.Done -> AnnouncementsUiState.Loaded(items)
-            load == FirstLoad.Failed -> AnnouncementsUiState.Error
-            else -> AnnouncementsUiState.Loading
+    /** Bumped to read the store again after it failed. */
+    private val retries = MutableStateFlow(0)
+
+    val uiState: StateFlow<AnnouncementsUiState> = retries
+        .flatMapLatest {
+            combine(repository.getAnnouncements(orgId, ListWindow.PAGE), firstLoad, ::stateOf)
+                .catch { emit(AnnouncementsUiState.Error) }
         }
-    }
-        .catch { emit(AnnouncementsUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnnouncementsUiState.Loading)
+
+    private fun stateOf(items: List<Announcement>, load: FirstLoad): AnnouncementsUiState = when {
+        items.isNotEmpty() || load == FirstLoad.Done -> AnnouncementsUiState.Loaded(items)
+        load == FirstLoad.Failed -> AnnouncementsUiState.Error
+        else -> AnnouncementsUiState.Loading
+    }
 
     /** courseId → course title, for the "Hochschulweit"/per-course cluster headers. */
     val courseTitles: StateFlow<Map<String, String>> = courseRepository.getAllCourses(orgId)
@@ -88,6 +95,7 @@ class AnnouncementsViewModel(
     }
 
     fun refresh() {
+        if (uiState.value is AnnouncementsUiState.Error) retries.update { it + 1 }
         viewModelScope.launch {
             _refreshing.value = true
             try {

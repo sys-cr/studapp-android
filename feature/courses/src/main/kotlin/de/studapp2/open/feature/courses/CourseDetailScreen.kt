@@ -79,9 +79,10 @@ fun CourseDetailScreen(
     val course = (state as? CoursesUiState.Loaded)?.courses?.find { it.id == courseId }
         ?: detailLookup.courseWithId(courseId)
     val semesters by viewModel.semesters.collectAsStateWithLifecycle()
-    val announcements by viewModel.courseAnnouncements(courseId)
+    val announcements by remember(viewModel, courseId) { viewModel.courseAnnouncements(courseId) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val events by viewModel.courseEvents(courseId).collectAsStateWithLifecycle(emptyList())
+    val events by remember(viewModel, courseId) { viewModel.courseEvents(courseId) }
+        .collectAsStateWithLifecycle(emptyList())
     val lecturers = viewModel.lecturers.collectAsStateWithLifecycle().value.forCourse(courseId)
     LaunchedEffect(courseId) {
         viewModel.loadCourseExtras(courseId)
@@ -168,8 +169,10 @@ fun CourseDetailScreen(
     }
 
     val nextPlaces = rememberNextSessionPlaces(events, viewModel)
-    val cards by viewModel.courseCards(courseId).collectAsStateWithLifecycle(CourseCards.DEFAULT)
-    val hasOwnCards by viewModel.hasOwnCourseCards(courseId).collectAsStateWithLifecycle(false)
+    val cards by remember(viewModel, courseId) { viewModel.courseCards(courseId) }
+        .collectAsStateWithLifecycle(CourseCards.DEFAULT)
+    val hasOwnCards by remember(viewModel, courseId) { viewModel.hasOwnCourseCards(courseId) }
+        .collectAsStateWithLifecycle(false)
     StudAppPageBackground(modifier = modifier) {
         Column(Modifier.fillMaxSize()) {
             CourseDetailNavStrip(
@@ -222,7 +225,7 @@ fun CourseDetailScreen(
     if (showCardsSheet) {
         CourseCardsSheet(
             cards = cards,
-            catalog = cardCatalogOf(course, announcements.size, isTeaching, hasBlubber),
+            catalog = cardCatalogOf(course, isTeaching, hasBlubber),
             hasOwnArrangement = hasOwnCards,
             onPersist = { viewModel.saveCourseCards(courseId, it) },
             onApplyToAll = { viewModel.applyCourseCardsToAll(it) },

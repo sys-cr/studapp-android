@@ -61,6 +61,10 @@
     <string name="course_detail_notfound_desc">This course is not stored on this device. Open the course list and pull to refresh.</string>
     <string name="course_participants">Participants</string>
     <string name="course_participants_export_csv">Share as CSV</string>
+    <string name="course_participants_export_failed">The list could not be shared.</string>
+    <string name="course_participants_csv_name">Name</string>
+    <string name="course_participants_csv_role">Role</string>
+    <string name="course_participants_csv_email">Email</string>
     <string name="course_participants_message">Write message</string>
     <string name="course_participants_message_all">Message everyone</string>
     <string name="course_participants_empty">No participants are listed for this course.</string>
@@ -90,7 +94,7 @@
     <string name="announcement_edit_saving">Saving changes …</string>
     <string name="announcement_edit_saved">Changes saved.</string>
     <string name="announcement_edit_formatting_hint">This announcement was formatted in the Stud.IP web interface. Saving from the app keeps only the text; formatting such as bold, links or lists is lost.</string>
-    <string name="announcement_edit_expiry_default">Without a date the announcement stays visible for 30 days from now.</string>
+    <string name="course_announcement_expiry_default">Without a date the announcement stays visible for 30 days from now.</string>
     <string name="announcement_action_edit">Edit</string>
     <string name="announcement_action_delete">Delete</string>
     <string name="announcement_actions_menu">Actions for this announcement</string>

@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.Semester
+import de.studapp2.open.ui.components.RefreshFailedNotice
 import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppErrorState
 import de.studapp2.open.ui.components.StudAppHeaderActionMenu
@@ -101,7 +102,7 @@ fun FilesScreen(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val handler = rememberFileHandler(viewModel, snackbarHostState)
-    RefreshFailureNotice(viewModel, snackbarHostState)
+    RefreshFailedNotice(viewModel.refreshFailed)
     var preview by rememberSaveable(stateSaver = FileRefSaver) { mutableStateOf<FileRef?>(null) }
 
     // The semester's files are fetched once per session, like the iOS semester sync.
@@ -131,13 +132,6 @@ fun FilesScreen(
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
-}
-
-/** Says when a pull-to-refresh failed and the list still shows what it had. */
-@Composable
-internal fun RefreshFailureNotice(viewModel: FilesViewModel, snackbar: SnackbarHostState) {
-    val text = stringResource(R.string.files_refresh_failed)
-    LaunchedEffect(viewModel, text) { viewModel.refreshFailed.collect { snackbar.showSnackbar(text) } }
 }
 
 /** Snapshot of the Files root for [FilesContent]. */

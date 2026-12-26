@@ -26,7 +26,8 @@ fun AnnouncementDetailScreen(
     modifier: Modifier = Modifier,
     actions: @Composable (Announcement) -> Unit = {},
 ) {
-    val current by viewModel.announcement(announcementId).collectAsStateWithLifecycle(initialValue = null)
+    val current by remember(viewModel, announcementId) { viewModel.announcement(announcementId) }
+        .collectAsStateWithLifecycle(initialValue = null)
     // The last record seen stays on screen when the row disappears (deleted
     // here or by a sync), so a confirmation can still be shown over it.
     val last = remember(announcementId) { arrayOfNulls<Announcement>(1) }
