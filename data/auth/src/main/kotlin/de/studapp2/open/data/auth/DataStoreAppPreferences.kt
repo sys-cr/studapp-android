@@ -35,7 +35,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
-private val Context.appPrefsDataStore by preferencesDataStore(
+internal val Context.appPrefsDataStore by preferencesDataStore(
     name = "studapp_app_prefs",
     // A damaged file costs the settings, not the start of the app.
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
@@ -320,8 +320,8 @@ class DataStoreAppPreferences(
  * Drops every preference that belongs to the signed-in account: the personal
  * Stud.IP iCal key (a read secret for the calendar, held in [icalKeyStore];
  * legacy plaintext copies are removed too), the pinned courses, the
- * home-widget layout, the activity-poll cursor, the favourite canteen and the
- * language read from the Stud.IP profile.
+ * home-widget layout, the activity-poll cursor, the favourite canteen, an
+ * unfinished private chat and the language read from the Stud.IP profile.
  *
  * Device-level choices – theme, colour scheme, accessibility mode, device search, sync and
  * notification toggles – are deliberately kept. They are not data of the
@@ -352,6 +352,9 @@ suspend fun clearConfirmedDisclaimers(context: Context) {
 
 /** Preference name prefix of one organisation's open enrolments. */
 internal const val PENDING_ENROLMENTS_PREFIX = "pending_enrolments_"
+
+/** Preference name prefix of one organisation's unfinished private chat. */
+internal const val BLUBBER_DRAFT_PREFIX = "blubber_draft_"
 
 /** Preference name prefix of one organisation's confirmed operator-notice version. */
 internal const val DISCLAIMER_CONFIRMED_PREFIX = "disclaimer_confirmed_"
@@ -391,7 +394,13 @@ private fun MutablePreferences.removeCourseArrangements() {
 }
 
 private val ACCOUNT_SCOPED_PREFIXES =
-    listOf(IcalKeyMigration.LEGACY_PREFIX, "favorite_mensa_", COURSE_CARDS_PREFIX, PENDING_ENROLMENTS_PREFIX)
+    listOf(
+        IcalKeyMigration.LEGACY_PREFIX,
+        "favorite_mensa_",
+        COURSE_CARDS_PREFIX,
+        PENDING_ENROLMENTS_PREFIX,
+        BLUBBER_DRAFT_PREFIX,
+    )
 private val ACCOUNT_SCOPED_NAMES = setOf(
     "pinned_courses",
     "home_widgets",

@@ -5,10 +5,13 @@
 package de.studapp2.open.data.sync.blubber
 
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.domain.blubber.BlubberChatCreation
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberContextType
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.core.repository.BlubberCommentRepository
+import de.studapp2.open.core.repository.BlubberDraftRepository
 import de.studapp2.open.core.repository.BlubberThreadRepository
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
@@ -19,35 +22,6 @@ import de.studapp2.open.data.persistence.toBlubberThread
 import de.studapp2.open.data.persistence.toUserProfile
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
-
-/**
- * A private chat in the making, carried between attempts.
- *
- * @property threadId Set once the channel exists on the server.
- * @property invited Set once the invitations went through.
- * @property sent Set once the server took the first message.
- * @property participantIds Who takes part besides the author.
- * @property message The first message; a chat without one is never created.
- * @property creation Set before the channel is requested; its answer may get lost.
- * @property messagePosted Set before the first message is posted; its answer may get lost.
- */
-data class BlubberPrivateChatDraft(
-    val threadId: String? = null,
-    val invited: Boolean = false,
-    val sent: Boolean = false,
-    val participantIds: List<String>,
-    val message: String,
-    val creation: BlubberChatCreation? = null,
-    val messagePosted: Boolean = false,
-)
-
-/**
- * What tells the channel of an unanswered request from every other one.
- *
- * @property message The text it was requested with.
- * @property knownThreadIds Channels that existed before the first request.
- */
-data class BlubberChatCreation(val message: String, val knownThreadIds: Set<String>)
 
 /** How far an attempt to start a private chat got. */
 sealed interface BlubberStartResult {
@@ -75,13 +49,21 @@ sealed interface BlubberStartResult {
  * never start over: the draft remembers what already happened, and a retry
  * continues where it stopped instead of leaving an empty channel behind. Where
  * only the answer was lost, the retry finds the server's channel or message
- * instead of sending it a second time.
+ * instead of sending it a second time. Every step is stored before the next
+ * request goes out, so this also holds after the app was closed.
  */
 class BlubberConversationService(
     private val client: JsonApiClient,
     private val threadRepository: BlubberThreadRepository,
     private val commentRepository: BlubberCommentRepository,
+    private val draftRepository: BlubberDraftRepository,
 ) {
+    /** The private chat of [orgId] that was not finished, to continue from. */
+    suspend fun unfinishedChat(orgId: String): BlubberPrivateChatDraft? = draftRepository.load(orgId)
+
+    /** Gives up on the unfinished chat of [orgId]. */
+    suspend fun discardUnfinishedChat(orgId: String) = draftRepository.save(orgId, null)
+
     /** Runs the three steps of [draft], resuming the ones that are still open. */
     suspend fun startPrivateChat(draft: BlubberPrivateChatDraft, orgId: String): BlubberStartResult {
         val attempt = Attempt(draft, orgId)
@@ -104,26 +86,34 @@ class BlubberConversationService(
         suspend fun run(): BlubberThread? {
             val threadId = draft.threadId ?: requestThread() ?: return null
             if (!draft.invited) {
-                invite(draft.participantIds, threadId)
-                draft = draft.copy(invited = true)
+                invite(draft.participants.map { it.id }, threadId)
+                keep(draft.copy(invited = true))
             }
             if (!draft.sent) sendMessage(threadId)
-            return storeThread(threadId, orgId)
+            val thread = storeThread(threadId, orgId)
+            if (thread != null) draftRepository.save(orgId, null)
+            return thread
+        }
+
+        /** Notes a step before the next request, which the app may not outlive. */
+        private suspend fun keep(progress: BlubberPrivateChatDraft) {
+            draft = progress
+            draftRepository.save(orgId, progress)
         }
 
         private suspend fun requestThread(): String? {
             val lost = draft.creation?.let { findCreated(it) }
-            draft = draft.copy(creation = creationOf(draft, orgId))
+            keep(draft.copy(creation = creationOf(draft, orgId)))
             val threadId = lost ?: createThread(draft.message)
-            draft = draft.copy(threadId = threadId)
+            keep(draft.copy(threadId = threadId))
             return threadId
         }
 
         private suspend fun sendMessage(threadId: String) {
             val lost = if (draft.messagePosted) findOwnMessage(threadId, orgId) else null
-            draft = draft.copy(messagePosted = true)
+            keep(draft.copy(messagePosted = true))
             val comment = lost?.let { withText(it, draft.message) } ?: postFirstMessage(draft.message, threadId, orgId)
-            draft = draft.copy(sent = true)
+            keep(draft.copy(sent = true))
             if (comment != null) commentRepository.upsertAll(listOf(comment))
         }
     }
