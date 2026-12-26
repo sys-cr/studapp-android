@@ -66,7 +66,7 @@ class BlubberThreadRepositoryImpl(private val dao: BlubberThreadDao) : BlubberTh
     }
 
     override suspend fun delete(id: String, orgId: String) {
-        dao.delete(id, orgId)
+        dao.deleteWithMessages(id, orgId)
     }
 
     override suspend fun deleteAll(orgId: String) {

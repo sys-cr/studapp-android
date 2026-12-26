@@ -202,6 +202,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Wartet eine Blubber-Nachricht auf einen neuen Versuch, warten auch die
   späteren desselben Chats. Sie kommen in der Reihenfolge an, in der du sie
   geschrieben hast.
+- Ein Chat, zu dem du in Stud.IP nicht mehr gehörst, verschwindet mitsamt seinen
+  Nachrichten vom Gerät.
 
 ## [1.0.3] – 2026-11-08
 
@@ -602,6 +604,8 @@ project follows [Semantic Versioning](https://semver.org/).
   top level as well.
 - While a Blubber message waits for another try, the later ones of the same chat
   wait too. They arrive in the order you wrote them.
+- A chat you no longer belong to in Stud.IP disappears from the device with its
+  messages.
 
 ### [1.0.3] – 2026-11-08
 
