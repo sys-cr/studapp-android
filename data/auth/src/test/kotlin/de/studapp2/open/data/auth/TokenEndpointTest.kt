@@ -72,7 +72,9 @@ class TokenEndpointTest {
     @Test
     fun `a refused app check ends the session with its reason`() = runTest {
         val refused = refreshed(400, """{"error":"app_connect_attestation_invalid"}""")
-        assertEquals(RefreshResult.Dead(400, AccessRefusal.ATTESTATION_INVALID), refused)
+        refused as RefreshResult.Dead
+        assertEquals(AccessRefusal.ATTESTATION_INVALID, refused.refusal)
+        assertTrue(refused.clockOffset in -2L..2L, "the server's Date header: ${refused.clockOffset}")
     }
 
     @Test

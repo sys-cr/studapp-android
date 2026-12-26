@@ -189,6 +189,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Antwortet der Schlüsselspeicher des Geräts gerade nicht, bleibst du
   angemeldet, und deine Daten bleiben auf dem Gerät. Bisher galt die Anmeldung
   dann als verloren.
+- Geht die Uhr deines Geräts falsch, beendet das deine Anmeldung nicht mehr,
+  wenn die Hochschule die Echtheit der App prüft.
 
 ## [1.0.3] – 2026-11-08
 
@@ -577,6 +579,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - TalkBack can trigger the back button and the colour cards.
 - If the device’s key store does not answer for the moment, you stay signed in
   and your data stays on the device. Until now the sign-in counted as lost.
+- A wrong clock on your device no longer ends your sign-in where the institution
+  checks that the app is genuine.
 
 ### [1.0.3] – 2026-11-08
 

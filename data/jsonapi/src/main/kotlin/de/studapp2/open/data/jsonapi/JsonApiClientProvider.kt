@@ -26,6 +26,11 @@ class JsonApiClientProvider(private val build: (baseUrl: String, orgId: String) 
         clients.getOrPut(baseUrl to orgId) { build(baseUrl, orgId) }
     }
 
+    /** The clock offset a client of [orgId] measured ([JsonApiClient.measuredClockOffset]). */
+    fun clockOffset(orgId: String): Long? = synchronized(clients) {
+        clients.filterKeys { (_, id) -> id == orgId }.values.firstNotNullOfOrNull { it.measuredClockOffset }
+    }
+
     /** Drops every cached client. Call on logout / account switch. */
     fun clear() = synchronized(clients) { clients.clear() }
 }

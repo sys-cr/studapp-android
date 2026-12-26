@@ -13,8 +13,8 @@ import kotlinx.serialization.json.longOrNull
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 
-/** Status and body of a token endpoint's answer. */
-internal data class TokenAnswer(val status: Int, val body: String) {
+/** Status and body of a token endpoint's answer, and the server's time (epoch millis) if it told it. */
+internal data class TokenAnswer(val status: Int, val body: String, val serverTimeMs: Long? = null) {
     val isSuccess: Boolean get() = status in 200..299
 }
 
@@ -45,7 +45,7 @@ internal class TokenEndpoint(
                 // A few KiB at most; anything beyond the limit is no token answer.
                 input.readNBytes(MAX_BODY_BYTES).toString(Charsets.UTF_8)
             }.orEmpty()
-            return TokenAnswer(status, body)
+            return TokenAnswer(status, body, connection.date.takeIf { it > 0 })
         } finally {
             connection.disconnect()
         }

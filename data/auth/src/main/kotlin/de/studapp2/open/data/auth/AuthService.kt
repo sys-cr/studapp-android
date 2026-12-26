@@ -17,6 +17,7 @@ import de.studapp2.open.core.connect.DeviceIdentity
 import de.studapp2.open.core.connect.OauthIssuer
 import de.studapp2.open.core.connect.PairingException
 import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.OrganizationAttestation
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.auth.attestation.AndroidDeviceKeyProvider
 import de.studapp2.open.data.auth.attestation.AttestationChallengeClient
@@ -49,6 +50,7 @@ import net.openid.appauth.connectivity.ConnectionBuilder
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.abs
 
 private const val TAG = "AuthService"
 
@@ -82,13 +84,15 @@ class AuthService internal constructor(
     /**
      * [appVersion] is announced to the site's OAuth endpoints; blank leaves it off.
      * [organizationOf] looks a connected site up in its stored discovery: the
-     * refresh needs its app check and its revocation endpoint.
+     * refresh needs its app check and its revocation endpoint. [clockOffsetOf]
+     * tells by how many seconds a site's clock is ahead, if known.
      */
     constructor(
         context: Context,
         tokenStorage: TokenStorage,
         appVersion: String = "",
         organizationOf: suspend (orgId: String) -> Organization? = { null },
+        clockOffsetOf: (orgId: String) -> Long? = { null },
     ) : this(
         context,
         tokenStorage,
@@ -98,6 +102,7 @@ class AuthService internal constructor(
             AndroidDeviceKeyProvider(),
             tokenStorage,
             AttestationChallengeClient(TokenEndpoint(appVersion))::fetch,
+            clockOffsetOf,
         ),
         organizationOf = organizationOf,
     )
@@ -698,13 +703,11 @@ class AuthService internal constructor(
         // added under `observe`.
         val org = storedOrganization(orgId)
         val revocationUrl = tokenStorage.getRevocationUrl(orgId) ?: org?.oauth2RevocationUrl
-        val proof = when (val attestor = attestor) {
-            null -> AttestationFields.NONE
-            // No signature for now: like without a network, a later refresh may work.
-            else -> attestor.refreshFields(orgId, clientId, refreshToken, org?.attestation) ?: return null
-        }
+        val grant = RefreshGrant(orgId, tokenUrl, clientId, refreshToken, org?.attestation)
+        // No signature for now: like without a network, a later refresh may work.
+        val proof = grant.proof() ?: return null
         return settling(proof, orgId) {
-            val result = refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
+            val result = grant.send(proof)
             // The generation check and the write share [storeMutex] with sign-out, so
             // a result is either stored before the wipe or dropped after it.
             var outdated = false
@@ -718,6 +721,33 @@ class AuthService internal constructor(
             if (outdated && result is RefreshResult.Success) revoke(revocationUrl, clientId, result.refreshToken)
             accessToken
         }
+    }
+
+    /** One use of [refreshToken] at the site, with the proof its app check asks for. */
+    private inner class RefreshGrant(
+        private val orgId: String,
+        private val tokenUrl: String,
+        private val clientId: String,
+        private val refreshToken: String,
+        private val attestation: OrganizationAttestation?,
+    ) {
+        suspend fun proof(clockOffset: Long = attestor?.clockOffset(orgId) ?: 0): AttestationFields? {
+            val attestor = attestor ?: return AttestationFields.NONE
+            return attestor.refreshFields(orgId, clientId, refreshToken, attestation, clockOffset)
+        }
+
+        /**
+         * Sends the grant; once more, signed with the server's time, when the
+         * clock may be why the site refused the proof. It keeps the refresh token then.
+         */
+        suspend fun send(proof: AttestationFields): RefreshResult {
+            val first = request(proof)
+            val clockOffset = first.offsetToRetryWith(attestor?.clockOffset(orgId) ?: 0) ?: return first
+            return proof(clockOffset)?.let { request(it) } ?: RefreshResult.Transient
+        }
+
+        private suspend fun request(proof: AttestationFields) =
+            refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
     }
 
     /** Stores the answer to a refresh of the current session, or ends the session it refused. */
@@ -774,6 +804,13 @@ internal typealias RefreshCall = suspend (
     refreshToken: String,
     extra: List<Pair<String, String>>,
 ) -> RefreshResult
+
+/** The server's clock offset when a proof signed with [used] was refused and they differ enough to be the reason. */
+private fun RefreshResult.offsetToRetryWith(used: Long): Long? =
+    (this as? RefreshResult.Dead)?.clockOffset?.takeIf { abs(it - used) > CLOCK_TOLERANCE_S }
+
+/** Well below the 300 seconds a site allows the time of a proof to be off. */
+private const val CLOCK_TOLERANCE_S = 60L
 
 /** Path of app-connect's token endpoint, which takes the device fields at the code exchange. */
 private const val APP_CONNECT_TOKEN_PATH = "/jsonapi.php/v1/app-connect/token"
