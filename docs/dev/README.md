@@ -315,6 +315,11 @@ die Datei neu schreiben und den Diff prüfen:
   detekt ktlintCheck :app:lintDebug :app:bundleRelease
 ```
 
+Der Befehl erfasst nur Dateien des eigenen Betriebssystems. Von `aapt2` gibt es
+je eine für Linux, macOS und Windows: Nach einem Wechsel des Android-Gradle-Plugins
+die beiden fehlenden Einträge von Hand ergänzen. Die Prüfsummen stehen in Googles
+Maven-Repository neben den Dateien (`.jar.sha256`).
+
 Alle Abhängigkeiten kommen von Maven Central oder aus Googles Maven-Repository.
 Einzige Ausnahme ist Tesseract4Android, die Texterkennung des Dokumentenscanners:
 sie wird nur auf JitPack veröffentlicht. Das Repository in `settings.gradle.kts`
@@ -632,6 +637,11 @@ diff:
 ./gradlew --write-verification-metadata sha256 :app:assembleDebug testDebugUnitTest \
   detekt ktlintCheck :app:lintDebug :app:bundleRelease
 ```
+
+The command only records the files of your own operating system. `aapt2` comes
+as one file each for Linux, macOS and Windows: after changing the Android Gradle
+plugin, add the two missing entries by hand. Google's Maven repository lists the
+checksums next to the files (`.jar.sha256`).
 
 Every dependency comes from Maven Central or Google's Maven repository. The one
 exception is Tesseract4Android, the text recognition of the document scanner: it
