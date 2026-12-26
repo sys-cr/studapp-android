@@ -301,6 +301,8 @@ Erinnerungen entstehen auf dem Gerät, ohne Server dazwischen. Geplant wird für
 nächsten zwei Wochen und immer neu, wenn sich deine Termine ändern; ausgefallene
 Termine bekommen keine Erinnerung. Ohne Erlaubnis für Mitteilungen bleibt der
 Schalter aus. Beim Abmelden werden alle geplanten Erinnerungen gelöscht.
+Liegt das Gerät länger unbenutzt da, kann Android eine Mitteilung verzögern. Hat
+der Termin dann schon begonnen, entfällt sie.
 
 ## Ankündigungen
 
@@ -688,6 +690,8 @@ only shows that a session starts soon. Reminders are created on the device, with
 server in between. They are planned for the next two weeks and renewed whenever your
 sessions change; cancelled sessions get no reminder. Without permission to post
 notifications the switch stays off. Signing out deletes all planned reminders.
+When the device has been lying idle for a while, Android may delay a
+notification. If the session has begun by then, it is left out.
 
 ### Announcements
 

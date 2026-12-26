@@ -4,6 +4,11 @@
 
 package de.studapp2.open.files
 
+import android.os.CancellationSignal
+import android.os.OperationCanceledException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -28,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal suspend fun downloadAtomically(dir: File, name: String, write: suspend (OutputStream) -> Boolean): File? {
     dir.mkdirs()
     val target = File(dir, name)
-    val part = File.createTempFile("$name.", PART_SUFFIX, dir)
+    val part = File.createTempFile("download", PART_SUFFIX, dir)
     var moved = false
     try {
         if (!part.outputStream().use { write(it) }) return null
@@ -49,6 +54,21 @@ internal suspend fun downloadAtomically(dir: File, name: String, write: suspend 
         // cancellation – its temporary file goes.
         if (!moved) part.delete()
     }
+}
+
+/**
+ * Runs [block] on the calling binder thread until it is done or [signal] is
+ * cancelled, which ends it with an [OperationCanceledException].
+ */
+internal fun <T> runUntilCancelled(signal: CancellationSignal?, block: suspend () -> T): T = try {
+    runBlocking {
+        signal?.setOnCancelListener { cancel() }
+        block()
+    }
+} catch (_: CancellationException) {
+    throw OperationCanceledException()
+} finally {
+    signal?.setOnCancelListener(null)
 }
 
 /** Suffix of downloads still in progress; the teardown wipes the directory as a whole. */

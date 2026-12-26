@@ -261,6 +261,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Der Datenexport nennt nun auch abgelaufene Ankündigungen, was du gelesen hast,
   geöffnete Dateien, die es nicht mehr gibt, deine Rollen und die Anordnung der
   Veranstaltungsseiten. Was er weglässt, steht mit Begründung dabei.
+- Lässt sich die Kamera nicht starten, etwa weil sie gesperrt ist, sagt die App
+  das beim Scannen des QR-Codes, statt abzustürzen.
+- Brichst du in der Dateien-App das Öffnen einer Datei ab, endet auch das
+  Herunterladen.
 
 ## [1.0.3] – 2026-11-08
 
@@ -715,6 +719,9 @@ project follows [Semantic Versioning](https://semver.org/).
 - The data export now also lists expired announcements, what you have read,
   opened files that are gone, your roles and the arrangement of the course pages.
   What it leaves out is named with the reason.
+- When the camera cannot be started, for example because it is blocked, scanning
+  the QR code says so instead of crashing the app.
+- When you cancel opening a file in the Files app, the download ends as well.
 
 ### [1.0.3] – 2026-11-08
 

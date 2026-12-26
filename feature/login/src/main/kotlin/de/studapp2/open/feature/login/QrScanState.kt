@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.studapp2.open.ui.components.StudAppMainNavBar
 import de.studapp2.open.ui.theme.Radius
@@ -160,6 +161,22 @@ private fun openAppSettings(context: Context) {
     runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/**
+ * Shows and analyses the back camera where there is one; tablets and
+ * Chromebooks may only have a front camera. False without any.
+ */
+private fun ProcessCameraProvider.bindFirstCamera(
+    owner: LifecycleOwner,
+    preview: Preview,
+    analysis: ImageAnalysis,
+): Boolean {
+    unbindAll()
+    val camera = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
+        .firstOrNull { runCatching { hasCamera(it) }.getOrDefault(false) } ?: return false
+    bindToLifecycle(owner, camera, preview, analysis)
+    return true
+}
+
 /** Full-screen camera preview that decodes every frame until a Stud.IP code is found. */
 @Composable
 private fun QrScannerView(onScanned: (String) -> Boolean, onClose: () -> Unit) {
@@ -184,21 +201,14 @@ private fun QrScannerView(onScanned: (String) -> Boolean, onClose: () -> Unit) {
         val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            provider.unbindAll()
-            // Back camera where there is one; tablets and Chromebooks may only have a front camera.
-            val camera = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
-                .firstOrNull { runCatching { provider.hasCamera(it) }.getOrDefault(false) }
-            if (camera == null) {
-                cameraMissing = true
-            } else {
-                provider.bindToLifecycle(lifecycleOwner, camera, preview, analysis)
-            }
+            // The camera may be blocked by the device's policy or fail to start.
+            val bound = runCatching { providerFuture.get().bindFirstCamera(lifecycleOwner, preview, analysis) }
+            cameraMissing = !bound.getOrDefault(false)
         }, ContextCompat.getMainExecutor(context))
         onDispose {
             done.set(true)
             analysis.clearAnalyzer()
-            if (providerFuture.isDone) providerFuture.get().unbindAll()
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
             executor.shutdown()
         }
     }
