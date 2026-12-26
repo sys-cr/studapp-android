@@ -49,7 +49,10 @@ class ForumSyncServiceTest {
     private var forum: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { ok(it) }
     private var userKnown = true
 
-    private val service = ForumSyncService(
+    private val openReplies = OpenForumReplies()
+    private val service = service()
+
+    private fun service() = ForumSyncService(
         client = ForumFixtures.client { request ->
             requests += request
             if (request.url.encodedPath.endsWith("/users/me")) {
@@ -61,6 +64,7 @@ class ForumSyncServiceTest {
         },
         discussions = discussions,
         postings = postings,
+        openReplies = openReplies,
     )
 
     @Test
@@ -292,6 +296,27 @@ class ForumSyncServiceTest {
         assertEquals(ForumReplyResult.Sent, reply(SECOND_TEXT))
 
         assertEquals(1, requests.count { it.method == HttpMethod.Post })
+    }
+
+    @Test
+    fun `leaving the thread does not forget an open reply`() = runTest {
+        forum = { throw SocketTimeoutException() }
+        reply(SECOND_TEXT)
+        forum = { ok(it) }
+
+        val reopened = service()
+
+        assertEquals(ForumReplyResult.Sent, reopened.reply(SECOND_TEXT, null, DISCUSSION, COURSE, ORG))
+        assertEquals(1, requests.count { it.method == HttpMethod.Post })
+    }
+
+    @Test
+    fun `a reply the server ran out of time for is open, not refused`() = runTest {
+        forum = { request ->
+            if (request.method == HttpMethod.Post) respond("", HttpStatusCode.RequestTimeout) else ok(request)
+        }
+
+        assertEquals(ForumReplyResult.Sent, reply(SECOND_TEXT))
     }
 
     @Test

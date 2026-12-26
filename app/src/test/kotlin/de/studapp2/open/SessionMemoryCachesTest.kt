@@ -17,6 +17,8 @@ import de.studapp2.open.core.repository.FileTreeSyncSession
 import de.studapp2.open.data.jsonapi.JsonApiClientProvider
 import de.studapp2.open.data.jsonapi.JsonApiServerProblem
 import de.studapp2.open.data.persistence.repository.EnrolledCourseIdsCache
+import de.studapp2.open.data.persistence.repository.MessageReadMarks
+import de.studapp2.open.data.sync.forum.OpenForumReplies
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -44,6 +46,8 @@ class SessionMemoryCachesTest {
             enrolledCourseIds = EnrolledCourseIdsCache(),
             courseware = cache,
             serverProblems = ServerProblemReporter { 0L },
+            messageReadMarks = MessageReadMarks(),
+            openForumReplies = OpenForumReplies(),
         ).clear()
 
         assertTrue(repository.page("2") is CoursewareResult.Failed)
@@ -60,6 +64,8 @@ class SessionMemoryCachesTest {
             enrolledCourseIds = EnrolledCourseIdsCache(),
             courseware = CoursewareSessionCache(),
             serverProblems = problems,
+            messageReadMarks = MessageReadMarks(),
+            openForumReplies = OpenForumReplies(),
         ).clear()
 
         assertNull(problems.current.value)

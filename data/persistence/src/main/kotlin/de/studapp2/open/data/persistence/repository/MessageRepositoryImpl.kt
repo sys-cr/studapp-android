@@ -35,6 +35,7 @@ class MessageRepositoryImpl(
     private val dao: MessageDao,
     private val jsonApiClient: JsonApiClient,
     private val deltaSync: DeltaSyncRunner = DeltaSyncRunner(store = null),
+    private val readMarks: MessageReadMarks = MessageReadMarks(),
 ) : MessageRepository {
 
     override fun getInbox(orgId: String, limit: Int): Flow<List<Message>> {
@@ -60,6 +61,8 @@ class MessageRepositoryImpl(
     override suspend fun syncMessages(orgId: String): String? {
         // Messages live under the real user id; "me" 404s on sub-routes.
         val userId = jsonApiClient.currentUserId() ?: return null
+        sendReadMarks(orgId)
+        readMarks.forgetConfirmed(orgId)
         // Stud.IP refuses `filter[updated_since]` on the mailbox routes, so a
         // refresh would otherwise page the whole mailbox every single time. In
         // between the periodic complete pass the run may stop at the first page
@@ -73,7 +76,10 @@ class MessageRepositoryImpl(
             orgId = orgId,
             resource = SyncResource.MESSAGES,
             fetch = { filter -> fetchBoxes(userId, orgId, filter, known) },
-            apply = { items, reconcile -> if (reconcile) dao.reconcile(orgId, items) else dao.insertAll(items) },
+            apply = { fetched, reconcile ->
+                val items = fetched.map { if (readMarks.isRead(it.id, orgId)) it.copy(isRead = true) else it }
+                if (reconcile) dao.reconcile(orgId, items) else dao.insertAll(items)
+            },
         )
         if (!complete && dao.getAllIds(orgId).isEmpty()) throw IOException("mailbox not read")
         return userId
@@ -142,19 +148,24 @@ class MessageRepositoryImpl(
     }
 
     override suspend fun markRead(id: String, orgId: String) {
+        readMarks.read(id, orgId)
         dao.markRead(id, orgId)
-        suspendCatching {
-            patchRead(id)
-        }
+        sendReadMarks(orgId)
     }
 
     override suspend fun markAllRead(orgId: String) {
         val unread = dao.getUnreadIds(orgId)
+        unread.forEach { readMarks.read(it, orgId) }
         dao.markAllRead(orgId)
-        unread.forEach { id ->
-            suspendCatching {
-                patchRead(id)
-            }
+        sendReadMarks(orgId)
+    }
+
+    /** Tells the server what was read here; what it does not take waits for the next sync. */
+    private suspend fun sendReadMarks(orgId: String) {
+        for (id in readMarks.unsent(orgId)) {
+            val sent = suspendCatching { patchRead(id) }.onSuccess { readMarks.confirm(id, orgId) }
+            // Without a connection the others would only wait for theirs to fail.
+            if (sent.exceptionOrNull() is IOException) return
         }
     }
 

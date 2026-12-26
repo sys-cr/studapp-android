@@ -68,7 +68,13 @@ data class JsonApiException(
     val httpStatus: Int,
     val errors: List<JsonApiErrorObject>,
 ) : Exception(safeMessage(httpStatus, errors)) {
+    /** Whether the server may have done what was asked all the same: it failed or ran out of time on the way. */
+    val leavesOutcomeOpen: Boolean get() = httpStatus >= SERVER_ERROR || httpStatus == REQUEST_TIMEOUT
+
     companion object {
+        private const val REQUEST_TIMEOUT = 408
+        private const val SERVER_ERROR = 500
+
         // The server-supplied `title` / `detail` can echo submitted input
         // (e.g. a 422 quoting a message subject), so they must NOT ride
         // along in the exception message – that string lands in logs and

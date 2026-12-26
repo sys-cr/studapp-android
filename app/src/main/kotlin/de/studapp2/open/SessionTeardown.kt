@@ -14,6 +14,8 @@ import de.studapp2.open.data.persistence.AppDatabase
 import de.studapp2.open.data.persistence.clearAllTablesOffMain
 import de.studapp2.open.data.persistence.deleteCacheDirectories
 import de.studapp2.open.data.persistence.repository.EnrolledCourseIdsCache
+import de.studapp2.open.data.persistence.repository.MessageReadMarks
+import de.studapp2.open.data.sync.forum.OpenForumReplies
 import de.studapp2.open.feature.files.FILES_OPEN_CACHE_DIR
 import de.studapp2.open.feature.files.SCAN_CACHE_DIR
 import kotlinx.coroutines.CancellationException
@@ -152,7 +154,8 @@ class DeviceSurfaces(
 /**
  * The in-memory caches that outlive a session: the shared API clients hold the
  * resolved user id, the enrolled course ids belong to the departing account,
- * and a problem notice is about one of its requests.
+ * a problem notice is about one of its requests, and what is still to be sent
+ * to the server was read and written by it.
  */
 class SessionMemoryCaches(
     private val jsonApiClients: JsonApiClientProvider,
@@ -160,6 +163,8 @@ class SessionMemoryCaches(
     private val enrolledCourseIds: EnrolledCourseIdsCache,
     private val courseware: CoursewareSessionCache,
     private val serverProblems: ServerProblemReporter,
+    private val messageReadMarks: MessageReadMarks,
+    private val openForumReplies: OpenForumReplies,
 ) {
     fun clear() {
         jsonApiClients.clear()
@@ -167,5 +172,7 @@ class SessionMemoryCaches(
         enrolledCourseIds.clear()
         courseware.clear()
         serverProblems.clear()
+        messageReadMarks.clear()
+        openForumReplies.clear()
     }
 }

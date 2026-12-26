@@ -23,6 +23,9 @@ import java.time.OffsetDateTime
  */
 class ActivityStreamClient(private val jsonApiClient: JsonApiClient) {
 
+    /** The server's time, which the spans of [newSince] are measured in. */
+    suspend fun serverNow(): Long = System.currentTimeMillis() / 1000 + jsonApiClient.serverClockOffset()
+
     /**
      * New activities in `[sinceEpochSeconds, nowEpochSeconds]` across the
      * authenticated user's courses, without the user's own actions. Resolves the
