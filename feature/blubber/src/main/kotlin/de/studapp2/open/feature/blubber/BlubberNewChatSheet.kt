@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +54,10 @@ internal fun BlubberNewChatSheet(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var searchText by rememberSaveable { mutableStateOf("") }
 
+    DisposableEffect(viewModel) {
+        viewModel.onOpened()
+        onDispose { viewModel.onClosed() }
+    }
     LaunchedEffect(state.created) {
         state.created?.let { thread ->
             viewModel.consumeCreated()
@@ -112,7 +118,8 @@ internal fun BlubberNewChatSheet(
                 TextButton(
                     onClick = {
                         searchText = ""
-                        viewModel.discard()
+                        viewModel.search("")
+                        viewModel.requestDiscard()
                     },
                     enabled = !state.isSending,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -122,6 +129,28 @@ internal fun BlubberNewChatSheet(
             }
         }
     }
+
+    if (state.confirmsDiscard) {
+        BlubberDiscardDialog(onConfirm = viewModel::discard, onDismiss = viewModel::cancelDiscard)
+    }
+}
+
+/** Says what discarding cannot undo: the API has no way to delete a chat. */
+@Composable
+private fun BlubberDiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.blubber_new_chat_discard_title)) },
+        text = { Text(stringResource(R.string.blubber_new_chat_discard_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.blubber_new_chat_discard_confirm), color = studAppColors().dangerOnSurface)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.blubber_channel_editing_cancel)) }
+        },
+    )
 }
 
 /**

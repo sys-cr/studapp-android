@@ -143,7 +143,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   wenn du die App zwischendurch beendet hast: Ein angefangener Chat steht
   wieder im Formular und lässt sich fortsetzen oder verwerfen. Seine Nachricht
   lässt sich nur noch ändern, solange sie den Server sicher nicht erreicht hat.
-  Ist er fertig, beginnt der nächste mit einem leeren Formular.
+  Kann es den Chat in Stud.IP schon geben, sagt dir die App vor dem Verwerfen,
+  dass er dort bleibt. Ist er fertig, beginnt der nächste mit einem leeren Formular.
 - Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
 - Scheitert ein neuer Verbindungsversuch, bleibt der Echtheitsnachweis der
   bestehenden Verbindung erhalten, auch wenn zwei Versuche sich überschneiden.
@@ -527,7 +528,9 @@ project follows [Semantic Versioning](https://semver.org/).
   second try does not create a second chat, not even when you closed the app in
   between: an unfinished chat is back in the form, where you can continue or
   discard it. Its message can only be changed while it certainly has not reached
-  the server. Once it is finished, the next one starts with an empty form.
+  the server. When the chat may already exist in Stud.IP, the app tells you
+  before discarding that it stays there. Once it is finished, the next one starts with
+  an empty form.
 - An interrupted renewal of the sign-in no longer signs you out.
 - When a new attempt to connect fails, the authenticity check of the existing
   connection stays intact, even when two attempts overlap.
