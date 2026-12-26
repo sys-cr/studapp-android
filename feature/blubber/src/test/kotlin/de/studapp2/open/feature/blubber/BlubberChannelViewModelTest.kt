@@ -31,6 +31,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -73,7 +74,7 @@ class BlubberChannelViewModelTest {
 
         val viewModel = opened()
 
-        assertEquals(AppAttribution.SUPPORT_EMAIL, viewModel.state.value.reportAddress)
+        assertEquals(AppAttribution.SUPPORT_EMAIL, viewModel.state.value.reportTo?.address)
     }
 
     @Test
@@ -323,6 +324,60 @@ class BlubberChannelViewModelTest {
 
         assertEquals(null, viewModel.editingComment.value)
         assertEquals("", viewModel.draft.value)
+    }
+
+    @Test
+    fun `an edit gives back the message that was being written`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        coEvery { commentEditor.edit(any(), any()) } returns true
+        val viewModel = opened()
+        viewModel.onDraftChange("Halb fertig")
+
+        viewModel.beginEdit(comment())
+        viewModel.cancelEdit()
+        assertEquals("Halb fertig", viewModel.draft.value)
+
+        viewModel.beginEdit(comment())
+        viewModel.send()
+        assertEquals("Halb fertig", viewModel.draft.value)
+    }
+
+    @Test
+    fun `a hidden person does not come back in the search`() = runTest {
+        coEvery { hiddenAuthors.all(any()) } returns listOf(HiddenAuthor(ORG, "u-hidden", "Verborgen", START))
+        coEvery { syncService.searchComments(THREAD, ORG, "raum") } returns
+            listOf(comment().copy(id = "c2", authorId = "u-hidden"), comment())
+        val viewModel = opened()
+
+        viewModel.search("raum")
+        advanceUntilIdle()
+
+        assertEquals(listOf("c1"), viewModel.searchResults.value?.map { it.id })
+    }
+
+    @Test
+    fun `a channel opened before the list was read learns its name and input`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returnsMany listOf(null, thread(isCommentable = true))
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returns BlubberSyncOutcome.Synced(0)
+        coEvery { syncService.syncList(ORG, full = true) } returns BlubberSyncOutcome.Synced(1)
+
+        val viewModel = opened()
+
+        assertEquals("Kanal", viewModel.thread.value?.name)
+        assertEquals(true, viewModel.canSend)
+    }
+
+    @Test
+    fun `a channel the server allows again opens`() = runTest {
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returnsMany
+            listOf(BlubberSyncOutcome.Unavailable, BlubberSyncOutcome.Synced(0))
+        val viewModel = opened()
+        assertEquals(true, viewModel.state.value.isUnavailable)
+
+        viewModel.open()
+        viewModel.close()
+
+        assertEquals(false, viewModel.state.value.isUnavailable)
     }
 
     @Test

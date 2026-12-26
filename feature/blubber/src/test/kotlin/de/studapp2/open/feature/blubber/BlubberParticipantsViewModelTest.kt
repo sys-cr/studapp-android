@@ -65,6 +65,20 @@ class BlubberParticipantsViewModelTest {
     }
 
     @Test
+    fun `participants that could not be read are told and can be read again`() = runTest {
+        coEvery { conversations.participants("t1", ORG) } throws java.io.IOException("offline")
+        val viewModel = viewModel()
+        viewModel.load()
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.loadFailed)
+
+        coEvery { conversations.participants("t1", ORG) } returns listOf(person("in"))
+        viewModel.load()
+        advanceUntilIdle()
+        assertEquals(false, viewModel.state.value.loadFailed)
+    }
+
+    @Test
     fun `people already in the chat are not offered for inviting`() = runTest {
         coEvery { conversations.participants("t1", ORG) } returns listOf(person("in"))
         coEvery { users.searchUsers("Müller", ORG) } returns listOf(person("in"), person("out"))

@@ -35,7 +35,7 @@
     <string name="messages_select">Auswählen …</string>
     <string name="messages_select_done">Fertig</string>
     <string name="messages_bulk_mark_all_unread">Alle ungelesenen markieren</string>
-    <string name="messages_bulk_mark_selected">Auswahl als gelesen</string>
+    <string name="messages_bulk_mark_selected">%1$d als gelesen markieren</string>
     <string name="compose_title_new">Neue Nachricht</string>
     <string name="compose_title_reply">Antworten</string>
     <string name="compose_title_forward">Weiterleiten</string>
@@ -46,7 +46,7 @@
     <string name="compose_recipients_footer">Mindestens 3 Zeichen für die Suche.</string>
     <string name="compose_recipient_hint">Name oder Benutzername</string>
     <string name="compose_recipient_search_a11y">Empfänger suchen</string>
-    <string name="compose_recipient_clear">Empfänger entfernen</string>
+    <string name="compose_recipient_clear">%1$s entfernen</string>
     <string name="compose_recipients_searching">Suche läuft …</string>
     <string name="compose_recipients_too_short">Mindestens 3 Zeichen für die Suche.</string>
     <string name="compose_recipients_no_results">Keine Treffer.</string>

@@ -21,6 +21,10 @@
     <string name="ui_ugc_cancel">Cancel</string>
     <string name="ui_ugc_report_subject">Content report from Stud.App</string>
     <string name="ui_ugc_report_body">I would like to report content in Stud.IP.\n\nReason:\n\n\n\nReference (to find it, without the content):\n%1$s</string>
+    <string name="ui_ugc_report_site">\n\nUniversity: %1$s\nThe app knows no address for reports there, so this report goes to the Stud.App support.</string>
+    <string name="ui_ugc_no_mail_title">No mail app found</string>
+    <string name="ui_ugc_no_mail_message">You can report the item by writing to %1$s yourself.</string>
+    <string name="ui_ugc_no_mail_copy">Copy address</string>
     <string name="ui_session_cancelled">Cancelled</string>
     <string name="ui_session_ongoing">Happening now</string>
     <!-- Colour of a course; shown from the course list, the course page and the timetable. -->

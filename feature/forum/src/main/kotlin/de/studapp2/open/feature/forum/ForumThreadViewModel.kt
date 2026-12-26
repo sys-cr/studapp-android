@@ -69,7 +69,7 @@ sealed interface ForumThreadContent {
 /**
  * What one thread shows.
  *
- * @property reportAddress Where reports go (see [ContentReport.recipient]);
+ * @property reportTo Where reports go (see [ContentReport.recipient]);
  *   null until it is known, and reporting is not offered before.
  */
 data class ForumThreadUiState(
@@ -81,7 +81,7 @@ data class ForumThreadUiState(
     val quote: ForumQuote? = null,
     val isSending: Boolean = false,
     val notice: ForumNotice? = null,
-    val reportAddress: String? = null,
+    val reportTo: ContentReport.Recipient? = null,
 )
 
 /** The forum's stores, taken as one dependency. */
@@ -127,9 +127,9 @@ class ForumThreadViewModel(
         if (loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
             _state.update { it.copy(isRefreshing = true) }
-            if (_state.value.reportAddress == null) {
-                val support = organizations.getOrganizationById(orgId)?.supportEmail
-                _state.update { it.copy(reportAddress = ContentReport.recipient(support)) }
+            if (_state.value.reportTo == null) {
+                val recipient = ContentReport.recipient(organizations.getOrganizationById(orgId))
+                _state.update { it.copy(reportTo = recipient) }
             }
             if (currentUserId == null) currentUserId = users.storedProfile(orgId)?.id
             readStore()

@@ -21,6 +21,10 @@
     <string name="ui_ugc_cancel">Abbrechen</string>
     <string name="ui_ugc_report_subject">Meldung eines Inhalts aus Stud.App</string>
     <string name="ui_ugc_report_body">Ich möchte einen Inhalt in Stud.IP melden.\n\nGrund:\n\n\n\nReferenz (zum Auffinden, ohne Inhalt):\n%1$s</string>
+    <string name="ui_ugc_report_site">\n\nHochschule: %1$s\nIn der App ist für sie keine Adresse für Meldungen hinterlegt. Deshalb geht diese Meldung an den Support von Stud.App.</string>
+    <string name="ui_ugc_no_mail_title">Keine Mail-App gefunden</string>
+    <string name="ui_ugc_no_mail_message">Du kannst den Inhalt melden, indem du selbst an %1$s schreibst.</string>
+    <string name="ui_ugc_no_mail_copy">Adresse kopieren</string>
     <string name="ui_session_cancelled">Fällt aus</string>
     <string name="ui_session_ongoing">Läuft gerade</string>
     <!-- Colour of a course; shown from the course list, the course page and the timetable. -->

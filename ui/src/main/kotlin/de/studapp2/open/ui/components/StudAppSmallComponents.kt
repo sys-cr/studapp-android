@@ -107,14 +107,18 @@ fun StudAppRelativeTimestamp(
     fontSize: TextUnit = 13.sp,
 ) {
     val colors = studAppColors()
-    val text = DateUtils.getRelativeTimeSpanString(
+    Text(relativeTimeText(epochSeconds), modifier = modifier, fontSize = fontSize, color = colors.onSurfaceVariant)
+}
+
+/** How long ago [epochSeconds] was, in the words [StudAppRelativeTimestamp] shows. */
+@Composable
+fun relativeTimeText(epochSeconds: Long): String =
+    DateUtils.getRelativeTimeSpanString(
         epochSeconds * 1000,
         LocalNowMillis.current(),
         DateUtils.MINUTE_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE,
     ).toString()
-    Text(text, modifier = modifier, fontSize = fontSize, color = colors.onSurfaceVariant)
-}
 
 /** Bottom action bar shown during multi-select edit mode – mirrors SwiftUI `StudAppEditModeBar`. */
 @Composable

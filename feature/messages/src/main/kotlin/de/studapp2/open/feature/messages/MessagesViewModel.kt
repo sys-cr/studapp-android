@@ -170,13 +170,13 @@ class MessagesViewModel(
     // Rows read from the cache; grows by a page each time older messages are requested.
     private val window = MutableStateFlow(ListWindow.PAGE)
 
-    private val _reportAddress = MutableStateFlow<String?>(null)
+    private val _reportTo = MutableStateFlow<ContentReport.Recipient?>(null)
 
     /**
      * Where reports go: the institution's validated support address, else the
      * app's support (see [ContentReport.recipient]); null until resolved.
      */
-    val reportAddress: StateFlow<String?> = _reportAddress.asStateFlow()
+    val reportTo: StateFlow<ContentReport.Recipient?> = _reportTo.asStateFlow()
 
     private enum class MailboxSync { RUNNING, DONE, FAILED }
 
@@ -263,7 +263,7 @@ class MessagesViewModel(
      */
     private suspend fun resolveMessagingSupported(): Boolean {
         val org = suspendCatching { organizationRepository.getOrganizationById(orgId) }.getOrNull()
-        _reportAddress.value = ContentReport.recipient(org?.supportEmail)
+        _reportTo.value = ContentReport.recipient(org)
         val supported = when {
             org == null -> true // unknown org → don't block
             org.features.isEmpty() -> true // features not populated → don't block

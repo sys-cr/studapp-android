@@ -42,7 +42,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,8 +66,9 @@ import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.blubber.BlubberComposer
 import de.studapp2.open.ui.components.blubber.BlubberGapRow
 import de.studapp2.open.ui.components.blubber.BlubberUnreadDivider
+import de.studapp2.open.ui.components.blubber.KeepDraft
 import de.studapp2.open.ui.components.bottomBarInset
-import de.studapp2.open.ui.components.launchContentReport
+import de.studapp2.open.ui.components.contentReporter
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 
@@ -92,11 +92,13 @@ fun BlubberChannelScreen(
     val scrollTarget by viewModel.scrollTarget.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val editing by viewModel.editingComment.collectAsStateWithLifecycle()
-    var pendingDeletion by remember { mutableStateOf<BlubberComment?>(null) }
-    var pendingHide by remember { mutableStateOf<BlubberComment?>(null) }
+    var pendingDeletionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingHideId by rememberSaveable { mutableStateOf<String?>(null) }
     var showsSearch by rememberSaveable { mutableStateOf(false) }
     var showsParticipants by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val report = contentReporter(state.reportTo)
+    KeepDraft(viewModel.newMessage, onRestore = viewModel::onDraftChange)
 
     // Rotation disposes this effect too; closing then would mark the channel
     // read, trim it and restart everything. Only a real leave closes it, and
@@ -124,10 +126,8 @@ fun BlubberChannelScreen(
             onParticipants = { showsParticipants = true },
             onToggleFollow = viewModel::toggleFollow,
             onReportChannel = {
-                launchContentReport(
-                    context = context,
-                    address = state.reportAddress,
-                    item = ContentReport.Item(
+                report(
+                    ContentReport.Item(
                         kind = ContentReport.Kind.BLUBBER_THREAD,
                         itemId = thread?.id.orEmpty(),
                         containerId = null,
@@ -146,14 +146,12 @@ fun BlubberChannelScreen(
         ),
         rowCallbacks = BlubberRowCallbacks(
             onEdit = viewModel::beginEdit,
-            onDelete = { pendingDeletion = it },
+            onDelete = { pendingDeletionId = it.id },
             onRetry = viewModel::retry,
             onDiscard = viewModel::discard,
             onReport = { comment ->
-                launchContentReport(
-                    context = context,
-                    address = state.reportAddress,
-                    item = ContentReport.Item(
+                report(
+                    ContentReport.Item(
                         kind = ContentReport.Kind.BLUBBER_COMMENT,
                         itemId = comment.id,
                         containerId = comment.threadId,
@@ -161,27 +159,27 @@ fun BlubberChannelScreen(
                     ),
                 )
             },
-            onHideAuthor = { pendingHide = it },
+            onHideAuthor = { pendingHideId = it.id },
             onOpenImage = { url -> openInBrowser(context, url) },
         ),
         modifier = modifier,
     )
 
-    pendingHide?.let { comment ->
+    state.comment(pendingHideId)?.let { comment ->
         StudAppHidePersonDialog(
             name = comment.authorName,
             onConfirm = {
-                pendingHide = null
+                pendingHideId = null
                 viewModel.hideAuthor(comment)
             },
-            onDismiss = { pendingHide = null },
+            onDismiss = { pendingHideId = null },
         )
     }
     BlubberChannelOverlays(
         state = state,
         viewModel = viewModel,
-        pendingDeletion = pendingDeletion,
-        onDeletionHandled = { pendingDeletion = null },
+        pendingDeletion = state.comment(pendingDeletionId),
+        onDeletionHandled = { pendingDeletionId = null },
         showsSearch = showsSearch,
         onSearchClosed = { showsSearch = false },
         showsParticipants = showsParticipants,
@@ -190,6 +188,9 @@ fun BlubberChannelScreen(
         onLeft = onBack,
     )
 }
+
+private fun BlubberChannelUiState.comment(id: String?): BlubberComment? =
+    rows.firstNotNullOfOrNull { row -> (row as? BlubberTimelineRow.Comment)?.comment?.takeIf { it.id == id } }
 
 /**
  * One open channel without a screen model, so previews and snapshots can
@@ -225,7 +226,7 @@ fun BlubberChannelContent(
                 backTitle = backTitle,
                 isFollowed = state.isFollowed,
                 isPrivate = thread?.contextType == BlubberContextType.PRIVATE,
-                canReport = state.reportAddress != null,
+                canReport = state.reportTo != null && thread != null,
                 actions = actions,
             )
             Box(Modifier.weight(1f)) {
@@ -374,7 +375,7 @@ private fun BlubberTimelineList(
     val bubbleContext = BlubberBubbleContext(
         currentUserId = state.currentUserId,
         mediaHost = state.mediaHost,
-        canReport = state.reportAddress != null,
+        canReport = state.reportTo != null,
     )
     LazyColumn(
         state = listState,

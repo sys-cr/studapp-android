@@ -40,7 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -57,10 +56,12 @@ import de.studapp2.open.ui.components.StudAppEmptyState
 import de.studapp2.open.ui.components.StudAppHidePersonDialog
 import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.blubber.BlubberComposer
+import de.studapp2.open.ui.components.blubber.KeepDraft
 import de.studapp2.open.ui.components.bottomBarInset
-import de.studapp2.open.ui.components.launchContentReport
+import de.studapp2.open.ui.components.contentReporter
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
+import kotlinx.coroutines.flow.first
 
 /** One thread, wired to its screen model. */
 @Composable
@@ -72,13 +73,14 @@ internal fun ForumThreadScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
-    var pendingHide by remember { mutableStateOf<ForumPosting?>(null) }
-    val context = LocalContext.current
+    var pendingHideId by rememberSaveable { mutableStateOf<String?>(null) }
+    val report = contentReporter(state.reportTo)
     val anonymous = stringResource(R.string.forum_anonymous)
     val unknown = stringResource(R.string.forum_unknown_author)
 
     LaunchedEffect(viewModel) { viewModel.load() }
-    KeepDraft(viewModel)
+    KeepDraft(viewModel.draft, onRestore = viewModel::onDraftChange)
+    KeepQuote(viewModel, onQuote = { viewModel.startQuote(it, anonymous, unknown) })
     ForumThreadContentView(
         state = state,
         draft = draft,
@@ -93,10 +95,8 @@ internal fun ForumThreadScreen(
                 onQuote = { viewModel.startQuote(it, anonymous, unknown) },
                 onToggleReaction = viewModel::toggleReaction,
                 onReport = { posting ->
-                    launchContentReport(
-                        context = context,
-                        address = state.reportAddress,
-                        item = ContentReport.Item(
+                    report(
+                        ContentReport.Item(
                             kind = ContentReport.Kind.FORUM_POSTING,
                             itemId = posting.id,
                             containerId = posting.discussionId,
@@ -104,36 +104,42 @@ internal fun ForumThreadScreen(
                         ),
                     )
                 },
-                onHideAuthor = { pendingHide = it },
+                onHideAuthor = { pendingHideId = it.id },
             ),
         ),
         modifier = modifier,
     )
-    pendingHide?.let { posting ->
+    state.posting(pendingHideId)?.let { posting ->
         StudAppHidePersonDialog(
             name = posting.authorName,
             onConfirm = {
-                pendingHide = null
+                pendingHideId = null
                 viewModel.hideAuthor(posting)
             },
-            onDismiss = { pendingHide = null },
+            onDismiss = { pendingHideId = null },
         )
     }
     state.notice?.let { NoticeDialog(it, viewModel::acknowledgeNotice) }
 }
 
 /**
- * Keeps the draft when the system ends the process in the background; the
- * screen model holds it in every other case.
+ * Quotes the posting again when the system ended the process in the background;
+ * the screen model holds the quotation in every other case.
  */
 @Composable
-private fun KeepDraft(viewModel: ForumThreadViewModel) {
-    var saved by rememberSaveable { mutableStateOf("") }
+private fun KeepQuote(viewModel: ForumThreadViewModel, onQuote: (ForumPosting) -> Unit) {
+    var savedId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(viewModel) {
-        if (viewModel.draft.value.isEmpty() && saved.isNotEmpty()) viewModel.onDraftChange(saved)
-        viewModel.draft.collect { saved = it }
+        savedId?.let { id ->
+            val loaded = viewModel.state.first { it.quote != null || it.content is ForumThreadContent.Postings }
+            if (loaded.quote == null) loaded.posting(id)?.let(onQuote)
+        }
+        viewModel.state.collect { savedId = it.quote?.postingId }
     }
 }
+
+private fun ForumThreadUiState.posting(id: String?): ForumPosting? =
+    (content as? ForumThreadContent.Postings)?.items?.firstOrNull { it.posting.id == id }?.posting
 
 /** A thread: title, postings and, while it is open, the reply field. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -193,7 +199,7 @@ private fun Postings(state: ForumThreadUiState, content: ForumThreadContent.Post
             ForumPostingCard(
                 item = item,
                 canReply = state.canReply,
-                canReport = state.reportAddress != null,
+                canReport = state.reportTo != null,
                 actions = actions,
             )
         }

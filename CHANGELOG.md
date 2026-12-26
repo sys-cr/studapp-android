@@ -322,6 +322,20 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Rückfragen erhalten.
 - Löschst du zwei Ankündigungen kurz nacheinander, geht die zweite nicht mehr
   verloren.
+- Meldungen: Gibt es keine Mail-App, nennt Stud.App die Adresse und kopiert sie
+  auf Wunsch. Geht eine Meldung an den Support von Stud.App, steht deine
+  Hochschule in der E-Mail.
+- Chat: Ein angefangener Text bleibt erhalten, wenn du dazwischen eine Nachricht
+  bearbeitest oder Android die App im Hintergrund beendet. Ausgeblendete
+  Personen erscheinen nicht mehr in der Suche im Kanal.
+- Chat: Ein Kanal, den du über einen Link öffnest, zeigt Namen und Eingabefeld
+  auch beim ersten Mal. Ein wieder freigegebener Kanal öffnet sich ohne
+  Neustart. Lassen sich die Teilnehmenden nicht laden, sagt die App das.
+- Nachrichten: Eigene Nachrichten bieten keine Antwort an dich selbst mehr an,
+  und die Mehrfachauswahl nennt die Zahl der markierten Nachrichten.
+- TalkBack nennt bei Nachrichten auch die Zeit, beim Entfernen von
+  Empfänger:innen den Namen und beim langen Tippen im Chat, was es öffnet. Die
+  Kreuze an den Namen sind leichter zu treffen.
 
 ## [1.0.3] – 2026-11-08
 
@@ -834,6 +848,20 @@ project follows [Semantic Versioning](https://semver.org/).
   stay.
 - When you delete two announcements shortly after each other, the second
   deletion is no longer lost.
+- Reports: without a mail app, Stud.App names the address and copies it if you
+  like. When a report goes to the Stud.App support, the e-mail names your
+  university.
+- Chat: a message you started stays when you edit another one in between or
+  Android ends the app in the background. People you hid no longer appear in the
+  search inside a channel.
+- Chat: a channel opened from a link shows its name and input the first time
+  too. A channel you may read again opens without a restart. When the
+  participants cannot be loaded, the app says so.
+- Messages: your own messages no longer offer a reply to yourself, and the
+  selection names the number of messages picked.
+- TalkBack also reads the time of messages, the name when removing a recipient,
+  and what a long press in the chat opens. The crosses next to the names are
+  easier to hit.
 
 ### [1.0.3] – 2026-11-08
 
