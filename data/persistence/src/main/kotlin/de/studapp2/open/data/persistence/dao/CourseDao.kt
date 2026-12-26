@@ -73,8 +73,11 @@ interface CourseDao {
     @Query("DELETE FROM courses WHERE orgId = :orgId")
     suspend fun deleteAllForOrg(orgId: String)
 
-    @Query("DELETE FROM course_semesters WHERE orgId = :orgId")
-    suspend fun deleteMembershipsForOrg(orgId: String)
+    @Query(
+        "DELETE FROM course_semesters WHERE orgId = :orgId " +
+            "AND courseId NOT IN (SELECT id FROM courses WHERE orgId = :orgId)",
+    )
+    suspend fun deleteOrphanedMemberships(orgId: String)
 
     /** Stores a colour group the user picked in the app; the sync keeps it. */
     @Query("UPDATE courses SET colorGroup = :group, colorChosen = 1 WHERE id = :id AND orgId = :orgId")
@@ -90,11 +93,14 @@ interface CourseDao {
         groups.forEach { (id, group) -> setServerColorGroup(id, orgId, group) }
     }
 
-    /** Atomic replace of every course of the org, used when no semester is known. */
+    /**
+     * Atomic replace of every course of the org, used when no semester is known.
+     * The courses that stay keep the semesters they are filed in.
+     */
     @Transaction
     suspend fun replaceAllForOrg(orgId: String, fresh: List<CourseEntity>) {
-        deleteMembershipsForOrg(orgId)
         deleteAllForOrg(orgId)
         insertAll(fresh)
+        deleteOrphanedMemberships(orgId)
     }
 }

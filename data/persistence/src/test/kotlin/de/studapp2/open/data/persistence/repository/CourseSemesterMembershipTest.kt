@@ -71,8 +71,9 @@ class CourseSemesterMembershipTest {
             courses.value = courses.value.filterNot { it.value.orgId == orgId }
         }
 
-        override suspend fun deleteMembershipsForOrg(orgId: String) {
-            memberships.value = memberships.value.filterNot { it.orgId == orgId }.toSet()
+        override suspend fun deleteOrphanedMemberships(orgId: String) {
+            memberships.value =
+                memberships.value.filterNot { it.orgId == orgId && it.courseId !in courses.value }.toSet()
         }
 
         override suspend fun setChosenColorGroup(id: String, orgId: String, group: Int) {
@@ -133,13 +134,14 @@ class CourseSemesterMembershipTest {
     }
 
     @Test
-    fun `org-wide replace clears every membership`() = runTest {
+    fun `org-wide replace leaves the courses that stay in their semesters`() = runTest {
         val dao = InMemoryCourseDao()
-        dao.replaceAllForSemester(CURRENT, ORG, listOf(course("a", CURRENT)))
-        dao.replaceAllForOrg(ORG, listOf(course("b", CURRENT)))
+        dao.replaceAllForSemester(CURRENT, ORG, listOf(course("a", CURRENT), course("left", CURRENT)))
+        dao.replaceAllForOrg(ORG, listOf(course("a", CURRENT), course("b", CURRENT)))
 
-        assertEquals(emptyList<String>(), dao.idsFor(CURRENT))
-        assertEquals(listOf("b"), dao.getAllForOrg(ORG).first().map { it.id })
+        assertEquals(listOf("a"), dao.idsFor(CURRENT))
+        assertEquals(listOf(CURRENT), dao.memberships.value.map { it.semesterId })
+        assertEquals(listOf("a", "b"), dao.getAllForOrg(ORG).first().map { it.id })
     }
 
     private companion object {
