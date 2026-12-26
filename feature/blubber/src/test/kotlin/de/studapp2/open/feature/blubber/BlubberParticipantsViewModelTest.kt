@@ -91,6 +91,55 @@ class BlubberParticipantsViewModelTest {
         assertEquals(false, viewModel.state.value.failed)
     }
 
+    @Test
+    fun `nobody leaves a chat before it is known who is reading`() = runTest {
+        coEvery { users.storedProfile(ORG) } returns null
+        coEvery { users.fetchProfile(ORG, any()) } returns null
+        val viewModel = viewModel()
+        viewModel.load()
+        advanceUntilIdle()
+
+        viewModel.leave()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { conversations.leave(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a second tap neither leaves nor invites twice`() = runTest {
+        coEvery { users.storedProfile(ORG) } returns person("me")
+        val viewModel = viewModel()
+        viewModel.load()
+        advanceUntilIdle()
+
+        viewModel.invite(person("out"))
+        viewModel.invite(person("out"))
+        advanceUntilIdle()
+        viewModel.leave()
+        viewModel.leave()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { conversations.addParticipants(listOf("out"), "t1") }
+        coVerify(exactly = 1) { conversations.leave("t1", ORG, "me") }
+    }
+
+    @Test
+    fun `reading the people again keeps what happened meanwhile`() = runTest {
+        coEvery { users.storedProfile(ORG) } returns person("me")
+        coEvery { conversations.participants("t1", ORG) } coAnswers {
+            delay(5_000)
+            listOf(person("me"))
+        }
+        val viewModel = viewModel()
+        viewModel.load()
+        advanceUntilIdle()
+        viewModel.load()
+        viewModel.leave()
+        advanceUntilIdle()
+
+        assertEquals(true, viewModel.state.value.left)
+    }
+
     private fun viewModel() = BlubberParticipantsViewModel(
         conversationService = conversations,
         userRepository = users,

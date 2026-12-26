@@ -200,7 +200,10 @@ private fun bubbleMenuItems(
     callbacks: BlubberRowCallbacks,
     onCopy: () -> Unit,
 ): List<BlubberBubbleMenuItem> {
-    val isForeign = !comment.authorId.isNullOrBlank() && comment.authorId != context.currentUserId
+    // Only once it is known who is reading, so nobody hides or reports themselves.
+    val isForeign = context.currentUserId.isNotEmpty() &&
+        !comment.authorId.isNullOrBlank() &&
+        comment.authorId != context.currentUserId
     val copy = stringResource(R.string.blubber_bubble_copy)
     val edit = stringResource(R.string.blubber_bubble_edit)
     val delete = stringResource(R.string.blubber_bubble_delete)

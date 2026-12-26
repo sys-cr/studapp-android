@@ -86,7 +86,7 @@ data class BlubberRowCallbacks(
 /**
  * What a bubble needs to know about its surroundings.
  *
- * @property currentUserId Who is reading, so own messages sit on the other side.
+ * @property currentUserId Who is reading, so own messages sit on the other side; empty while unknown.
  * @property mediaHost The institution's own host; pictures elsewhere stay unloaded.
  * @property canReport Whether the institution has an address reports can go to.
  */

@@ -6,6 +6,7 @@ package de.studapp2.open.feature.blubber
 
 import de.studapp2.open.core.domain.AppAttribution
 import de.studapp2.open.core.domain.HiddenAuthor
+import de.studapp2.open.core.domain.UserProfile
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberContextType
 import de.studapp2.open.core.domain.blubber.BlubberSyncTrigger
@@ -56,6 +57,7 @@ class BlubberChannelViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         coEvery { organizations.getOrganizationById(any()) } returns null
+        coEvery { users.storedProfile(ORG) } returns profile("u-me")
         coEvery { users.fetchProfile(any(), any()) } returns null
         coEvery { comments.all(any(), any()) } returns emptyList()
         coEvery { outbox.allInThread(any(), any()) } returns emptyList()
@@ -268,6 +270,59 @@ class BlubberChannelViewModelTest {
 
         assertEquals(emptyList<BlubberTimelineRow>(), viewModel.state.value.rows)
     }
+
+    @Test
+    fun `offline the stored profile says who writes`() = runTest {
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val viewModel = opened()
+        viewModel.onDraftChange("Hallo")
+
+        viewModel.send()
+
+        assertEquals("u-me", viewModel.state.value.currentUserId)
+        coVerify(exactly = 1) { outboxWorker.enqueue(THREAD, ORG, "u-me", "Hallo") }
+    }
+
+    @Test
+    fun `while nobody knows who is reading nothing is queued and nobody hidden`() = runTest {
+        coEvery { users.storedProfile(ORG) } returns null
+        coEvery { threads.find(THREAD, ORG) } returns thread(isCommentable = true)
+        val viewModel = opened()
+        viewModel.onDraftChange("Hallo")
+
+        viewModel.send()
+        viewModel.hideAuthor(comment())
+
+        coVerify(exactly = 0) { outboxWorker.enqueue(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { hiddenAuthors.hide(any()) }
+        assertEquals("Hallo", viewModel.draft.value)
+        assertEquals(true, viewModel.state.value.sendFailed)
+    }
+
+    @Test
+    fun `the reader is asked for again once the server answers`() = runTest {
+        coEvery { users.storedProfile(ORG) } returns null
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returns BlubberSyncOutcome.Failed(null)
+        val viewModel = opened()
+        assertEquals("", viewModel.state.value.currentUserId)
+
+        coEvery { users.fetchProfile(any(), any()) } returns profile("u-me")
+        coEvery { syncService.syncChannel(THREAD, ORG, any()) } returns BlubberSyncOutcome.Synced(0)
+        viewModel.retryLoad()
+
+        assertEquals("u-me", viewModel.state.value.currentUserId)
+    }
+
+    private fun profile(id: String) = UserProfile(
+        id = id,
+        username = id,
+        fullName = id,
+        firstName = id,
+        lastName = id,
+        email = null,
+        avatarUrl = null,
+        orgId = ORG,
+    )
 
     /**
      * Opens the channel and stops its poll loop again: the loop never ends on

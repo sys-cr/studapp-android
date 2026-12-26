@@ -26,3 +26,7 @@ interface UserRepository {
      */
     suspend fun searchUsers(query: String, orgId: String): List<UserProfile>
 }
+
+/** Who is reading: from the stored profile, so also offline, else from the server; null while neither knows. */
+suspend fun UserRepository.readerId(orgId: String): String? =
+    (storedProfile(orgId) ?: fetchProfile(orgId))?.id?.takeIf { it.isNotBlank() }

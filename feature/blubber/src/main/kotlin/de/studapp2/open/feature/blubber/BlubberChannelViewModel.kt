@@ -22,6 +22,7 @@ import de.studapp2.open.core.domain.primaryHost
 import de.studapp2.open.core.repository.HiddenAuthorRepository
 import de.studapp2.open.core.repository.OrganizationRepository
 import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.core.repository.readerId
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.blubber.BlubberCommentEditor
 import de.studapp2.open.data.sync.blubber.BlubberConversationService
@@ -48,7 +49,7 @@ import kotlinx.coroutines.launch
  * @property isFollowed Whether notifications for this channel are on.
  * @property editFailed Whether the last change was rejected; the message is unchanged.
  * @property sendFailed Whether the last message could not be queued; its text stays in the draft.
- * @property currentUserId Who is reading, so own messages can be told apart.
+ * @property currentUserId Who is reading, so own messages can be told apart; empty while unknown.
  * @property mediaHost The institution's own host; pictures from anywhere else are not fetched.
  * @property reportAddress Where reports go: the institution's validated
  *   support address, else the app's support (see [ContentReport.recipient]);
@@ -151,14 +152,13 @@ class BlubberChannelViewModel(
             hiddenAuthorIds = hiddenAuthors.all(orgId).mapTo(mutableSetOf()) { it.authorId }
             val organization = organizationRepository.getOrganizationById(orgId)
             if (organization != null) intervals = BlubberPollIntervals.of(organization)
-            currentUserId = userRepository.fetchProfile(orgId)?.id.orEmpty()
+            resolveReader()
             val stored = stores.threads.find(threadId, orgId)
             _thread.value = stored
             dividerMarker = stored?.localVisitedAt
             _state.update {
                 it.copy(
                     isFollowed = stored?.isFollowed == true,
-                    currentUserId = currentUserId,
                     mediaHost = organization?.primaryHost.orEmpty(),
                     reportAddress = ContentReport.recipient(organization?.supportEmail),
                 )
@@ -168,6 +168,13 @@ class BlubberChannelViewModel(
             _state.update { it.copy(hasLoadedOnce = true) }
             startPolling()
         }
+    }
+
+    /** Learns who is reading, unless it is known already. */
+    private suspend fun resolveReader() {
+        if (currentUserId.isNotEmpty()) return
+        currentUserId = userRepository.readerId(orgId).orEmpty()
+        _state.update { it.copy(currentUserId = currentUserId) }
     }
 
     /** The screen went to the background: nothing is polled until [resume]. */
@@ -257,7 +264,11 @@ class BlubberChannelViewModel(
     }
 
     private suspend fun queue(text: String) {
-        val queued = suspendCatching { outboxWorker.enqueue(threadId, orgId, currentUserId, text) }
+        val queued = suspendCatching {
+            resolveReader()
+            check(currentUserId.isNotEmpty()) { "The author is not known yet" }
+            outboxWorker.enqueue(threadId, orgId, currentUserId, text)
+        }
         if (queued.isFailure) {
             _state.update { it.copy(sendFailed = true) }
             return
@@ -375,7 +386,7 @@ class BlubberChannelViewModel(
      */
     fun hideAuthor(comment: BlubberComment) {
         val authorId = comment.authorId ?: return
-        if (authorId == currentUserId) return
+        if (currentUserId.isEmpty() || authorId == currentUserId) return
         viewModelScope.launch {
             hiddenAuthors.hide(
                 HiddenAuthor(
@@ -411,6 +422,7 @@ class BlubberChannelViewModel(
             is BlubberSyncOutcome.Synced -> {
                 consecutiveFailures = 0
                 hasSynced = true
+                resolveReader()
                 _state.update { it.copy(loadFailed = false) }
             }
             is BlubberSyncOutcome.Failed -> {
