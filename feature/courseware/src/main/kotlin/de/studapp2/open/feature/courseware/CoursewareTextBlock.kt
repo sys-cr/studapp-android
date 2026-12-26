@@ -45,7 +45,8 @@ import java.io.ByteArrayOutputStream
  * pictures where the author put them. The web view only shows `data:`
  * images, so the instance's own pictures are loaded natively once the block
  * is on screen and handed over as data addresses; until then, and when one
- * cannot be shown, its placeholder stays. External pictures are links the
+ * cannot be shown or comes after the first [MAX_PICTURES], its placeholder
+ * stays. External pictures are links the
  * person may open, never loaded. A link to a file of the instance starts
  * with the file's type icon (as in the files area) and opens the file in the
  * app, like a download block. Formulas are typeset before the text shows, so
@@ -68,7 +69,7 @@ internal fun CoursewareTextBlock(block: CoursewareBlock.Text, handlers: BlockHan
         if (rich.images.isEmpty()) return@LaunchedEffect
         // One update for all pictures: each reload of the web view measures its height anew.
         val loaded = coroutineScope {
-            rich.images.map { image ->
+            rich.images.take(MAX_PICTURES).map { image ->
                 async {
                     image.fileId to loader.load(image.fileId, widthPx)?.let { CoursewareImageData.dataAddress(it) }
                 }
@@ -153,3 +154,6 @@ internal object CoursewareImageData {
         "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
 }
+
+/** Most pictures one text loads. */
+private const val MAX_PICTURES = 60

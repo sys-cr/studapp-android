@@ -215,6 +215,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Eine Nachricht kann darüber keine andere App mehr starten.
 - Unter „Ausgeblendete Personen“ steht das richtige Datum statt eines Tages im
   Januar 1970.
+- Sehr große oder sehr hohe Bilder in Courseware bringen die App nicht mehr zum
+  Absturz. Eine Galerie als Raster zeigt höchstens 60 Bilder und führt für die
+  übrigen in den Browser.
 
 ## [1.0.3] – 2026-11-08
 
@@ -627,6 +630,9 @@ project follows [Semantic Versioning](https://semver.org/).
   no longer start another app that way.
 - The list of hidden people shows the correct date instead of a day in January
   1970.
+- Very large or very tall pictures in Courseware no longer crash the app. A
+  gallery shown as a grid has at most 60 pictures and leads to the browser for
+  the rest.
 
 ### [1.0.3] – 2026-11-08
 
