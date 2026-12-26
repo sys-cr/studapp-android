@@ -218,6 +218,11 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Sehr große oder sehr hohe Bilder in Courseware bringen die App nicht mehr zum
   Absturz. Eine Galerie als Raster zeigt höchstens 60 Bilder und führt für die
   übrigen in den Browser.
+- Courseware zeigt nach dem erneuten Öffnen den aktuellen Stand und gibt beim
+  Schließen den Speicher der Bilder frei. Die Liste der Lerneinheiten lässt
+  sich durch Herunterziehen neu laden.
+- Wer eine eigene Blubber-Nachricht löscht, während sie im Eingabefeld geändert
+  wird, beendet damit auch das Ändern.
 
 ## [1.0.3] – 2026-11-08
 
@@ -633,6 +638,10 @@ project follows [Semantic Versioning](https://semver.org/).
 - Very large or very tall pictures in Courseware no longer crash the app. A
   gallery shown as a grid has at most 60 pictures and leads to the browser for
   the rest.
+- Courseware shows the current state when opened again and frees the memory of
+  its pictures when closed. The list of learning units reloads by pulling down.
+- Deleting one of your own Blubber messages while it is being edited ends the
+  edit too.
 
 ### [1.0.3] – 2026-11-08
 

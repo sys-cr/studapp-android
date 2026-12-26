@@ -249,6 +249,7 @@ class CoursewareViewModelTest {
     @Test
     fun `the card shows only with a visitable unit`() = runTest {
         val card = CoursewareCardViewModel(repository, COURSE, enabled = true)
+        card.refresh()
         assertEquals(CoursewareCardState.Visible(2, null), card.state.value)
 
         val off = CoursewareCardViewModel(repository, COURSE, enabled = false)
@@ -263,12 +264,13 @@ class CoursewareViewModelTest {
             COURSE,
             enabled = true,
         )
+        card.refresh()
         assertEquals(CoursewareCardState.Hidden, card.state.value)
     }
 
     @Test
     fun `without the registry flag no request is sent`() = runTest {
-        CoursewareCardViewModel(repository, COURSE, enabled = false)
+        CoursewareCardViewModel(repository, COURSE, enabled = false).refresh()
         assertTrue(source.requests.isEmpty())
     }
 

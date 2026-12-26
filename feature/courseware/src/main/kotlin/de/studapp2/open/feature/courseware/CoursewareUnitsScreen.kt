@@ -21,8 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -48,6 +50,7 @@ import de.studapp2.open.ui.R as UiR
  * The learning units of a course, in the order the lecturers set: the title
  * "Learning units" first, then the list, the empty note or the error.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CoursewareUnitsScreen(
     state: CoursewareUnitsState,
@@ -55,6 +58,7 @@ fun CoursewareUnitsScreen(
     onOpenUnit: (CoursewareUnit) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
 ) {
     StudAppPageBackground(modifier = modifier) {
         Column(Modifier.fillMaxSize()) {
@@ -63,21 +67,28 @@ fun CoursewareUnitsScreen(
                 title = stringResource(R.string.courseware_title),
                 onBack = onBack,
             )
-            LazyColumn(
-                Modifier.fillMaxSize().testTag("courseware.units"),
-                contentPadding = bottomBarPadding(PaddingValues(Spacing.l)),
-                verticalArrangement = Arrangement.spacedBy(Spacing.l),
+            PullToRefreshBox(
+                // The first load and a retry have an indicator of their own.
+                isRefreshing = isRefreshing && state is CoursewareUnitsState.Loaded,
+                onRefresh = onRetry,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                item(key = "heading") {
-                    Text(
-                        stringResource(R.string.courseware_units_title),
-                        style = CoursewareType.title2,
-                        color = studAppColors().onBackground,
-                        modifier = Modifier.fillMaxWidth().semantics { heading() },
-                    )
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("courseware.units"),
+                    contentPadding = bottomBarPadding(PaddingValues(Spacing.l)),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.l),
+                ) {
+                    item(key = "heading") {
+                        Text(
+                            stringResource(R.string.courseware_units_title),
+                            style = CoursewareType.title2,
+                            color = studAppColors().onBackground,
+                            modifier = Modifier.fillMaxWidth().semantics { heading() },
+                        )
+                    }
+                    unitsContent(state, onOpenUnit, onRetry)
+                    item(key = "end") { Spacer(Modifier.height(Spacing.xl)) }
                 }
-                unitsContent(state, onOpenUnit, onRetry)
-                item(key = "end") { Spacer(Modifier.height(Spacing.xl)) }
             }
         }
     }

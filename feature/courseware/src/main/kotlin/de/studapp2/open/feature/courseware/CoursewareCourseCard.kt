@@ -6,6 +6,7 @@ package de.studapp2.open.feature.courseware
 
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -20,6 +21,7 @@ import de.studapp2.open.core.domain.courseware.valueOrNull
 import de.studapp2.open.ui.components.StudAppIconTileSource
 import de.studapp2.open.ui.components.StudAppSymbol
 import de.studapp2.open.ui.components.StudAppTargetTile
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +59,7 @@ sealed interface CoursewareCardState {
 class CoursewareCardViewModel(
     private val repository: CoursewareRepository,
     private val courseId: String,
-    enabled: Boolean,
+    private val enabled: Boolean,
 ) : ViewModel() {
     private val _state = MutableStateFlow<CoursewareCardState>(
         if (enabled) CoursewareCardState.Unknown else CoursewareCardState.Hidden,
@@ -66,8 +68,13 @@ class CoursewareCardViewModel(
     /** What the card shows. */
     val state: StateFlow<CoursewareCardState> = _state.asStateFlow()
 
-    init {
-        if (enabled) viewModelScope.launch { _state.value = decide() }
+    private var decision: Job? = null
+
+    /** The course page has opened: decides again, while the last decision keeps showing. */
+    fun refresh() {
+        if (!enabled) return
+        decision?.cancel()
+        decision = viewModelScope.launch { _state.value = decide() }
     }
 
     private suspend fun decide(): CoursewareCardState {
@@ -86,6 +93,7 @@ class CoursewareCardViewModel(
  */
 @Composable
 fun CoursewareCourseCard(viewModel: CoursewareCardViewModel, onOpen: (singleUnitId: String?) -> Unit) {
+    LaunchedEffect(viewModel) { viewModel.refresh() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val visible = state as? CoursewareCardState.Visible ?: return
     StudAppTargetTile(

@@ -70,6 +70,33 @@ class SessionViewModelStoresTest {
     }
 
     @Test
+    fun `a closed page lets its models go and starts fresh when opened again`() {
+        val pages = PageViewModelStores()
+        val open = probeIn(pages.storeFor("courseware-a"))
+        val other = probeIn(pages.storeFor("courseware-b"))
+        assertSame(open, probeIn(pages.storeFor("courseware-a")))
+
+        pages.close("courseware-a")
+
+        assertTrue(open.cleared)
+        assertFalse(other.cleared)
+        assertNotSame(open, probeIn(pages.storeFor("courseware-a")))
+    }
+
+    @Test
+    fun `the open pages end with their session`() {
+        val session = ViewModelStore()
+        val owner = object : ViewModelStoreOwner {
+            override val viewModelStore = session
+        }
+        val page = probeIn(ViewModelProvider(owner)[PageViewModelStores::class.java].storeFor("courseware-a"))
+
+        session.clear()
+
+        assertTrue(page.cleared)
+    }
+
+    @Test
     fun `ending a session clears its models before the next sign-in`() {
         val stores = SessionViewModelStores()
         val model = probeIn(stores.storeFor("campus@100"))

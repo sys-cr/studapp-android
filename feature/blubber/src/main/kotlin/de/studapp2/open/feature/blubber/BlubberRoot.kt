@@ -40,8 +40,12 @@ fun BlubberRoot(
     var openThreadId by rememberSaveable { mutableStateOf(initialThreadId) }
     var showsNewChat by rememberSaveable { mutableStateOf(false) }
 
+    // A full sync once per opening; a rotation only picks the list up again.
+    var isStarted by rememberSaveable { mutableStateOf(false) }
+
     DisposableEffect(listViewModel) {
-        listViewModel.start()
+        if (!isStarted) listViewModel.start()
+        isStarted = true
         onDispose { listViewModel.stop() }
     }
     LifecycleStartEffect(listViewModel, openThreadId) {
