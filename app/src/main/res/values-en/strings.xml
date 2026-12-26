@@ -150,6 +150,10 @@
     <string name="export_pdf_exclusion_downloads_reason">Files in the device’s Download folder belong to you, not to the app. They are not listed here and are not removed at sign-out.</string>
     <string name="export_pdf_exclusion_chat_pictures_label">Pictures from chats</string>
     <string name="export_pdf_exclusion_chat_pictures_reason">Pictures shown in the app stay in an image cache until sign-out. They belong to the chats in this export and are not copied here.</string>
+    <string name="export_pdf_exclusion_copies_label">Copies of your documents</string>
+    <string name="export_pdf_exclusion_copies_reason">Photographed pages and the PDF made from them, earlier exports and calendar files stay in the app’s cache until sign-out. They are your own copies and are not repeated here.</string>
+    <string name="export_pdf_exclusion_technical_label">Technical records</string>
+    <string name="export_pdf_exclusion_technical_reason">When which list was last refreshed, the public details of your university, the version of its notice you confirmed, and the key by which your university recognises the app on this device.</string>
     <string name="export_pdf_empty_title">No entries.</string>
     <string name="export_pdf_empty_detail">The app currently holds no local data for this section.</string>
     <string name="export_pdf_section_profile">Profile</string>
@@ -232,6 +236,8 @@
     <string name="export_pdf_value_chat_institute">Institute</string>
     <string name="export_pdf_setting_pinned">Pinned courses</string>
     <string name="export_pdf_setting_widgets">Tiles on Latest</string>
+    <string name="export_pdf_setting_course_cards">Arrangement of the course pages</string>
+    <string name="export_pdf_setting_last_news_check">Last check for news</string>
     <string name="export_pdf_setting_canteen">Canteen</string>
     <string name="export_pdf_setting_theme">Appearance</string>
     <string name="export_pdf_setting_color_scheme">Colour scheme</string>

@@ -54,12 +54,15 @@ interface FileDao {
     )
     fun getOpenedFiles(orgId: String, limit: Int): Flow<List<FileRefEntity>>
 
-    /** The opened-files trail with its stamps, newest first (data export). */
+    /**
+     * The opened-files trail with its stamps, newest first (data export). A
+     * file whose entry is gone has no name any more, but was opened all the same.
+     */
     @Query(
-        "SELECT f.id AS fileId, f.name AS name, f.mimeType AS mimeType, f.size AS size, " +
-            "o.openedAt AS openedAt FROM file_refs f " +
-            "INNER JOIN file_opens o ON f.id = o.fileId AND f.orgId = o.orgId " +
-            "WHERE f.orgId = :orgId ORDER BY o.openedAt DESC",
+        "SELECT o.fileId AS fileId, COALESCE(f.name, '') AS name, f.mimeType AS mimeType, " +
+            "COALESCE(f.size, 0) AS size, o.openedAt AS openedAt FROM file_opens o " +
+            "LEFT JOIN file_refs f ON f.id = o.fileId AND f.orgId = o.orgId " +
+            "WHERE o.orgId = :orgId ORDER BY o.openedAt DESC",
     )
     suspend fun getOpenedFileTrail(orgId: String): List<OpenedFileRow>
 

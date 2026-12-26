@@ -58,12 +58,16 @@ internal val EXPORT_PDF_EXCLUSIONS: List<Pair<Int, Int>> = listOf(
     R.string.export_pdf_exclusion_file_contents_label to R.string.export_pdf_exclusion_file_contents_reason,
     R.string.export_pdf_exclusion_downloads_label to R.string.export_pdf_exclusion_downloads_reason,
     R.string.export_pdf_exclusion_chat_pictures_label to R.string.export_pdf_exclusion_chat_pictures_reason,
+    R.string.export_pdf_exclusion_copies_label to R.string.export_pdf_exclusion_copies_reason,
+    R.string.export_pdf_exclusion_technical_label to R.string.export_pdf_exclusion_technical_reason,
 )
 
 /** Labels of the app-settings keys the export JSON writes; an unknown key shows under its own name. */
 private val SETTING_LABELS = mapOf(
     "pinnedCourseIds" to R.string.export_pdf_setting_pinned,
     "homeWidgets" to R.string.export_pdf_setting_widgets,
+    "courseCards" to R.string.export_pdf_setting_course_cards,
+    "lastNewsCheckAt" to R.string.export_pdf_setting_last_news_check,
     "favoriteCanteenId" to R.string.export_pdf_setting_canteen,
     "theme" to R.string.export_pdf_setting_theme,
     "colorScheme" to R.string.export_pdf_setting_color_scheme,
@@ -280,6 +284,7 @@ private class ExportPdfMapper(private val context: Context, zone: ZoneId) {
             it.text("title"),
             R.string.export_pdf_value_no_title,
             row(R.string.export_pdf_row_created, it.text("detail")?.let(::time)),
+            row(R.string.export_pdf_row_read, it.text("read")?.let { read -> yesNo(read == "true") }),
             row(R.string.export_pdf_row_course_id, it.text("courseId")),
         )
     }

@@ -7,6 +7,7 @@ package de.studapp2.open
 import de.studapp2.open.core.domain.AccessibilityMode
 import de.studapp2.open.core.domain.Announcement
 import de.studapp2.open.core.domain.Course
+import de.studapp2.open.core.domain.CourseCardSetting
 import de.studapp2.open.core.domain.Event
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.Folder
@@ -55,7 +56,7 @@ class PrivacyExportTest {
             every { getAllCourses(ORG) } returns flowOf(listOf(course()))
         },
         announcementRepository = mockk(relaxed = true) {
-            every { getAnnouncements(ORG, ListWindow.ALL) } returns flowOf(listOf(announcement()))
+            coEvery { allStored(ORG) } returns listOf(announcement())
         },
         eventRepository = mockk(relaxed = true) {
             every { getEventsInRange(0, Long.MAX_VALUE, ORG) } returns flowOf(listOf(event()))
@@ -71,7 +72,8 @@ class PrivacyExportTest {
                 firstName = "Kim",
                 lastName = "Beispiel",
                 email = null,
-                avatarUrl = null,
+                avatarUrl = "https://uni.example/a.png",
+                roles = setOf("autor"),
                 orgId = ORG,
             )
         },
@@ -135,6 +137,11 @@ class PrivacyExportTest {
         every { accessibilityMode } returns flowOf(AccessibilityMode.Standard)
         every { pinnedCourseIds } returns flowOf(listOf("c1"))
         every { homeWidgets } returns flowOf(listOf(HomeWidgetSetting("mensa", visible = false)))
+        every { defaultCourseCards } returns flowOf(emptyList())
+        every { courseCards("c1") } returns flowOf(
+            listOf(CourseCardSetting("files", visible = true), CourseCardSetting("news", visible = false)),
+        )
+        every { lastActivityPoll } returns flowOf(100L)
         every { favoriteMensaId(ORG) } returns flowOf(42)
         every { colorSchemeId } returns flowOf("forest")
         every { sessionRemindersEnabled } returns flowOf(true)
@@ -151,6 +158,10 @@ class PrivacyExportTest {
         ).jsonObject
 
         assertEquals("Der volle Text", json.first("announcements")["content"]?.jsonPrimitive?.content)
+        assertEquals("false", json.first("announcements")["read"]?.jsonPrimitive?.content)
+        assertEquals("u1", json.obj("profile")["id"]?.jsonPrimitive?.content)
+        assertEquals("autor", json.obj("profile")["roles"]?.jsonArray?.single()?.jsonPrimitive?.content)
+        assertEquals("https://uni.example/a.png", json.obj("profile")["avatarUrl"]?.jsonPrimitive?.content)
         assertEquals("Raum und Ablauf", json.first("events")["description"]?.jsonPrimitive?.content)
         assertEquals("Worum es geht", json.first("courses")["description"]?.jsonPrimitive?.content)
         assertEquals("Skripte", json.first("folders")["title"]?.jsonPrimitive?.content)
@@ -174,6 +185,11 @@ class PrivacyExportTest {
         val settings = json.obj("settings")
         assertEquals("c1", settings["pinnedCourseIds"]?.jsonArray?.single()?.jsonPrimitive?.content)
         assertEquals("mensa:hidden", settings["homeWidgets"]?.jsonArray?.single()?.jsonPrimitive?.content)
+        assertEquals(
+            "c1 (files:shown, news:hidden)",
+            settings["courseCards"]?.jsonArray?.single()?.jsonPrimitive?.content,
+        )
+        assertEquals("1970-01-01T00:01:40Z", settings["lastNewsCheckAt"]?.jsonPrimitive?.content)
         assertEquals("42", settings["favoriteCanteenId"]?.jsonPrimitive?.content)
         assertEquals("forest", settings["colorScheme"]?.jsonPrimitive?.content)
         assertNull(settings["deviceSearchEnabled"], "a removed setting is not exported")

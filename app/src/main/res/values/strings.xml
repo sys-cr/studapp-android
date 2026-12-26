@@ -154,6 +154,10 @@
     <string name="export_pdf_exclusion_downloads_reason">Dateien im Download-Ordner des Geräts gehören dir, nicht der App. Sie werden hier nicht aufgeführt und bei der Abmeldung nicht entfernt.</string>
     <string name="export_pdf_exclusion_chat_pictures_label">Bilder aus Chats</string>
     <string name="export_pdf_exclusion_chat_pictures_reason">Angezeigte Bilder liegen bis zur Abmeldung in einem Bild-Cache. Sie gehören zu den Chats in diesem Export und werden hier nicht kopiert.</string>
+    <string name="export_pdf_exclusion_copies_label">Kopien deiner Unterlagen</string>
+    <string name="export_pdf_exclusion_copies_reason">Fotografierte Seiten und das PDF daraus, frühere Exporte und Kalenderdateien liegen bis zur Abmeldung im Cache der App. Es sind deine eigenen Kopien; sie werden hier nicht wiederholt.</string>
+    <string name="export_pdf_exclusion_technical_label">Technische Angaben</string>
+    <string name="export_pdf_exclusion_technical_reason">Wann welche Liste zuletzt aktualisiert wurde, die öffentlichen Angaben deiner Hochschule, die von dir bestätigte Fassung ihres Hinweises und der Schlüssel, an dem deine Hochschule die App auf diesem Gerät erkennt.</string>
     <string name="export_pdf_empty_title">Keine Einträge.</string>
     <string name="export_pdf_empty_detail">Die App hat zu diesem Bereich aktuell keine lokalen Daten.</string>
     <string name="export_pdf_section_profile">Profil</string>
@@ -236,6 +240,8 @@
     <string name="export_pdf_value_chat_institute">Einrichtung</string>
     <string name="export_pdf_setting_pinned">Angepinnte Veranstaltungen</string>
     <string name="export_pdf_setting_widgets">Kacheln auf Aktuelles</string>
+    <string name="export_pdf_setting_course_cards">Anordnung der Veranstaltungsseiten</string>
+    <string name="export_pdf_setting_last_news_check">Zuletzt nach Neuem gesehen</string>
     <string name="export_pdf_setting_canteen">Mensa</string>
     <string name="export_pdf_setting_theme">Erscheinungsbild</string>
     <string name="export_pdf_setting_color_scheme">Farbschema</string>

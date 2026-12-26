@@ -14,6 +14,9 @@ interface AnnouncementRepository {
     /** Observes the newest [limit] cached announcements of the organization; see [ListWindow]. */
     fun getAnnouncements(orgId: String, limit: Int): Flow<List<Announcement>>
 
+    /** Every cached announcement, also those past their end date that no list shows (data export). */
+    suspend fun allStored(orgId: String): List<Announcement>
+
     /** Observes one cached announcement, or null when it is not cached. */
     fun getAnnouncement(id: String, orgId: String): Flow<Announcement?>
 
