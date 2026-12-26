@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.ui.theme.HitTarget
@@ -102,7 +105,8 @@ private fun BlubberComposerField(
     BasicTextField(
         value = text,
         onValueChange = onTextChange,
-        modifier = modifier,
+        // The placeholder goes with the first letter; the field keeps its name.
+        modifier = modifier.semantics { contentDescription = placeholder },
         enabled = enabled,
         textStyle = style.copy(color = colors.onBackground),
         cursorBrush = SolidColor(colors.accent),
@@ -116,7 +120,15 @@ private fun BlubberComposerField(
                     .background(colors.backgroundSecondary)
                     .padding(horizontal = Spacing.m, vertical = Spacing.s),
             ) {
-                if (text.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant, maxLines = 1)
+                if (text.isEmpty()) {
+                    Text(
+                        placeholder,
+                        style = style,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
                 field()
             }
         },

@@ -16,6 +16,8 @@ import de.studapp2.open.core.domain.blubber.BlubberRange
 import de.studapp2.open.core.domain.blubber.BlubberThread
 import de.studapp2.open.ui.components.LocalNowMillis
 import de.studapp2.open.ui.components.blubber.BlubberChannelKind
+import de.studapp2.open.ui.format.LocalizedDateFormat
+import de.studapp2.open.ui.format.rememberDateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -84,7 +86,8 @@ internal fun unreadDividerLabel(count: Int): String = pluralStringResource(
 
 /** Time of a message, in the reader's own locale. */
 @Composable
-internal fun timeText(epochSeconds: Long): String = remembering(epochSeconds, TIME_FORMATTER)
+internal fun timeText(epochSeconds: Long): String =
+    rememberDateFormat(LocalizedDateFormat.Style.TIME).formatEpochSeconds(epochSeconds)
 
 /**
  * How long ago something happened, in the app's usual abbreviated wording –
@@ -126,7 +129,6 @@ private fun remembering(epochSeconds: Long, formatter: DateTimeFormatter): Strin
     return formatter.withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(epochSeconds))
 }
 
-private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
 
 private const val MILLIS_PER_SECOND = 1_000L

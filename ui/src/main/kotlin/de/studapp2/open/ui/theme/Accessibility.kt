@@ -4,9 +4,18 @@
 
 package de.studapp2.open.ui.theme
 
+import android.content.ContentResolver
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
@@ -22,14 +31,30 @@ fun rememberHighContrast(): Boolean = rememberSystemHighContrast() || LocalLowBa
 
 /** The system "High contrast text" setting alone. */
 @Composable
-internal fun rememberSystemHighContrast(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Secure.getInt(context.contentResolver, "high_text_contrast_enabled", 0) == 1
-        }.getOrDefault(false)
-    }
+internal fun rememberSystemHighContrast(): Boolean = rememberSystemSwitch(HIGH_CONTRAST_TEXT_URI) { resolver ->
+    Settings.Secure.getInt(resolver, HIGH_CONTRAST_TEXT, 0) == 1
 }
+
+/** A system setting read as a switch, followed while the composition shows it; false when it cannot be read. */
+@Composable
+private fun rememberSystemSwitch(uri: Uri, read: (ContentResolver) -> Boolean): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    var value by remember(resolver, uri) { mutableStateOf(runCatching { read(resolver) }.getOrDefault(false)) }
+    DisposableEffect(resolver, uri) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                value = runCatching { read(resolver) }.getOrDefault(false)
+            }
+        }
+        resolver.registerContentObserver(uri, false, observer)
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return value
+}
+
+private const val HIGH_CONTRAST_TEXT = "high_text_contrast_enabled"
+private val HIGH_CONTRAST_TEXT_URI = Settings.Secure.getUriFor(HIGH_CONTRAST_TEXT)
+private val ANIMATOR_SCALE_URI = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
 
 /**
  * True when the user asked the system to reduce motion – Android expresses this
@@ -40,11 +65,8 @@ internal fun rememberSystemHighContrast(): Boolean {
  */
 @Composable
 fun rememberReduceMotion(): Boolean {
-    val context = LocalContext.current
-    val animatorScaleOff = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
+    val animatorScaleOff = rememberSystemSwitch(ANIMATOR_SCALE_URI) { resolver ->
+        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     return animatorScaleOff || LocalLowBarrier.current
 }

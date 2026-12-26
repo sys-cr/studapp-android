@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.ui.R
@@ -36,8 +38,10 @@ import de.studapp2.open.ui.theme.studAppColors
 
 /**
  * Generic list row – leading icon pill, title, optional subtitle, trailing
- * chevron when navigable. Mirrors iOS StudAppListRow. Selected rows get a
- * subtle accent highlight. Feature code maps domain types into this row.
+ * chevron when navigable. Mirrors iOS StudAppListRow. A row that can be
+ * chosen passes [isSelected]: it shows a check circle, says its state to
+ * screen readers and is tinted once chosen. Feature code maps domain types
+ * into this row.
  */
 @Composable
 fun StudAppListRow(
@@ -47,17 +51,18 @@ fun StudAppListRow(
     leadingIcon: ImageVector? = null,
     leadingTint: Color? = null,
     isNavigable: Boolean = true,
-    isSelected: Boolean = false,
+    isSelected: Boolean? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = studAppColors()
-    val rowBg = if (isSelected) colors.accent.copy(alpha = 0.10f) else Color.Transparent
+    val rowBg = if (isSelected == true) colors.accent.copy(alpha = 0.10f) else Color.Transparent
     val openLabel = stringResource(R.string.ui_a11y_open)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .rowClickable(onClick, if (isNavigable) openLabel else null)
+            .semantics { if (isSelected != null) selected = isSelected }
             .background(rowBg)
             .defaultMinSize(minHeight = HitTarget.minimum)
             .padding(horizontal = Spacing.l, vertical = Spacing.m),
@@ -96,6 +101,10 @@ fun StudAppListRow(
             }
         }
 
+        if (isSelected != null) {
+            Spacer(Modifier.width(Spacing.s))
+            StudAppSelectionToggle(isSelected = isSelected)
+        }
         if (isNavigable) {
             Spacer(Modifier.width(Spacing.s))
             Icon(

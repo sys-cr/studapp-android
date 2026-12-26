@@ -119,6 +119,18 @@ class StudAppColorSchemeTest {
         }
     }
 
+    @Test
+    fun aColourlessAccentStillGivesNineCourseTones() {
+        listOf("#000000", "#FFFFFF", "#808080").forEach { accent ->
+            assertEquals(9, StudAppColorScheme.location(accent)?.palette?.distinct()?.size, accent)
+        }
+    }
+
+    @Test
+    fun aSignIsNoHexDigit() {
+        assertNull(StudAppColorScheme.location("#-1a2b3"))
+    }
+
     private val allSchemes: List<StudAppColorScheme>
         get() = StudAppColorScheme.BUILT_IN +
             listOf("#00509B", "#C8D317", "#101010", "#FFFFFF").mapNotNull(StudAppColorScheme::location)

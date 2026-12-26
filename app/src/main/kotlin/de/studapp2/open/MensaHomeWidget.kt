@@ -75,6 +75,8 @@ import de.studapp2.open.core.repository.AppPreferences
 import de.studapp2.open.ui.components.SectionHeadingGap
 import de.studapp2.open.ui.components.StudAppRimSurface
 import de.studapp2.open.ui.components.StudAppSectionHeading
+import de.studapp2.open.ui.format.LocalizedDateFormat
+import de.studapp2.open.ui.format.rememberDateFormat
 import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
@@ -615,14 +617,12 @@ private fun MensaSourceNotice(onOpenUrl: (String) -> Unit) {
 @Composable
 private fun MensaStaleHint(fetchedAtMillis: Long, today: LocalDate) {
     val fetched = Instant.ofEpochMilli(fetchedAtMillis).atZone(ZoneId.systemDefault())
-    val format = if (fetched.toLocalDate() == today) {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-    } else {
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
-    }
-    val locale = LocalConfiguration.current.locales[0]
+    val isToday = fetched.toLocalDate() == today
+    val format = rememberDateFormat(
+        if (isToday) LocalizedDateFormat.Style.TIME else LocalizedDateFormat.Style.SHORT_DATE_TIME,
+    )
     Spacer(Modifier.height(Spacing.s))
-    StatusLine(stringResource(R.string.home_mensa_stale, fetched.format(format.withLocale(locale))))
+    StatusLine(stringResource(R.string.home_mensa_stale, format.formatEpochMillis(fetchedAtMillis)))
 }
 
 // MARK: - helpers

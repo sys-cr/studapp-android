@@ -267,6 +267,20 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Herunterladen.
 - Unter **Einstellungen → Lizenz** stehen nun auch die Lizenztexte der
   verwendeten Komponenten, und die Liste der Komponenten ist vollständig.
+- Uhrzeiten folgen der Einstellung deines Geräts für die 12- oder
+  24-Stunden-Anzeige, unabhängig von der Sprache.
+- TalkBack nennt Suchfelder und das Eingabefeld im Chat auch dann beim Namen,
+  wenn schon Text darin steht, sagt bei der Auswahl von Personen, wer gewählt
+  ist, und liest den Fortschritt beim Markieren vieler Nachrichten vor. Eine
+  Haken-Markierung zeigt die Auswahl nun auch sichtbar.
+- Schaltest du Animationen ab oder kontrastreichen Text ein, folgt die App
+  sofort. Kürzel auf den Kursfarben bleiben bei großer Schrift in ihrem Feld,
+  und lange Titel von Ankündigungen stehen ganz da.
+- Knöpfe bleiben farbig und zeigen den Fortschritt, solange sie arbeiten, und
+  die Suchtaste der Tastatur schließt die Tastatur.
+- Hat eine Hochschule Schwarz, Weiß oder Grau als Farbe hinterlegt, bleiben die
+  Kursfarben unterscheidbar. Quelltext-Beispiele in Courseware sehen im dunklen
+  Modus aus wie im hellen.
 
 ## [1.0.3] – 2026-11-08
 
@@ -726,6 +740,20 @@ project follows [Semantic Versioning](https://semver.org/).
 - When you cancel opening a file in the Files app, the download ends as well.
 - **Settings → License** now also holds the license texts of the components in
   use, and the list of the components is complete.
+- Times follow your device's setting for the 12-hour or 24-hour clock, whatever
+  the language.
+- TalkBack names search fields and the chat input even when they already hold
+  text, says who is chosen when you pick people, and reads out the progress
+  while many messages are being marked. A check mark now shows the choice as
+  well.
+- The app follows at once when you turn animations off or high-contrast text on.
+  Course initials stay inside their square with large fonts, and long
+  announcement titles show in full.
+- Buttons keep their colour and show progress while they work, and the search
+  key closes the keyboard.
+- Course colours stay distinguishable when a university has set black, white or
+  grey as its colour. Code samples in Courseware read the same in dark mode as
+  in light mode.
 
 ### [1.0.3] – 2026-11-08
 

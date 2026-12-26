@@ -274,7 +274,6 @@ private fun BlubberSendStateBadge(sendState: BlubberSendState, labels: BlubberBu
  *
  * @param name Author name the initials come from.
  * @param modifier Layout modifier.
- * @param image Loaded picture; null falls back to the initials.
  * @param imageUrl Address of the picture, already cleared by the caller; it
  *   covers the initials once loaded.
  */
@@ -282,7 +281,6 @@ private fun BlubberSendStateBadge(sendState: BlubberSendState, labels: BlubberBu
 fun BlubberPersonAvatar(
     name: String?,
     modifier: Modifier = Modifier,
-    image: (@Composable () -> Unit)? = null,
     imageUrl: String? = null,
 ) {
     val colors = studAppColors()
@@ -304,7 +302,6 @@ fun BlubberPersonAvatar(
         )
         // The picture covers the initials once it is there; until then, or
         // when it never arrives, the initials stand in.
-        image?.invoke()
         if (imageUrl != null) {
             AsyncImage(
                 model = imageUrl,

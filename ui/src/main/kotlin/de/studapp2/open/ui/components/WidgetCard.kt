@@ -26,13 +26,9 @@ import de.studapp2.open.ui.theme.studAppColors
  * Frosted "liquid glass" card – the standard surface for widget content on
  * tab-root views, the visual twin of the iOS `WidgetCard` (.ultraThinMaterial).
  *
- * Key point: iOS `.ultraThinMaterial` heavily *blurs and desaturates* the
- * Aurora wash behind it, so the card reads as a clean neutral frosted surface –
- * you do not see sharp colour through it. Android has no cheap backdrop blur,
- * so a low-alpha fill over the *sharp* wash just lets the colour bleed through
- * and the card turns muddy. To match the iOS visual *result* we use a
- * near-opaque neutral fill + a subtle hairline border, which is closer to the
- * frosted material than a literal see-through surface would be.
+ * iOS `.ultraThinMaterial` blurs what is behind it, so the card reads as a
+ * clean neutral surface. Android has no cheap backdrop blur; a near-opaque
+ * neutral fill with a subtle hairline border comes closest to that look.
  */
 @Composable
 fun WidgetCard(
@@ -49,9 +45,8 @@ fun WidgetCard(
     content: @Composable () -> Unit,
 ) {
     val colors = studAppColors()
-    // Near-opaque so the card reads as a clean neutral surface instead of
-    // letting the sharp Aurora wash bleed through (no backdrop blur on Android
-    // to soften it). Fully opaque under high-contrast.
+    // Near-opaque, so the card reads as a clean neutral surface. Fully opaque
+    // under high-contrast.
     val fillAlpha = when {
         rememberHighContrast() -> 1f
         colors.isDark -> 0.92f
@@ -76,8 +71,7 @@ fun WidgetCard(
         shape = shape,
         colors = CardDefaults.cardColors(
             // Tint the SECONDARY surface (neutral grey #F2F2F7 / #1B2129), not the
-            // page background – matches the neutral tone of iOS .ultraThinMaterial
-            // rather than a white-over-aurora wash.
+            // page background – matches the neutral tone of iOS .ultraThinMaterial.
             containerColor = colors.backgroundSecondary.copy(alpha = fillAlpha),
             contentColor = colors.onBackground,
         ),

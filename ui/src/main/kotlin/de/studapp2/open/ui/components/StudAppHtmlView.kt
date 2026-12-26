@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.fromHtml
@@ -78,15 +79,17 @@ fun StudAppHtmlView(
     onOpenAppLink: (String) -> Unit = {},
 ) {
     val colors = studAppColors()
+    val openLink = rememberUpdatedState(onOpenLink)
+    val openAppLink = rememberUpdatedState(onOpenAppLink)
+    val links = remember(appLinkScheme) {
+        AuthoredLinks(appLinkScheme, { openLink.value(it) }, { openAppLink.value(it) })
+    }
     var crashes by remember(html) { mutableIntStateOf(0) }
     if (LocalHtmlAsText.current || LocalInspectionMode.current || crashes >= MAX_CRASHES) {
-        HtmlAsText(html, modifier)
+        HtmlAsText(html, links, modifier)
         return
     }
     val fontScale = LocalDensity.current.fontScale
-    val openLink = rememberUpdatedState(onOpenLink)
-    val openAppLink = rememberUpdatedState(onOpenAppLink)
-    val appScheme = rememberUpdatedState(appLinkScheme?.lowercase())
     val document = remember(html, colors) {
         HtmlDocument.wrap(
             body = if (colors.isDark) HtmlDarkColors.adapted(html) else html,
@@ -111,12 +114,8 @@ fun StudAppHtmlView(
                         if (crashed) crashes++
                         generation++
                     },
-                ) { url, scheme ->
-                    when (scheme) {
-                        "https", "http" -> openLink.value(url)
-                        appScheme.value -> openAppLink.value(url)
-                    }
-                }
+                    onTap = links::open,
+                )
             },
             update = { view ->
                 view.settings.textZoom = (fontScale * PERCENT).toInt()
@@ -131,13 +130,38 @@ fun StudAppHtmlView(
     }
 }
 
-/** [html] as styled text, without pictures and table layout. */
+/**
+ * Where a link an author wrote leads: `http`/`https` to [onOpenLink], the
+ * app's own [appScheme] to [onOpenAppLink], every other scheme nowhere.
+ */
+internal class AuthoredLinks(
+    appScheme: String?,
+    private val onOpenLink: (String) -> Unit,
+    private val onOpenAppLink: (String) -> Unit,
+) {
+    private val appScheme = appScheme?.lowercase()
+
+    fun open(url: String) {
+        val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()
+        when {
+            scheme.isEmpty() -> Unit
+            scheme == "https" || scheme == "http" -> onOpenLink(url)
+            scheme == appScheme -> onOpenAppLink(url)
+        }
+    }
+}
+
+/** [html] as styled text, without pictures and table layout; a link opens through [links] only. */
 @Composable
-private fun HtmlAsText(html: String, modifier: Modifier) {
+private fun HtmlAsText(html: String, links: AuthoredLinks, modifier: Modifier) {
     val colors = studAppColors()
     val linkColor = Color(AndroidColor.parseColor(if (colors.isDark) DARK_LINK else LIGHT_LINK))
-    val text = remember(html, linkColor) {
-        AnnotatedString.fromHtml(htmlForText(html), linkStyles = TextLinkStyles(SpanStyle(color = linkColor)))
+    val text = remember(html, linkColor, links) {
+        AnnotatedString.fromHtml(
+            htmlForText(html),
+            linkStyles = TextLinkStyles(SpanStyle(color = linkColor)),
+            linkInteractionListener = { link -> (link as? LinkAnnotation.Url)?.let { links.open(it.url) } },
+        )
     }
     Text(
         text = text,
@@ -154,14 +178,14 @@ internal fun htmlForText(html: String): String = html
     .replace(Regex("</tr>", RegexOption.IGNORE_CASE), "<br>")
 
 /**
- * A web view that loads nothing; a tapped link goes to [onTap] with its
- * lower-case scheme. [onRendererGone] says that the view is dead, and whether
- * its renderer crashed rather than being ended to free memory.
+ * A web view that loads nothing; a tapped link goes to [onTap].
+ * [onRendererGone] says that the view is dead, and whether its renderer
+ * crashed rather than being ended to free memory.
  */
 private fun lockedDownWebView(
     context: android.content.Context,
     onRendererGone: (crashed: Boolean) -> Unit,
-    onTap: (url: String, scheme: String?) -> Unit,
+    onTap: (url: String) -> Unit,
 ): WebView =
     WebView(context).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -182,7 +206,7 @@ private fun lockedDownWebView(
         isLongClickable = false
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (request.hasGesture()) onTap(request.url.toString(), request.url.scheme?.lowercase())
+                if (request.hasGesture()) onTap(request.url.toString())
                 return true
             }
 

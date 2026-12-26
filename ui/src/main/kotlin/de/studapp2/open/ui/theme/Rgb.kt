@@ -11,8 +11,8 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * An sRGB colour with channels in 0…1, for the colour-scheme derivation:
- * mixing, WCAG 2.2 contrast and contrast-driven stepping.
+ * An sRGB colour with channels in 0…1, for the colour-scheme derivation and
+ * authors' colours: mixing, WCAG 2.2 contrast and contrast-driven stepping.
  */
 internal data class Rgb(val r: Double, val g: Double, val b: Double) {
 
@@ -39,6 +39,15 @@ internal data class Rgb(val r: Double, val g: Double, val b: Double) {
 
     /** Mix with black. */
     fun darkened(by: Double) = mixed(BLACK, by)
+
+    /** The same hue and saturation with the HSL lightness turned around. */
+    fun withInvertedLightness(): Rgb {
+        // Lightness is the middle of the highest and lowest channel; hue and
+        // saturation stay when all three channels move by the same amount.
+        val shift = 1 - max(r, max(g, b)) - min(r, min(g, b))
+        fun moved(channel: Double) = (channel + shift).coerceIn(0.0, 1.0)
+        return Rgb(moved(r), moved(g), moved(b))
+    }
 
     /** WCAG 2.2 contrast ratio, always ≥ 1. */
     fun contrastRatio(against: Rgb): Double {
@@ -97,7 +106,7 @@ internal data class Rgb(val r: Double, val g: Double, val b: Double) {
         /** From `#RRGGBB` or `RRGGBB`; `null` for anything else. */
         fun parse(value: String?): Rgb? {
             val digits = value?.trim()?.removePrefix("#") ?: return null
-            if (digits.length != 6) return null
+            if (digits.length != 6 || !digits.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }) return null
             return digits.toIntOrNull(16)?.let(::fromHex)
         }
 

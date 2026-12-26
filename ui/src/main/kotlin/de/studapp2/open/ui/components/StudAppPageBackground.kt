@@ -13,7 +13,7 @@ import de.studapp2.open.ui.theme.studAppColors
 
 /**
  * The calm page surface every screen sits on. The brand shows at the edges of
- * blocks and tiles ([studAppAuroraRim]), not behind the content.
+ * blocks and tiles ([StudAppRimSurface]), not behind the content.
  */
 @Composable
 fun StudAppPageBackground(
