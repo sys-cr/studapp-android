@@ -26,6 +26,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +46,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModelTest {
@@ -337,6 +339,68 @@ class ConnectViewModelTest {
         assertEquals(bodyRes, vm.message.value?.bodyRes)
         coVerify { auth.discardSession(site()) }
         coVerify(exactly = 0) { organizations.save(any(), any()) }
+    }
+
+    @Test
+    fun `a site that cannot be stored leads back to the confirmation`() = runTest(dispatcher) {
+        coEvery { organizations.save(any(), any()) } throws IllegalStateException("disk full")
+        val vm = viewModel()
+        pending.offer(ConnectRequest("studip.example.org", code = CODE))
+        advanceUntilIdle()
+
+        vm.connectWithCode()
+        advanceUntilIdle()
+
+        assertEquals(ConnectStep.Confirm(site(), canPair = false), vm.step.value)
+        assertEquals(R.string.connect_error_sign_in_failed, vm.message.value?.bodyRes)
+    }
+
+    @Test
+    fun `an attempt that is stopped does not stay connecting`() = runTest(dispatcher) {
+        coEvery { auth.redeemPairingCode(any(), any()) } throws CancellationException("signed out")
+        val vm = viewModel()
+        pending.offer(ConnectRequest("studip.example.org", code = CODE))
+        advanceUntilIdle()
+
+        vm.connectWithCode()
+        advanceUntilIdle()
+
+        assertEquals(ConnectStep.Confirm(site(), canPair = false), vm.step.value)
+    }
+
+    @Test
+    fun `a session that cannot be stored is said, and opening the app can be tried again`() = runTest(dispatcher) {
+        val vm = viewModel()
+        pending.offer(ConnectRequest("studip.example.org", code = CODE))
+        advanceUntilIdle()
+        vm.connectWithCode()
+        advanceUntilIdle()
+        coEvery { sessions.save(any()) } throws IOException("disk full")
+
+        vm.finish()
+        advanceUntilIdle()
+
+        assertInstanceOf(ConnectStep.Connected::class.java, vm.step.value)
+        assertEquals(R.string.connect_error_generic, vm.message.value?.bodyRes)
+    }
+
+    @Test
+    fun `a retry or giving up that fails leaves a choice`() = runTest(dispatcher) {
+        registration = RegistrationOutcome.Failed
+        coEvery { auth.discardSession(any()) } throws IOException("keystore")
+        val vm = viewModel()
+        signInAndReturn(vm)
+        assertEquals(ConnectStep.RegistrationFailed(site()), vm.step.value)
+
+        registration = RegistrationOutcome.Registered
+        coEvery { organizations.save(any(), any()) } throws IllegalStateException("disk full")
+        vm.retryRegistration()
+        advanceUntilIdle()
+        assertEquals(ConnectStep.RegistrationFailed(site()), vm.step.value)
+
+        vm.abandonRegistration()
+        advanceUntilIdle()
+        assertEquals(ConnectStep.Confirm(site(), canPair = false), vm.step.value)
     }
 
     @Test

@@ -191,6 +191,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   dann als verloren.
 - Geht die Uhr deines Geräts falsch, beendet das deine Anmeldung nicht mehr,
   wenn die Hochschule die Echtheit der App prüft.
+- Scheitert nach einem Verbindungscode das Speichern auf dem Gerät, sagt die App
+  das und lässt dich weitermachen, statt abzustürzen.
 
 ## [1.0.3] – 2026-11-08
 
@@ -581,6 +583,8 @@ project follows [Semantic Versioning](https://semver.org/).
   and your data stays on the device. Until now the sign-in counted as lost.
 - A wrong clock on your device no longer ends your sign-in where the institution
   checks that the app is genuine.
+- If saving on the device fails after a connection code, the app says so and
+  lets you go on instead of crashing.
 
 ### [1.0.3] – 2026-11-08
 

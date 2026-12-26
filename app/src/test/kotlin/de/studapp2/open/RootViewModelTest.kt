@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -133,6 +134,15 @@ class RootViewModelTest {
     fun `the connect screen waits until a lost session is wiped`() = runTest {
         val repository = repoWith(null)
         coEvery { repository.wasDamaged() } returns true
+        assertWaitsForTheWipe(repository)
+    }
+
+    @Test
+    fun `the connect screen waits until a session of an older app version is wiped`() = runTest {
+        assertWaitsForTheWipe(repoWith(session.copy(orgId = "nord")))
+    }
+
+    private suspend fun TestScope.assertWaitsForTheWipe(repository: SessionStateRepository) {
         val wiped = CompletableDeferred<List<String>>()
         val teardown = mockk<TeardownRunner>(relaxed = true) {
             io.mockk.every { start(any(), any()) } returns wiped
