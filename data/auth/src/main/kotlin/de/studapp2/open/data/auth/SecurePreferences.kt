@@ -23,6 +23,8 @@ import kotlinx.coroutines.CancellationException
  * keystore bug the content is unreadable. Crashing on every start would
  * leave only a reinstall, so the file is emptied and [onReset] tells the
  * owner that what was stored is gone (for tokens: the session has ended).
+ * A Keystore that only fails for now changes nothing: the call throws
+ * [KeystoreUnavailableException] and the next one tries again.
  *
  * [ops] holds the file, keystore and old-format side, so migration and
  * recovery are testable without a keystore.
@@ -53,18 +55,21 @@ private fun migrate(name: String, raw: SharedPreferences, onReset: () -> Unit, o
 }
 
 /**
- * Runs [open]; when it fails, logs, reports the reset and returns null so the
- * caller continues with an empty file.
+ * Runs [open]; when the content is lost, logs, reports the reset and returns
+ * null so the caller continues with an empty file.
  */
 // Tink and the keystore throw a zoo of checked and runtime types (AEADBadTag,
-// KeyStoreException, InvalidProtocolBuffer, ProviderException); any of them
-// means the same thing here.
+// KeyStoreException, InvalidProtocolBuffer, ProviderException);
+// [meansContentLost] sorts them.
 @Suppress("TooGenericExceptionCaught")
 private fun <T> recovering(name: String, onReset: () -> Unit, ops: SecureStoreOps, open: () -> T): T? = try {
     open()
 } catch (cancelled: CancellationException) {
     throw cancelled
+} catch (busy: KeystoreUnavailableException) {
+    throw busy
 } catch (unreadable: Exception) {
+    if (!unreadable.meansContentLost()) throw KeystoreUnavailableException(unreadable)
     ops.log("secure store $name unreadable, recreating: ${unreadable::class.simpleName}")
     ops.raw(name).edit().clear().commit()
     onReset()

@@ -63,13 +63,13 @@ class IcalKeyMigrationTest {
     fun `the sealed iCal store keeps keys per org and clears them all`() {
         val file = InMemoryPreferences()
         val ops = SecureStoreOps(raw = { file }, cipher = FakeCipher(), readLegacy = { emptyMap() }, log = {})
-        val store = EncryptedIcalKeyStore { name, onReset -> openSecurePreferences(name, onReset, ops) }
+        val store = EncryptedIcalKeyStore({}) { name, onReset -> openSecurePreferences(name, onReset, ops) }
 
         store.put("org1", "abcd1234")
         store.put("org2", "efgh5678")
 
         assertEquals("abcd1234", store.get("org1"))
-        val reopened = EncryptedIcalKeyStore { name, onReset -> openSecurePreferences(name, onReset, ops) }
+        val reopened = EncryptedIcalKeyStore({}) { name, onReset -> openSecurePreferences(name, onReset, ops) }
         assertEquals("efgh5678", reopened.get("org2"))
         reopened.clear()
         assertEquals(emptyMap<String, Any>(), file.entries)

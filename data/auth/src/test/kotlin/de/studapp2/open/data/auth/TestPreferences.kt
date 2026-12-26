@@ -92,14 +92,22 @@ internal class InMemoryPreferences(initial: Map<String, Any> = emptyMap()) : Sha
 internal class FakeCipher : ValueCipher {
     private var generation: Byte = 1
 
+    /** Thrown by every call while set: the Keystore does not answer for now. */
+    var failure: Exception? = null
+
+    override val keyVersion: Int get() = generation.toInt()
+
     fun loseKey() {
         generation++
     }
 
-    override fun encrypt(plain: ByteArray, aad: ByteArray): ByteArray =
-        byteArrayOf(generation) + digest(aad) + plain.reversedArray()
+    override fun encrypt(plain: ByteArray, aad: ByteArray): ByteArray {
+        failure?.let { throw it }
+        return byteArrayOf(generation) + digest(aad) + plain.reversedArray()
+    }
 
     override fun decrypt(sealed: ByteArray, aad: ByteArray): ByteArray {
+        failure?.let { throw it }
         if (sealed.size < HEADER || sealed[0] != generation) throw GeneralSecurityException("wrong key")
         if (!sealed.copyOfRange(1, HEADER).contentEquals(digest(aad))) throw GeneralSecurityException("wrong aad")
         return sealed.copyOfRange(HEADER, sealed.size).reversedArray()

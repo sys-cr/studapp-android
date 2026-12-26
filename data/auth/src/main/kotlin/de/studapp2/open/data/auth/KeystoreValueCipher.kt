@@ -8,7 +8,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.KeyStore
-import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -18,6 +17,9 @@ import javax.crypto.spec.GCMParameterSpec
 internal interface KeySource {
     fun getOrCreate(): SecretKey
 
+    /** Drops a cached reference; the key itself stays. */
+    fun reload()
+
     fun delete()
 }
 
@@ -26,36 +28,63 @@ internal interface KeySource {
  * gets a fresh IV from the keystore; the output is
  * `version (1 byte) · IV (12 bytes) · ciphertext · tag (16 bytes)`.
  *
- * A key that exists but no longer encrypts (a keystore bug, a vendor
- * lock-screen change) is replaced once. Stores sealed with the old key then
- * fail to open and are recreated empty by [openSecurePreferences] – for tokens
+ * A Keystore that fails for now is asked once more, then the call throws
+ * [KeystoreUnavailableException]; the key stays. A key that is gone for good (a
+ * keystore bug, a vendor lock-screen change) is replaced by [encrypt]. A store
+ * that is open then seals all its values anew ([keyVersion]); one that is not
+ * fails to open and is recreated empty by [openSecurePreferences] – for tokens
  * that ends the session, which is all that can be done without the key.
  */
 internal class KeystoreValueCipher(private val keys: KeySource = AndroidKeystoreKey(KEY_ALIAS)) : ValueCipher {
 
-    override fun encrypt(plain: ByteArray, aad: ByteArray): ByteArray = try {
-        encryptWith(keys.getOrCreate(), plain, aad)
-    } catch (broken: GeneralSecurityException) {
-        replaceKeyAndEncrypt(plain, aad, broken)
-    } catch (broken: ProviderException) {
-        replaceKeyAndEncrypt(plain, aad, broken)
+    @Volatile
+    override var keyVersion = 0
+        private set
+
+    // Whatever [meansContentLost] lets through means that the key is gone.
+    @Suppress("TooGenericExceptionCaught")
+    override fun encrypt(plain: ByteArray, aad: ByteArray): ByteArray {
+        val version = keyVersion
+        return try {
+            withKey { encryptWith(it, plain, aad) }
+        } catch (busy: KeystoreUnavailableException) {
+            throw busy
+        } catch (_: Exception) {
+            replaceKey(version)
+            withKey { encryptWith(it, plain, aad) }
+        }
     }
 
     override fun decrypt(sealed: ByteArray, aad: ByteArray): ByteArray {
         if (sealed.size < HEADER_SIZE || sealed[0] != FORMAT) throw GeneralSecurityException("not a sealed value")
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, keys.getOrCreate(), GCMParameterSpec(TAG_BITS, sealed, 1, IV_SIZE))
-        cipher.updateAAD(aad)
-        return cipher.doFinal(sealed, HEADER_SIZE, sealed.size - HEADER_SIZE)
+        return withKey { key ->
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 1, IV_SIZE))
+            cipher.updateAAD(aad)
+            cipher.doFinal(sealed, HEADER_SIZE, sealed.size - HEADER_SIZE)
+        }
     }
 
-    private fun replaceKeyAndEncrypt(plain: ByteArray, aad: ByteArray, cause: Exception): ByteArray {
+    /** Once per [version]: another store may have replaced the key meanwhile. */
+    @Synchronized
+    private fun replaceKey(version: Int) {
+        if (keyVersion != version) return
         keys.delete()
-        return try {
-            encryptWith(keys.getOrCreate(), plain, aad)
-        } catch (again: GeneralSecurityException) {
-            throw again.apply { addSuppressed(cause) }
-        }
+        keyVersion++
+    }
+
+    private fun <T> withKey(use: (SecretKey) -> T): T = try {
+        attempt(use)
+    } catch (_: KeystoreUnavailableException) {
+        keys.reload()
+        attempt(use)
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun <T> attempt(use: (SecretKey) -> T): T = try {
+        use(keys.getOrCreate())
+    } catch (failure: Exception) {
+        throw if (failure.meansContentLost()) failure else KeystoreUnavailableException(failure)
     }
 
     private fun encryptWith(key: SecretKey, plain: ByteArray, aad: ByteArray): ByteArray {
@@ -87,8 +116,12 @@ internal class AndroidKeystoreKey(private val alias: String) : KeySource {
         cached ?: (keyStore().getKey(alias, null) as SecretKey? ?: generate()).also { cached = it }
     }
 
-    override fun delete() = synchronized(this) {
+    override fun reload() {
         cached = null
+    }
+
+    override fun delete() = synchronized(this) {
+        reload()
         runCatching { keyStore().deleteEntry(alias) }
         Unit
     }

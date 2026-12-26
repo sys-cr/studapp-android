@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 
 /** Opening a secure store: migration from the old format and recovery from a lost key. */
 class SecurePreferencesTest {
@@ -108,6 +109,30 @@ class SecurePreferencesTest {
         // The emptied store works with the new key.
         store.edit().putString("refresh_token", "r2").commit()
         assertEquals("r2", open().getString("refresh_token", null))
+    }
+
+    @Test
+    fun `a keystore that fails for now leaves the store as it is`() {
+        open().edit().putString("refresh_token", "r").commit()
+        cipher.failure = ProviderException("keystore busy")
+
+        assertThrows<KeystoreUnavailableException> { open() }
+
+        cipher.failure = null
+        assertEquals("r", open().getString("refresh_token", null))
+        assertEquals(0, resets)
+    }
+
+    @Test
+    fun `a write after the key was replaced seals the whole store anew`() {
+        val store = open()
+        store.edit().putString("device_id", "d").putString("refresh_token", "r").putString("gone", "x").commit()
+        cipher.loseKey()
+
+        store.edit().putString("refresh_token", "r2").remove("gone").commit()
+
+        assertEquals(mapOf("device_id" to "d", "refresh_token" to "r2"), open().all)
+        assertEquals(0, resets)
     }
 
     @Test

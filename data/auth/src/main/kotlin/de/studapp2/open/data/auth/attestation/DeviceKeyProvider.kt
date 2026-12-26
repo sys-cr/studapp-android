@@ -107,6 +107,8 @@ private val GONE_FOR_GOOD = setOf(KeyStoreException.ERROR_KEY_DOES_NOT_EXIST, Ke
  */
 internal fun GeneralSecurityException.meansKeyGone(): Boolean = when (val reason = cause) {
     null -> this is KeyPermanentlyInvalidatedException || this is UnrecoverableKeyException
-    is KeyStoreException -> reason.numericErrorCode in GONE_FOR_GOOD
+    is KeyStoreException -> reason.meansKeyGone()
     else -> false
 }
+
+internal fun KeyStoreException.meansKeyGone(): Boolean = numericErrorCode in GONE_FOR_GOOD
