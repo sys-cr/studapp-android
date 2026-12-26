@@ -17,13 +17,18 @@ object BlubberMediaPolicy {
 
     /** Whether [url] may be fetched for an institution served from [allowedHost]. */
     fun isLoadable(url: String, allowedHost: String): Boolean {
-        if (allowedHost.isBlank()) return false
-        val uri = runCatching { URI(url) }.getOrNull() ?: return false
-        if (uri.scheme?.lowercase() != "https") return false
-        if (uri.userInfo != null) return false
-        val host = uri.host?.lowercase() ?: return false
-        return host == allowedHost.lowercase()
+        val uri = webAddress(url)?.takeIf { allowedHost.isNotBlank() } ?: return false
+        return uri.scheme.lowercase() == "https" && uri.host.lowercase() == allowedHost.lowercase()
     }
+
+    /**
+     * Whether a tap may hand [url] to the browser: complete web addresses only.
+     * Any other scheme would let a message open another app.
+     */
+    fun isOpenable(url: String): Boolean = webAddress(url) != null
+
+    private fun webAddress(url: String): URI? = runCatching { URI(url) }.getOrNull()
+        ?.takeIf { it.scheme?.lowercase() in WEB_SCHEMES && it.host != null && it.userInfo == null }
 
     /**
      * Source of every image in a message body, in order, at most
@@ -38,6 +43,8 @@ object BlubberMediaPolicy {
         }
         return urls.toList()
     }
+
+    private val WEB_SCHEMES = setOf("https", "http")
 
     // Tag and value both stop at `<`/`>`: unbounded `[^>]*` and `[^"]+` let every
     // never-closed `<img` rescan the rest of the body – quadratic in its length.

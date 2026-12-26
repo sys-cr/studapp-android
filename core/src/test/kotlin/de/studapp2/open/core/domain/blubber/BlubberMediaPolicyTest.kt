@@ -31,6 +31,22 @@ class BlubberMediaPolicyTest {
     }
 
     @Test
+    fun `only complete web addresses open outside the app`() {
+        assertTrue(BlubberMediaPolicy.isOpenable("https://pictures.example.org/pic.png"))
+        assertTrue(BlubberMediaPolicy.isOpenable("http://pictures.example.org/pic.png"))
+        val others = listOf(
+            "tel:0123",
+            "intent://scan/#Intent;scheme=zxing;end",
+            "content://de.example/private",
+            "javascript:alert(1)",
+            "/sendfile.php?file_id=1",
+            "https://user:secret@example.org/pic.png",
+            "https:",
+        )
+        others.forEach { assertFalse(BlubberMediaPolicy.isOpenable(it), it) }
+    }
+
+    @Test
     fun `a message shows at most four pictures`() {
         val html = (1..6).joinToString("") { """<p><img src="https://$host/$it.png"></p>""" }
         assertEquals(BlubberMediaPolicy.MAX_IMAGES_PER_MESSAGE, BlubberMediaPolicy.imageSources(html).size)

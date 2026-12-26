@@ -44,8 +44,9 @@ import de.studapp2.open.ui.theme.studAppColors
  * @property isLoadable Whether the app may fetch it: only pictures on the
  *   institution's own host are. One from anywhere else would tell a third
  *   party that, and when, someone read the message.
+ * @property isOpenable Whether a tap may open the address outside the app.
  */
-data class BlubberImageSource(val url: String, val isLoadable: Boolean)
+data class BlubberImageSource(val url: String, val isLoadable: Boolean, val isOpenable: Boolean)
 
 /**
  * Localised wording of the picture tiles.
@@ -91,9 +92,10 @@ private fun BlubberImageTile(image: BlubberImageSource, labels: BlubberImageLabe
             .clip(shape)
             .background(colors.backgroundSecondary)
             .border(1.dp, colors.onBackground.copy(alpha = HAIRLINE_ALPHA), shape)
-            .clickable(onClick = onOpen)
+            .clickable(enabled = image.isOpenable, onClick = onOpen)
             .clearAndSetSemantics {
                 contentDescription = labels.image
+                if (!image.isOpenable) return@clearAndSetSemantics
                 role = Role.Button
                 onClick(label = labels.open) {
                     onOpen()
@@ -130,7 +132,7 @@ private fun BlubberImageTile(image: BlubberImageSource, labels: BlubberImageLabe
                     modifier = Modifier.size(GLYPH_SIZE.dp),
                 )
                 Text(
-                    text = labels.external,
+                    text = if (image.isOpenable) labels.external else labels.image,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onSurfaceVariant,
