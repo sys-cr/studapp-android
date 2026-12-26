@@ -146,6 +146,37 @@ class BlubberNewChatViewModelTest {
     }
 
     @Test
+    fun `a chat finished after the form was closed is not opened by the next one`() = runTest {
+        coEvery { conversations.startPrivateChat(any(), ORG) } returns
+            BlubberStartResult.Created(mockk<BlubberThread>())
+        val viewModel = viewModel()
+        viewModel.toggle(person("a"))
+        viewModel.onMessageChange("Hallo")
+        viewModel.start()
+        viewModel.onClosed()
+        advanceUntilIdle()
+
+        viewModel.onOpened()
+
+        assertEquals(BlubberNewChatUiState(), viewModel.state.value)
+    }
+
+    @Test
+    fun `a chat finished while the form is open again is opened`() = runTest {
+        val thread = mockk<BlubberThread>()
+        coEvery { conversations.startPrivateChat(any(), ORG) } returns BlubberStartResult.Created(thread)
+        val viewModel = viewModel()
+        viewModel.toggle(person("a"))
+        viewModel.onMessageChange("Hallo")
+        viewModel.start()
+        viewModel.onClosed()
+        viewModel.onOpened()
+        advanceUntilIdle()
+
+        assertEquals(thread, viewModel.state.value.created)
+    }
+
+    @Test
     fun `a chat left unfinished comes back with what is final already`() = runTest {
         coEvery { conversations.unfinishedChat(ORG) } returns unfinished
         val attempts = mutableListOf<BlubberPrivateChatDraft>()
@@ -188,6 +219,50 @@ class BlubberNewChatViewModelTest {
         coVerify { conversations.discardUnfinishedChat(ORG) }
     }
 
+    @Test
+    fun `discarding a chat Stud IP has already asks first`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.requestDiscard()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.confirmsDiscard)
+        coVerify(exactly = 0) { conversations.discardUnfinishedChat(ORG) }
+
+        viewModel.cancelDiscard()
+        assertFalse(viewModel.state.value.confirmsDiscard)
+        assertEquals("Hallo", viewModel.state.value.message)
+    }
+
+    @Test
+    fun `discarding a chat whose answer got lost asks first`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished.copy(
+            threadId = null,
+            invited = false,
+            creation = BlubberChatCreation("Hallo", emptySet()),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.requestDiscard()
+
+        assertTrue(viewModel.state.value.confirmsDiscard)
+    }
+
+    @Test
+    fun `discarding a chat that does not exist yet needs no question`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished.copy(threadId = null, invited = false)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.requestDiscard()
+        advanceUntilIdle()
+
+        assertEquals(BlubberNewChatUiState(), viewModel.state.value)
+        coVerify { conversations.discardUnfinishedChat(ORG) }
+    }
+
     private val unfinished = BlubberPrivateChatDraft(
         threadId = "t1",
         invited = true,
@@ -199,7 +274,7 @@ class BlubberNewChatViewModelTest {
         conversationService = conversations,
         userRepository = users,
         orgId = ORG,
-    )
+    ).apply { onOpened() }
 
     private fun person(id: String) = UserProfile(
         id = id,

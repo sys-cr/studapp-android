@@ -85,6 +85,9 @@
     <string name="blubber_new_chat_footer">The chat is created with the first message.</string>
     <string name="blubber_new_chat_retry_hint">This chat is not finished yet. The attempt continues where it stopped; no second chat is created.</string>
     <string name="blubber_new_chat_discard">Discard draft</string>
+    <string name="blubber_new_chat_discard_title">Discard draft?</string>
+    <string name="blubber_new_chat_discard_message">The chat may already exist in Stud.IP. It then stays there, only the draft in the app is deleted.</string>
+    <string name="blubber_new_chat_discard_confirm">Discard</string>
 
     <string name="blubber_participants_title">Participants</string>
     <string name="blubber_participants_you">You</string>

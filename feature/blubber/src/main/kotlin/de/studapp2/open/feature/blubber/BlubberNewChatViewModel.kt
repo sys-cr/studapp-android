@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
  * @property resumable Whether a previous attempt stopped halfway and continues on retry.
  * @property invited Whether the chosen people are invited; the API cannot take anyone out again.
  * @property messageFixed Whether the server may hold the first message already.
- * @property created The finished chat, once it exists.
+ * @property confirmsDiscard Whether the user is being asked about discarding: a chat Stud.IP already has stays there.
+ * @property created The finished chat, once it exists and the form is open to lead to it.
  */
 data class BlubberNewChatUiState(
     val chosen: List<UserProfile> = emptyList(),
@@ -40,6 +41,7 @@ data class BlubberNewChatUiState(
     val resumable: Boolean = false,
     val invited: Boolean = false,
     val messageFixed: Boolean = false,
+    val confirmsDiscard: Boolean = false,
     val created: BlubberThread? = null,
 ) {
     /** Whether the selection is final: an attempt is using it, or the people are invited. */
@@ -67,9 +69,25 @@ class BlubberNewChatViewModel(
 
     private var draft: BlubberPrivateChatDraft? = null
     private var searchJob: Job? = null
+    private var isOpen = false
 
     init {
         viewModelScope.launch { resume() }
+    }
+
+    /** The form shows; a chat finished from now on is opened. */
+    fun onOpened() {
+        isOpen = true
+    }
+
+    /**
+     * The form is gone. A running attempt goes on, but its chat is not opened
+     * any more: it is in the list, and the next form starts empty.
+     */
+    fun onClosed() {
+        isOpen = false
+        if (_state.value.created != null) consumeCreated()
+        cancelDiscard()
     }
 
     /** Shows the chat an earlier attempt left unfinished, unless a new one is already being written. */
@@ -161,7 +179,11 @@ class BlubberNewChatViewModel(
             when (val result = conversationService.startPrivateChat(attempt, orgId)) {
                 is BlubberStartResult.Created -> {
                     draft = null
-                    _state.value = _state.value.copy(isSending = false, created = result.thread)
+                    if (isOpen) {
+                        _state.value = _state.value.copy(isSending = false, created = result.thread)
+                    } else {
+                        consumeCreated()
+                    }
                 }
                 is BlubberStartResult.Incomplete -> {
                     draft = result.draft
@@ -169,6 +191,17 @@ class BlubberNewChatViewModel(
                 }
             }
         }
+    }
+
+    /** Gives up on an unfinished chat, after asking when Stud.IP may have it already. */
+    fun requestDiscard() {
+        if (_state.value.isSending) return
+        if (_state.value.messageFixed) _state.value = _state.value.copy(confirmsDiscard = true) else discard()
+    }
+
+    /** Keeps the unfinished chat after all. */
+    fun cancelDiscard() {
+        _state.value = _state.value.copy(confirmsDiscard = false)
     }
 
     /** Gives up on an unfinished chat and starts with an empty form. */
@@ -180,7 +213,7 @@ class BlubberNewChatViewModel(
         viewModelScope.launch { conversationService.discardUnfinishedChat(orgId) }
     }
 
-    /** The finished chat has been opened: the next one starts with an empty form. */
+    /** The finished chat has been opened or needs no opening: the next one starts with an empty form. */
     fun consumeCreated() {
         searchJob?.cancel()
         _state.value = BlubberNewChatUiState()
