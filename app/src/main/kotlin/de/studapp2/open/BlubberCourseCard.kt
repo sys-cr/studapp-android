@@ -21,6 +21,7 @@ import de.studapp2.open.core.repository.BlubberThreadRepository
 import de.studapp2.open.core.repository.HiddenAuthorRepository
 import de.studapp2.open.core.repository.OrganizationRepository
 import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.core.repository.readerId
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.blubber.BlubberSyncService
 import de.studapp2.open.ui.components.StudAppIconTileSource
@@ -86,7 +87,7 @@ internal class BlubberCourseCardViewModel(
                 _state.value = BlubberCourseCardState()
                 return@launch
             }
-            val me = suspendCatching { userRepository.fetchProfile(orgId) }.getOrNull()?.id.orEmpty()
+            val me = suspendCatching { userRepository.readerId(orgId) }.getOrNull().orEmpty()
             // People the user hid on this device count neither as unread nor as preview.
             val hidden = suspendCatching { hiddenAuthors.all(orgId) }.getOrDefault(emptyList())
                 .mapTo(mutableSetOf()) { it.authorId }

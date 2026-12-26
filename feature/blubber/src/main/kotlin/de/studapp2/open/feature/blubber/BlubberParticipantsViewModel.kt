@@ -8,19 +8,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.UserProfile
 import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.core.repository.readerId
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.blubber.BlubberConversationService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * Who takes part in a private chat.
  *
  * @property people Everyone in the chat, by name.
- * @property currentUserId Who is reading, so their own entry is marked.
+ * @property currentUserId Who is reading, so their own entry is marked; empty while unknown, and then nobody can leave.
  * @property failed Whether the last change was refused.
  * @property left Whether the user has left the chat.
  */
@@ -55,14 +57,15 @@ class BlubberParticipantsViewModel(
     /** Reads the participants. */
     fun load() {
         viewModelScope.launch {
-            val me = userRepository.fetchProfile(orgId)?.id.orEmpty()
+            val me = userRepository.readerId(orgId).orEmpty()
             val people = suspendCatching { conversationService.participants(threadId, orgId) }
-                .getOrDefault(emptyList())
-            _state.value = BlubberParticipantsUiState(people = people, currentUserId = me)
+                .getOrNull()
+            _state.update { it.copy(people = people ?: it.people, currentUserId = me) }
         }
     }
 
     private var searchJob: Job? = null
+    private var isChanging = false
 
     /**
      * Searches people to invite; below three characters nothing is sent. Typing
@@ -87,11 +90,11 @@ class BlubberParticipantsViewModel(
 
     /** Invites one more person into the chat. */
     fun invite(user: UserProfile) {
-        viewModelScope.launch {
+        change {
             val added = suspendCatching { conversationService.addParticipants(listOf(user.id), threadId) }
             if (added.isFailure) {
-                _state.value = _state.value.copy(failed = true)
-                return@launch
+                _state.update { it.copy(failed = true) }
+                return@change
             }
             _candidates.value = emptyList()
             load()
@@ -100,15 +103,29 @@ class BlubberParticipantsViewModel(
 
     /** The user has seen that the last change was refused. */
     fun acknowledgeFailure() {
-        _state.value = _state.value.copy(failed = false)
+        _state.update { it.copy(failed = false) }
     }
 
     /** Leaves the chat and drops it locally. */
     fun leave() {
-        viewModelScope.launch {
-            val userId = _state.value.currentUserId
+        val userId = _state.value.currentUserId
+        if (userId.isEmpty()) return
+        change {
             val done = suspendCatching { conversationService.leave(threadId, orgId, userId) }
-            _state.value = _state.value.copy(left = done.isSuccess, failed = done.isFailure)
+            _state.update { it.copy(left = done.isSuccess, failed = done.isFailure) }
+        }
+    }
+
+    /** One change at a time: a second tap while one runs does nothing. */
+    private fun change(block: suspend () -> Unit) {
+        if (isChanging) return
+        isChanging = true
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                isChanging = false
+            }
         }
     }
 

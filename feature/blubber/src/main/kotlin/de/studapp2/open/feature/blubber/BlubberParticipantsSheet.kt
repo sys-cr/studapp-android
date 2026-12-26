@@ -117,7 +117,7 @@ internal fun BlubberParticipantsSheet(
                 },
             )
             BlubberFormSection(header = null, footer = stringResource(R.string.blubber_participants_leave_footer)) {
-                BlubberLeaveRow(onClick = { confirmLeave = true })
+                BlubberLeaveRow(enabled = state.currentUserId.isNotEmpty(), onClick = { confirmLeave = true })
             }
         }
     }
@@ -163,12 +163,12 @@ private fun BlubberInviteSection(
 }
 
 @Composable
-private fun BlubberLeaveRow(onClick: () -> Unit) {
-    val danger = studAppColors().dangerOnSurface
+private fun BlubberLeaveRow(enabled: Boolean, onClick: () -> Unit) {
+    val danger = with(studAppColors()) { if (enabled) dangerOnSurface else onSurfaceVariant }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .defaultMinSize(minHeight = HitTarget.minimum)
             .padding(horizontal = Spacing.l, vertical = Spacing.m),
         verticalAlignment = Alignment.CenterVertically,

@@ -204,6 +204,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   geschrieben hast.
 - Ein Chat, zu dem du in Stud.IP nicht mehr gehörst, verschwindet mitsamt seinen
   Nachrichten vom Gerät.
+- Blubber erkennt dich auch ohne Netz: Eigene Nachrichten stehen auf der
+  richtigen Seite, und du kannst dich nicht mehr selbst ausblenden. „Chat
+  verlassen“ und Einladen wirken bei doppeltem Tippen nur einmal.
 
 ## [1.0.3] – 2026-11-08
 
@@ -606,6 +609,9 @@ project follows [Semantic Versioning](https://semver.org/).
   wait too. They arrive in the order you wrote them.
 - A chat you no longer belong to in Stud.IP disappears from the device with its
   messages.
+- Blubber recognises you without a network too: your own messages stand on the
+  right side, and you can no longer hide yourself. "Leave chat" and inviting
+  take effect only once on a double tap.
 
 ### [1.0.3] – 2026-11-08
 

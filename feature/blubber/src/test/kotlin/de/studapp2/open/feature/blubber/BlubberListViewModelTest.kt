@@ -55,6 +55,7 @@ class BlubberListViewModelTest {
         coEvery { syncService.newestVisibleComment(any(), any(), any()) } returns null
         coEvery { comments.window(any(), any(), any(), any()) } returns emptyList()
         coEvery { hiddenAuthors.all(any()) } returns emptyList()
+        coEvery { users.storedProfile(any()) } returns null
         coEvery { users.fetchProfile(any(), any()) } returns null
     }
 

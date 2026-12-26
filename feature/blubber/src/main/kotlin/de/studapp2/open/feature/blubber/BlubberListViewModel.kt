@@ -15,6 +15,7 @@ import de.studapp2.open.core.repository.CourseRepository
 import de.studapp2.open.core.repository.HiddenAuthorRepository
 import de.studapp2.open.core.repository.OrganizationRepository
 import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.core.repository.readerId
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.blubber.BlubberSyncOutcome
 import de.studapp2.open.data.sync.blubber.BlubberSyncService
@@ -120,7 +121,7 @@ class BlubberListViewModel(
                 return@launch
             }
             if (organization != null) intervals = BlubberPollIntervals.of(organization)
-            currentUserId = userRepository.fetchProfile(orgId)?.id.orEmpty()
+            currentUserId = userRepository.readerId(orgId).orEmpty()
             load()
             if (sync(full = true)) openingDue = false
             poll()

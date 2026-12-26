@@ -23,6 +23,7 @@ import de.studapp2.open.core.domain.blubber.BlubberCapability
 import de.studapp2.open.core.repository.HiddenAuthorRepository
 import de.studapp2.open.core.repository.OrganizationRepository
 import de.studapp2.open.core.repository.UserRepository
+import de.studapp2.open.core.repository.readerId
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.blubber.BlubberSyncService
 import de.studapp2.open.ui.components.SectionHeadingGap
@@ -81,7 +82,7 @@ internal class BlubberHomeViewModel(
                 _state.value = BlubberHomeState(available = false)
                 return@launch
             }
-            val me = suspendCatching { userRepository.fetchProfile(orgId) }.getOrNull()?.id.orEmpty()
+            val me = suspendCatching { userRepository.readerId(orgId) }.getOrNull().orEmpty()
             val hidden = suspendCatching { hiddenAuthors.all(orgId) }.getOrDefault(emptyList())
                 .mapTo(mutableSetOf()) { it.authorId }
             _state.value = BlubberHomeState(
