@@ -53,6 +53,7 @@ import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import java.text.DateFormat
+import java.time.Instant
 import java.util.Date
 import java.util.Locale
 
@@ -319,11 +320,15 @@ fun HiddenPeopleScreen(
     }
 }
 
+/** The day [person] was hidden, in the language of the device. */
+internal fun hiddenSince(person: HiddenAuthor): String =
+    DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date.from(Instant.ofEpochSecond(person.hiddenAt)))
+
 @Composable
 private fun HiddenPersonRow(person: HiddenAuthor, onUnhide: (String) -> Unit) {
     val colors = studAppColors()
     val name = person.name.ifBlank { stringResource(R.string.settings_hidden_people_unnamed) }
-    val since = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(person.hiddenAt))
+    val since = hiddenSince(person)
     val showAgain = stringResource(R.string.settings_hidden_people_show_a11y, name)
     Row(
         Modifier.fillMaxWidth().heightIn(min = HitTarget.minimum).padding(vertical = Spacing.xs),

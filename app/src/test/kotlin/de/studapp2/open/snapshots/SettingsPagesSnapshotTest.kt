@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 private const val TALL_PHONE = "w393dp-h1750dp-normal-long-notround-any-440dpi-keyshidden-nonav"
 
 /** Hidden on 1 Dec 2026, 09:00 UTC. */
-private const val HIDDEN_AT = 1_796_115_600_000L
+private const val HIDDEN_AT = 1_796_115_600L
 
 /**
  * Reference renders of the settings root in full and of its pages, to compare

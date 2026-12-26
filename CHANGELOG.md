@@ -213,6 +213,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   geschrieben hat.
 - Tippen auf ein Bild in einer Blubber-Nachricht öffnet nur noch Webadressen.
   Eine Nachricht kann darüber keine andere App mehr starten.
+- Unter „Ausgeblendete Personen“ steht das richtige Datum statt eines Tages im
+  Januar 1970.
 
 ## [1.0.3] – 2026-11-08
 
@@ -623,6 +625,8 @@ project follows [Semantic Versioning](https://semver.org/).
   only under the name of the person who wrote it.
 - Tapping a picture in a Blubber message opens web addresses only. A message can
   no longer start another app that way.
+- The list of hidden people shows the correct date instead of a day in January
+  1970.
 
 ### [1.0.3] – 2026-11-08
 
