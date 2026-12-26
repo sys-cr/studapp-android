@@ -48,6 +48,7 @@
     <string name="course_massmail_sending">Rundmail wird gesendet …</string>
     <string name="course_send_error_not_lecturer">Diese Aktion ist nur für Lehrende der Veranstaltung verfügbar.</string>
     <string name="course_send_error_rate_limited">Zu viele Sendungen in kurzer Zeit. Bitte warte einen Moment und versuche es erneut.</string>
+    <string name="course_send_error_unconfirmed">Stud.IP hat nicht geantwortet. Dein Text ist vielleicht trotzdem angekommen. Wenn du ihn noch einmal sendest, sieht die App zuerst in deinen gesendeten Nachrichten oder in den Ankündigungen nach, ob er schon da ist.</string>
     <string name="course_send_error_network">Senden fehlgeschlagen. Bitte prüfe deine Verbindung und versuche es erneut.</string>
     <string name="course_cancel">Abbrechen</string>
     <string name="course_send_success">Gesendet.</string>

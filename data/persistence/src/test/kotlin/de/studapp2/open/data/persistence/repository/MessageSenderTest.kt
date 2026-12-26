@@ -4,6 +4,7 @@
 
 package de.studapp2.open.data.persistence.repository
 
+import de.studapp2.open.core.domain.MessageSendResult
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.persistence.dao.MessageDao
 import de.studapp2.open.data.persistence.entity.MessageEntity
@@ -95,10 +96,10 @@ class MessageSenderTest {
         }
         val client = JsonApiClient("https://x.local", tokenProvider = { "t" }, httpClient = http)
 
-        val ok = MessageRepositoryImpl(mockk(relaxed = true), client)
+        val result = MessageRepositoryImpl(mockk(relaxed = true), client)
             .sendMessage(listOf("u1", "u2", "u1"), "Hi", "Body")
 
-        org.junit.jupiter.api.Assertions.assertTrue(ok)
+        org.junit.jupiter.api.Assertions.assertEquals(MessageSendResult.Sent, result)
         val body = postedBody!!
         org.junit.jupiter.api.Assertions.assertTrue(body.contains("\"id\":\"u1\""), body)
         org.junit.jupiter.api.Assertions.assertTrue(body.contains("\"id\":\"u2\""), body)

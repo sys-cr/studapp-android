@@ -6,6 +6,7 @@ package de.studapp2.open.core.repository
 
 import de.studapp2.open.core.domain.LecturerSendResult
 import de.studapp2.open.core.domain.Message
+import de.studapp2.open.core.domain.MessageSendResult
 import kotlinx.coroutines.flow.Flow
 
 /** Read/sync contract for Stud.IP messages, mirroring the iOS MessageRepository. */
@@ -48,13 +49,10 @@ interface MessageRepository {
     suspend fun markAllRead(orgId: String)
 
     /**
-     * Sends a message to a single recipient (`POST /messages`). Used for replies.
-     * Returns true on success. Throws are caught and surfaced as false.
+     * Sends one message to [recipientIds] (`POST /messages`). Never throws; a
+     * message whose answer was lost is not sent twice, see [MessageSendResult].
      */
-    suspend fun sendMessage(recipientId: String, subject: String, body: String): Boolean
-
-    /** Sends one message to multiple recipients (multi-recipient composer). */
-    suspend fun sendMessage(recipientIds: List<String>, subject: String, body: String): Boolean
+    suspend fun sendMessage(recipientIds: List<String>, subject: String, body: String): MessageSendResult
 
     /**
      * Lecturer Rundmail: collects every member of [courseId] via the paginated

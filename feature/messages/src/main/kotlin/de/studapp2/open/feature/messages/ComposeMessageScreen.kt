@@ -147,7 +147,7 @@ fun ComposeMessageContent(
             onKeep = { confirmDiscard = false },
         )
     }
-    if (sendState == SendState.Error) SendErrorDialog(onDismiss = callbacks.onDismissError)
+    SendProblemDialog(sendState, onDismiss = callbacks.onDismissError)
 }
 
 private fun ComposeKind.titleRes(): Int = when (this) {
@@ -244,13 +244,18 @@ private fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
     )
 }
 
-/** "Senden fehlgeschlagen" alert; OK returns to the draft. */
+/** Says that the message was not sent, or that nobody knows whether it was; OK returns to the draft. */
 @Composable
-private fun SendErrorDialog(onDismiss: () -> Unit) {
+private fun SendProblemDialog(sendState: SendState, onDismiss: () -> Unit) {
+    val (title, message) = when (sendState) {
+        SendState.Idle, SendState.Sending -> return
+        SendState.Error -> R.string.compose_error_title to R.string.compose_error_message
+        SendState.Unconfirmed -> R.string.compose_unconfirmed_title to R.string.compose_unconfirmed_message
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.compose_error_title)) },
-        text = { Text(stringResource(R.string.compose_error_message)) },
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(message)) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.compose_error_ok)) } },
     )
 }

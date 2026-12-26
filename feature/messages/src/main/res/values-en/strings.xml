@@ -57,6 +57,8 @@
     <string name="compose_body_a11y">Message body</string>
     <string name="compose_error_title">Sending failed</string>
     <string name="compose_error_message">Sending failed. Please try again.</string>
+    <string name="compose_unconfirmed_title">Sending not confirmed</string>
+    <string name="compose_unconfirmed_message">Stud.IP did not answer. Your message may have arrived all the same. When you send it again, the app first looks for it in your sent messages.</string>
     <string name="compose_error_ok">OK</string>
     <string name="compose_discard_title">Discard draft?</string>
     <string name="compose_discard_confirm">Discard</string>

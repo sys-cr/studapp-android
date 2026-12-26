@@ -209,7 +209,8 @@ class FileRepositoryImpl(
                 openStream = document::open,
             )
         }.getOrDefault(false)
-        if (ok) suspendCatching { syncFolder(folderId, courseId, orgId) }
+        // Also after a failure: when only the answer was lost, the file shows up in its folder.
+        suspendCatching { syncFolder(folderId, courseId, orgId) }
         ok
     }
 
