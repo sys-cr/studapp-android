@@ -26,9 +26,11 @@ import java.net.URLEncoder
 class CatalogueRepositoryImpl(private val jsonApiClient: JsonApiClient) : CatalogueRepository {
 
     override suspend fun semesters(orgId: String): List<Semester> = suspendCatching {
-        jsonApiClient.fetchList("/semesters") { res ->
-            res.toSemesterEntity(orgId)?.toDomain()
-        }.filter { it.visible }
+        // Paged, the oldest first: the current semester may be on a later page.
+        val all = mutableListOf<Semester>()
+        jsonApiClient.paginate("/semesters") { res -> res.toSemesterEntity(orgId)?.toDomain() }
+            .collect { all.addAll(it) }
+        all.filter { it.visible }
     }.getOrDefault(emptyList())
 
     override suspend fun searchCourses(query: String, orgId: String, semesterId: String?): List<Course> {
