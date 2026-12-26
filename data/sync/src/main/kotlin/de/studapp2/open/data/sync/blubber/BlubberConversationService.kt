@@ -44,6 +44,9 @@ sealed interface BlubberStartResult {
      * @property status HTTP status of the failed step, null without an answer.
      */
     data class Incomplete(val draft: BlubberPrivateChatDraft, val status: Int?) : BlubberStartResult
+
+    /** The draft was removed meanwhile, with the Blubber tile: there is nothing to continue. */
+    data object Removed : BlubberStartResult
 }
 
 /**
@@ -76,20 +79,21 @@ class BlubberConversationService(
         val attempt = Attempt(draft, orgId)
         return try {
             val thread = attempt.run()
-            if (thread == null) attempt.incomplete(null) else BlubberStartResult.Created(thread)
+            if (thread == null) attempt.unfinished(null) else BlubberStartResult.Created(thread)
         } catch (error: JsonApiException) {
-            attempt.incomplete(error.httpStatus)
+            attempt.unfinished(error.httpStatus)
         } catch (_: IOException) {
             // Offline: keep the progress so the next attempt resumes it.
-            attempt.incomplete(null)
+            attempt.unfinished(null)
         } catch (_: DraftRemovedException) {
-            attempt.incomplete(null)
+            BlubberStartResult.Removed
         }
     }
 
     /** One attempt; [draft] always holds what is done so far, whichever step fails. */
     private inner class Attempt(private var draft: BlubberPrivateChatDraft, private val orgId: String) {
-        fun incomplete(status: Int?) = BlubberStartResult.Incomplete(draft, status)
+        suspend fun unfinished(status: Int?): BlubberStartResult =
+            if (isRemoved()) BlubberStartResult.Removed else BlubberStartResult.Incomplete(draft, status)
 
         /** Null when the channel could not be read back. */
         suspend fun run(): BlubberThread? {
@@ -119,8 +123,10 @@ class BlubberConversationService(
         }
 
         private suspend fun stopIfRemoved() {
-            if (draftRepository.load(orgId) == null) throw DraftRemovedException()
+            if (isRemoved()) throw DraftRemovedException()
         }
+
+        private suspend fun isRemoved() = draftRepository.load(orgId) == null
 
         private suspend fun requestThread(): String? {
             val unanswered = draft.creation

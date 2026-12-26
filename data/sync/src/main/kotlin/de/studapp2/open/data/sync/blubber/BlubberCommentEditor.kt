@@ -8,12 +8,15 @@ import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.repository.BlubberCommentRepository
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.jsonapi.JsonApiClient
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Edits and deletes the user's own messages. The local row changes first so
- * the timeline reacts at once; if the server refuses, the previous row comes
- * back and the caller is told.
+ * the timeline reacts at once; if the server refuses, or the caller goes away
+ * before it answered, the previous row comes back. What the server took all the
+ * same arrives with the next sync.
  */
 class BlubberCommentEditor(
     private val client: JsonApiClient,
@@ -23,7 +26,7 @@ class BlubberCommentEditor(
     /** Replaces the text of [comment]; false when the server refused. */
     suspend fun edit(comment: BlubberComment, content: String): Boolean {
         commentRepository.upsertAll(listOf(applying(content, comment, now())))
-        val sent = suspendCatching {
+        return restoringUnlessSent(comment) {
             client.patchAttributeValues(
                 path = "/blubber-comments/${comment.id}",
                 type = "blubber-comments",
@@ -31,16 +34,23 @@ class BlubberCommentEditor(
                 attributes = mapOf("content" to JsonPrimitive(content)),
             )
         }
-        if (sent.isFailure) commentRepository.upsertAll(listOf(comment))
-        return sent.isSuccess
     }
 
     /** Removes [comment]; false when the server refused and the message reappears. */
     suspend fun delete(comment: BlubberComment): Boolean {
         commentRepository.delete(setOf(comment.id), comment.orgId)
-        val sent = suspendCatching { client.delete("/blubber-comments/${comment.id}") }
-        if (sent.isFailure) commentRepository.upsertAll(listOf(comment))
-        return sent.isSuccess
+        return restoringUnlessSent(comment) { client.delete("/blubber-comments/${comment.id}") }
+    }
+
+    /** Runs [request]; true when it went through, otherwise [previous] is stored again. */
+    private suspend fun restoringUnlessSent(previous: BlubberComment, request: suspend () -> Unit): Boolean {
+        var sent = false
+        try {
+            sent = suspendCatching { request() }.isSuccess
+        } finally {
+            if (!sent) withContext(NonCancellable) { commentRepository.upsertAll(listOf(previous)) }
+        }
+        return sent
     }
 
     /**

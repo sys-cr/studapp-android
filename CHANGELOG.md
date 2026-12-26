@@ -246,6 +246,11 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Wert in einer Antwort bringt sie nicht mehr zum Absturz.
 - Verlangt die Hochschule den Echtheitsnachweis und fehlt er bei der Anmeldung
   im Browser, sagt die App das, statt zu einem neuen Versuch zu raten.
+- Eine Blubber-Nachricht, die du verwirfst, während sie gesendet wird, taucht
+  nicht wieder auf. Verlässt du den Chat, bevor das Ändern oder Löschen einer
+  Nachricht beantwortet ist, zeigt die App wieder den Stand auf dem Server.
+- Wer die Chat-Kachel entfernt, während ein neuer Chat angelegt wird, bekommt
+  ihn nicht mehr zum Fortsetzen angeboten.
 
 ## [1.0.3] – 2026-11-08
 
@@ -685,6 +690,11 @@ project follows [Semantic Versioning](https://semver.org/).
   value in an answer no longer makes it crash.
 - When the institution requires the authenticity check and the sign-in in the
   browser came without it, the app says so instead of suggesting another try.
+- A Blubber message you discard while it is being sent does not come back. When
+  you leave the chat before the edit or deletion of a message is answered, the
+  app shows what the server holds again.
+- Removing the chat tile while a new chat is being created no longer offers that
+  chat to be continued.
 
 ### [1.0.3] – 2026-11-08
 

@@ -25,33 +25,39 @@ internal const val START = 1_750_000_000L
 internal const val ORG = "org"
 internal const val THREAD = "t1"
 
+/** Like the Room store: rows belong to a site, and what only the device knows about a channel stays. */
 internal class FakeThreadRepository : BlubberThreadRepository {
     val threads = mutableMapOf<String, BlubberThread>()
     val states = mutableMapOf<String, BlubberChannelSyncState>()
     var reconciled = 0
 
-    override fun observeThreads(orgId: String): Flow<List<BlubberThread>> = flowOf(threads.values.toList())
+    override fun observeThreads(orgId: String): Flow<List<BlubberThread>> = flowOf(ofOrg(orgId))
 
     override suspend fun upsertAll(threads: List<BlubberThread>) {
-        threads.forEach { this.threads[it.id] = it }
+        threads.forEach { fresh ->
+            val visitedAt = (this.threads[fresh.id] ?: fresh).localVisitedAt
+            this.threads[fresh.id] = fresh.copy(localVisitedAt = visitedAt)
+        }
     }
 
     override suspend fun reconcileAll(threads: List<BlubberThread>, orgId: String) {
         reconciled++
-        this.threads.clear()
-        threads.forEach { this.threads[it.id] = it }
+        upsertAll(threads)
+        ofOrg(orgId).filter { stored -> threads.none { it.id == stored.id } }
+            .forEach { delete(it.id, orgId) }
     }
 
-    override suspend fun find(id: String, orgId: String): BlubberThread? = threads[id]
+    private fun ofOrg(orgId: String) = threads.values.filter { it.orgId == orgId }
 
-    override suspend fun all(orgId: String): List<BlubberThread> = threads.values.toList()
+    override suspend fun find(id: String, orgId: String): BlubberThread? = ofOrg(orgId).firstOrNull { it.id == id }
 
-    override suspend fun threadForCourse(courseId: String, orgId: String): BlubberThread? = threads.values.firstOrNull {
-        it.contextId == courseId
-    }
+    override suspend fun all(orgId: String): List<BlubberThread> = ofOrg(orgId)
+
+    override suspend fun threadForCourse(courseId: String, orgId: String): BlubberThread? =
+        ofOrg(orgId).firstOrNull { it.contextId == courseId }
 
     override suspend fun setLocalVisitedAt(visitedAt: Long, id: String, orgId: String) {
-        threads[id]?.let { threads[id] = it.copy(localVisitedAt = visitedAt) }
+        find(id, orgId)?.let { threads[id] = it.copy(localVisitedAt = visitedAt) }
     }
 
     override suspend fun syncState(id: String, orgId: String): BlubberChannelSyncState? = states[id]
@@ -61,14 +67,12 @@ internal class FakeThreadRepository : BlubberThreadRepository {
     }
 
     override suspend fun delete(id: String, orgId: String) {
+        find(id, orgId) ?: return
         threads.remove(id)
         states.remove(id)
     }
 
-    override suspend fun deleteAll(orgId: String) {
-        threads.clear()
-        states.clear()
-    }
+    override suspend fun deleteAll(orgId: String) = ofOrg(orgId).forEach { delete(it.id, orgId) }
 }
 
 internal class FakeCommentRepository : BlubberCommentRepository {
@@ -79,7 +83,7 @@ internal class FakeCommentRepository : BlubberCommentRepository {
     }
 
     override suspend fun delete(ids: Set<String>, orgId: String) {
-        ids.forEach { stored.remove(it) }
+        stored.values.removeAll { it.orgId == orgId && it.id in ids }
     }
 
     override suspend fun window(threadId: String, orgId: String, before: Long?, limit: Int): List<BlubberComment> {
@@ -88,16 +92,18 @@ internal class FakeCommentRepository : BlubberCommentRepository {
     }
 
     override suspend fun all(threadId: String, orgId: String): List<BlubberComment> = stored.values.filter {
-        it.threadId == threadId
+        it.orgId == orgId && it.threadId == threadId
     }.sortedByTimeline()
 
     override suspend fun count(threadId: String, orgId: String): Int = all(threadId, orgId).size
 
     override suspend fun deleteAllInThread(threadId: String, orgId: String) {
-        stored.values.filter { it.threadId == threadId }.forEach { stored.remove(it.id) }
+        stored.values.removeAll { it.orgId == orgId && it.threadId == threadId }
     }
 
-    override suspend fun deleteAll(orgId: String) = stored.clear()
+    override suspend fun deleteAll(orgId: String) {
+        stored.values.removeAll { it.orgId == orgId }
+    }
 }
 
 internal class FakeOutboxRepository : BlubberOutboxRepository {
@@ -107,17 +113,22 @@ internal class FakeOutboxRepository : BlubberOutboxRepository {
         items[item.id] = item
     }
 
-    override suspend fun all(orgId: String): List<BlubberOutboxItem> = items.values.sortedBy { it.createdAt }
+    override suspend fun update(item: BlubberOutboxItem): Boolean = items.replace(item.id, item) != null
+
+    override suspend fun all(orgId: String): List<BlubberOutboxItem> = items.values
+        .filter { it.orgId == orgId }.sortedBy { it.createdAt }
 
     override suspend fun allInThread(threadId: String, orgId: String): List<BlubberOutboxItem> = all(orgId).filter {
         it.threadId == threadId
     }
 
     override suspend fun remove(id: String, orgId: String) {
-        items.remove(id)
+        if (items[id]?.orgId == orgId) items.remove(id)
     }
 
-    override suspend fun deleteAll(orgId: String) = items.clear()
+    override suspend fun deleteAll(orgId: String) {
+        items.values.removeAll { it.orgId == orgId }
+    }
 }
 
 /** A `blubber-comments` resource as the server would send it. */
