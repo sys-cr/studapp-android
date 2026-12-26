@@ -9,6 +9,7 @@ import de.studapp2.open.core.repository.AppPreferences
 import de.studapp2.open.core.repository.SessionStateRepository
 import de.studapp2.open.data.net.tlsFloorSocketFactory
 import de.studapp2.open.di.appModule
+import de.studapp2.open.feature.files.clearInterruptedDownloads
 import de.studapp2.open.files.followDocumentRoots
 import de.studapp2.open.news.NewsSyncScheduler
 import de.studapp2.open.ui.components.blubber.installHardenedImageLoader
@@ -42,6 +43,8 @@ class StudApp2Application : Application() {
         NewsSyncScheduler.schedule(this)
         // The search index of earlier versions held titles nothing read; it goes.
         processScope.launch(Dispatchers.IO) { RetiredSearchIndex.delete(this@StudApp2Application) }
+        val startedAt = System.currentTimeMillis()
+        processScope.launch(Dispatchers.IO) { clearInterruptedDownloads(this@StudApp2Application, startedAt) }
         // Applies the Stud.IP profile language while the person follows it.
         val follower = AppLanguageFollower(get<AppPreferences>(), PlatformAppLocales(this))
         processScope.launch { follower.run() }

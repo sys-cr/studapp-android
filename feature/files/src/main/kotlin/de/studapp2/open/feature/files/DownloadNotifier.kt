@@ -28,7 +28,7 @@ internal class DownloadNotifier(private val context: Context) {
 
     /** Shows the ongoing progress entry for [name]. */
     fun started(fileId: String, name: String) {
-        post(fileId, android.R.drawable.stat_sys_download, R.string.files_download_notif_loading) {
+        post(notificationId(fileId), android.R.drawable.stat_sys_download, R.string.files_download_notif_loading) {
             setContentTitle(name)
                 .setProgress(0, 0, true)
                 .setOngoing(true)
@@ -47,7 +47,7 @@ internal class DownloadNotifier(private val context: Context) {
             open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        post(fileId, android.R.drawable.stat_sys_download_done, R.string.files_download_notif_saved) {
+        post(notificationId(fileId), android.R.drawable.stat_sys_download_done, R.string.files_download_notif_saved) {
             setContentTitle(name)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
@@ -55,8 +55,18 @@ internal class DownloadNotifier(private val context: Context) {
     }
 
     /** Replaces the progress entry with an error for [name]. */
-    fun failed(fileId: String, name: String) {
-        post(fileId, android.R.drawable.stat_notify_error, R.string.files_download_notif_failed) {
+    fun failed(fileId: String, name: String) = failed(notificationId(fileId), name)
+
+    /** Turns the progress entries posted before [startedAt] into errors: their downloads ended with the process. */
+    fun failInterrupted(startedAt: Long) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.activeNotifications
+            .filter { it.notification.channelId == CHANNEL_ID && it.isOngoing && it.postTime < startedAt }
+            .forEach { failed(it.id, it.notification.extras.getString(NotificationCompat.EXTRA_TITLE).orEmpty()) }
+    }
+
+    private fun failed(id: Int, name: String) {
+        post(id, android.R.drawable.stat_notify_error, R.string.files_download_notif_failed) {
             setContentTitle(name)
                 .setAutoCancel(true)
         }
@@ -73,7 +83,7 @@ internal class DownloadNotifier(private val context: Context) {
      * instead of the name.
      */
     private fun post(
-        fileId: String,
+        id: Int,
         @DrawableRes icon: Int,
         @StringRes status: Int,
         configure: NotificationCompat.Builder.() -> NotificationCompat.Builder,
@@ -97,7 +107,7 @@ internal class DownloadNotifier(private val context: Context) {
             .configure()
             .build()
         try {
-            manager.notify(notificationId(fileId), notification)
+            manager.notify(id, notification)
         } catch (ignored: SecurityException) {
             // POST_NOTIFICATIONS not granted at runtime → snackbar only.
         }
