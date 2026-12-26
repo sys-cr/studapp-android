@@ -15,6 +15,9 @@ internal class FakeDeviceKeyProvider : DeviceKeyProvider {
     val chain = listOf(byteArrayOf(1, 2, 3), byteArrayOf(4, 5))
     val challenges = mutableListOf<ByteArray>()
     var failCreate = false
+
+    /** Thrown by [sign]: the Keystore cannot use the key right now. */
+    var signFailure: Exception? = null
     private val keys = linkedMapOf<String, KeyPair>()
     private var created = 0
 
@@ -31,6 +34,7 @@ internal class FakeDeviceKeyProvider : DeviceKeyProvider {
     }
 
     override fun sign(alias: String, message: ByteArray): ByteArray? {
+        signFailure?.let { throw it }
         val key = keys[alias]?.private ?: return null
         return Signature.getInstance("SHA256withECDSA").run {
             initSign(key)

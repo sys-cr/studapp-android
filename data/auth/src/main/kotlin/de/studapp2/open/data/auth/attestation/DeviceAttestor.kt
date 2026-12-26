@@ -44,8 +44,9 @@ interface KnownDeviceKeys {
  *   `device_proof_*` fields; a site in `observe` mode that has no key of the
  *   device yet gets an attestation instead.
  *
- * A site without the block gets nothing. When the Keystore fails, the request
- * goes out without a proof and the site decides.
+ * A site without the block gets nothing. When no attestation can be made, the
+ * request goes out without a proof and the site decides. A key that only fails
+ * to sign for now stays in use; under `enforce` the refresh then waits.
  *
  * Every attestation makes a key of its own. The key the site knows stays in use
  * until a sign-in with another one is stored, so neither a failed attempt nor
@@ -106,33 +107,52 @@ class DeviceAttestor(
         return AttestationFields.NONE
     }
 
-    /** The signature of a refresh with the site's key, or under `observe` a new key. */
+    /**
+     * The signature of a refresh with the site's key, or under `observe` a new
+     * key. Null when the key cannot sign right now but the site insists on the
+     * signature: the refresh has to wait, as the site would end the sign-in.
+     */
     suspend fun refreshFields(
         orgId: String,
         clientId: String,
         refreshToken: String,
         attestation: OrganizationAttestation?,
-    ): AttestationFields {
+    ): AttestationFields? {
         attestation ?: return AttestationFields.NONE
-        val key = known.deviceKey(orgId)
-        if (key != null) {
-            val time = now() / MILLIS_PER_SECOND
-            val signature = runCatching { keys.sign(key, message(clientId, refreshToken, time)) }.getOrNull()
-            if (signature != null) {
-                return AttestationFields(
-                    listOf(
-                        "device_proof_format" to FORMAT,
-                        "device_proof_time" to time.toString(),
-                        "device_proof" to encode(signature),
-                    ),
-                    newKey = null,
-                )
-            }
-            Log.i(TAG, "device key unusable, dropped")
+        val key = known.deviceKey(orgId) ?: return withoutKey(orgId, attestation)
+        val time = now() / MILLIS_PER_SECOND
+        val signature = try {
+            keys.sign(key, message(clientId, refreshToken, time))
+        } catch (e: GeneralSecurityException) {
+            return unsigned(e, attestation)
+        } catch (e: ProviderException) {
+            return unsigned(e, attestation)
+        } catch (e: IllegalStateException) {
+            return unsigned(e, attestation)
+        }
+        if (signature == null) {
+            Log.i(TAG, "device key gone, dropped")
             known.saveDeviceKey(orgId, null)
             keys.delete(key)
+            return withoutKey(orgId, attestation)
         }
-        return if (attestation.isObserve) attestationFields(orgId, attestation) else AttestationFields.NONE
+        return AttestationFields(
+            listOf(
+                "device_proof_format" to FORMAT,
+                "device_proof_time" to time.toString(),
+                "device_proof" to encode(signature),
+            ),
+            newKey = null,
+        )
+    }
+
+    private suspend fun withoutKey(orgId: String, attestation: OrganizationAttestation): AttestationFields =
+        if (attestation.isObserve) attestationFields(orgId, attestation) else AttestationFields.NONE
+
+    /** The key stays; a site that only observes takes the refresh without a proof. */
+    private fun unsigned(e: Exception, attestation: OrganizationAttestation): AttestationFields? {
+        Log.i(TAG, "device key fails for now: ${e::class.simpleName}")
+        return if (attestation.isObserve) AttestationFields.NONE else null
     }
 
     /**

@@ -4,9 +4,12 @@
 
 package de.studapp2.open.data.auth.attestation
 
+import android.security.KeyStoreException
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.util.Log
 import de.studapp2.open.core.domain.OrganizationAttestation
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.runTest
@@ -21,8 +24,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
+import java.security.InvalidKeyException
 import java.security.MessageDigest
+import java.security.ProviderException
 import java.security.Signature
+import java.security.SignatureException
+import java.security.UnrecoverableKeyException
 
 /** The app's proof for sites with the app check (app-connect contract `attestation.md`). */
 class DeviceAttestorTest {
@@ -93,7 +100,7 @@ class DeviceAttestorTest {
     fun `a refresh is signed with the site's key`() = runTest {
         val key = connect()
 
-        val fields = attestor().refreshFields(ORG, "7", "rt", enforce)
+        val fields = checkNotNull(attestor().refreshFields(ORG, "7", "rt", enforce))
 
         assertNull(fields.newKey)
         assertEquals(listOf("device_proof_format", "device_proof_time", "device_proof"), fields.fields.map { it.first })
@@ -107,7 +114,7 @@ class DeviceAttestorTest {
 
     @Test
     fun `without a key a refresh attests under observe only`() = runTest {
-        assertNotNull(attestor().refreshFields(ORG, "7", "rt", observe).newKey)
+        assertNotNull(attestor().refreshFields(ORG, "7", "rt", observe)?.newKey)
         assertEquals(AttestationFields.NONE, attestor().refreshFields(ORG, "7", "rt", enforce))
     }
 
@@ -118,6 +125,44 @@ class DeviceAttestorTest {
 
         assertEquals(AttestationFields.NONE, attestor().refreshFields(ORG, "7", "rt", enforce))
         assertNull(known.deviceKey(ORG))
+    }
+
+    @Test
+    fun `a key that fails for now stays, and a refresh waits only where the proof is a must`() = runTest {
+        val key = connect()
+        fetched.clear()
+        listOf(InvalidKeyException("busy"), ProviderException("busy"), IllegalStateException("busy")).forEach {
+            keys.signFailure = it
+
+            assertNull(attestor().refreshFields(ORG, "7", "rt", enforce))
+            assertEquals(AttestationFields.NONE, attestor().refreshFields(ORG, "7", "rt", observe))
+        }
+
+        assertEquals(key, known.deviceKey(ORG))
+        assertEquals(listOf(key), keys.aliases(ORG))
+        assertTrue(fetched.isEmpty(), "no new key while the old one is only busy")
+        keys.signFailure = null
+        assertEquals("device_proof", attestor().refreshFields(ORG, "7", "rt", enforce)?.fields?.last()?.first)
+    }
+
+    @Test
+    fun `only a missing, invalidated or corrupted key is gone for good`() {
+        fun keystore(code: Int) = mockk<KeyStoreException> { every { numericErrorCode } returns code }
+        val gone = listOf(
+            KeyPermanentlyInvalidatedException(),
+            UnrecoverableKeyException("invalidated"),
+            InvalidKeyException("x", keystore(KeyStoreException.ERROR_KEY_DOES_NOT_EXIST)),
+            InvalidKeyException("x", keystore(KeyStoreException.ERROR_KEY_CORRUPTED)),
+        )
+        val passing = listOf(
+            InvalidKeyException("x", keystore(KeyStoreException.ERROR_KEYSTORE_FAILURE)),
+            InvalidKeyException("x"),
+            SignatureException("x"),
+            InvalidKeyException("x", IllegalStateException()),
+        )
+
+        gone.forEach { assertTrue(it.meansKeyGone(), "$it") }
+        passing.forEach { assertFalse(it.meansKeyGone(), "$it") }
     }
 
     @Test

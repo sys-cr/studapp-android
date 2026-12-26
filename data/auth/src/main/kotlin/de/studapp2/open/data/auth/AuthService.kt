@@ -693,7 +693,11 @@ class AuthService internal constructor(
         // added under `observe`.
         val org = storedOrganization(orgId)
         val revocationUrl = tokenStorage.getRevocationUrl(orgId) ?: org?.oauth2RevocationUrl
-        val proof = attestor?.refreshFields(orgId, clientId, refreshToken, org?.attestation) ?: AttestationFields.NONE
+        val proof = when (val attestor = attestor) {
+            null -> AttestationFields.NONE
+            // No signature for now: like without a network, a later refresh may work.
+            else -> attestor.refreshFields(orgId, clientId, refreshToken, org?.attestation) ?: return null
+        }
         return settling(proof, orgId) {
             val result = refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
             // The generation check and the write share [storeMutex] with sign-out, so
