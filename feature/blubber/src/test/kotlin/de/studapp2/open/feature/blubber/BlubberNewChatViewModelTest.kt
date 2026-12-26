@@ -5,6 +5,7 @@
 package de.studapp2.open.feature.blubber
 
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.domain.blubber.BlubberChatCreation
 import de.studapp2.open.core.domain.blubber.BlubberChatPerson
 import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
@@ -110,6 +111,22 @@ class BlubberNewChatViewModelTest {
         assertEquals("Hallo", viewModel.state.value.message)
         assertTrue(viewModel.state.value.invited)
         assertTrue(viewModel.canStart())
+    }
+
+    @Test
+    fun `the first message is final once the server may hold it`() = runTest {
+        val open = unfinished.copy(threadId = null, invited = false)
+        val requested = open.copy(creation = BlubberChatCreation("Hallo", emptySet()))
+        val expected = mapOf(open to "Anders", requested to "Hallo", open.copy(threadId = "t1") to "Hallo")
+        expected.forEach { (draft, message) ->
+            coEvery { conversations.unfinishedChat(ORG) } returns draft
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.onMessageChange("Anders")
+
+            assertEquals(message, viewModel.state.value.message)
+        }
     }
 
     @Test

@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  * @property isSending Whether an attempt is running.
  * @property resumable Whether a previous attempt stopped halfway and continues on retry.
  * @property invited Whether the chosen people are invited; the API cannot take anyone out again.
- * @property messageSent Whether the first message went out; only reading the chat back is left.
+ * @property messageFixed Whether the server may hold the first message already.
  * @property created The finished chat, once it exists.
  */
 data class BlubberNewChatUiState(
@@ -39,14 +39,14 @@ data class BlubberNewChatUiState(
     val isSending: Boolean = false,
     val resumable: Boolean = false,
     val invited: Boolean = false,
-    val messageSent: Boolean = false,
+    val messageFixed: Boolean = false,
     val created: BlubberThread? = null,
 ) {
     /** Whether the selection is final: an attempt is using it, or the people are invited. */
     val peopleLocked: Boolean get() = isSending || invited
 
-    /** Whether the first message is final: an attempt is using it, or it went out. */
-    val messageLocked: Boolean get() = isSending || messageSent
+    /** Whether the first message is final: an attempt is using it, or the server may hold it. */
+    val messageLocked: Boolean get() = isSending || messageFixed
 }
 
 /**
@@ -98,7 +98,7 @@ class BlubberNewChatViewModel(
         isSending = false,
         resumable = true,
         invited = draft.invited,
-        messageSent = draft.sent,
+        messageFixed = draft.messageFixed,
     )
 
     /** Searches people to chat with; below three characters nothing is sent. */

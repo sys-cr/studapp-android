@@ -136,7 +136,9 @@ class BlubberFaultToleranceTest {
 
         val result = assertSurvives(fault) { service.startPrivateChat(draft, ORG) }
 
-        val kept = draft.copy(creation = BlubberChatCreation("Hallo", knownThreadIds = setOf(THREAD)))
+        // Kept unless the server certainly created nothing.
+        val creation = BlubberChatCreation("Hallo", knownThreadIds = setOf(THREAD)).takeUnless { fault in NOT_CREATED }
+        val kept = draft.copy(creation = creation)
         assertEquals(BlubberStartResult.Incomplete(kept, fault.status?.takeIf { it >= 400 }), result)
         assertEquals(before, snapshot())
     }
@@ -235,3 +237,11 @@ class BlubberFaultToleranceTest {
 }
 
 private val LENA = BlubberChatPerson("u2", "Lena Testfeld")
+
+/** The faults after which the server certainly holds no new channel. */
+private val NOT_CREATED = setOf(
+    TransportFault.OFFLINE,
+    TransportFault.TLS_FAILURE,
+    TransportFault.HUGE_RETRY_AFTER_429,
+    TransportFault.UNAUTHORIZED_401,
+)

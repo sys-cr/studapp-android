@@ -45,3 +45,12 @@ data class BlubberComment(
  * the list.
  */
 fun List<BlubberComment>.sortedByTimeline(): List<BlubberComment> = sortedWith(compareBy({ it.mkdate }, { it.id }))
+
+/** Whether this is a message with [text], as typed or as rendered; the server may change the white space. */
+fun BlubberComment.holdsText(text: String): Boolean {
+    val needle = normaliseSpaces(text)
+    return normaliseSpaces(contentRaw) == needle || normaliseSpaces(bodyPlain) == needle
+}
+
+internal fun normaliseSpaces(text: String): String =
+    text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")

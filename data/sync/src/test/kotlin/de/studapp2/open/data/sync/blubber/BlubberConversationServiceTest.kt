@@ -17,18 +17,20 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class BlubberConversationServiceTest {
     private val client = mockk<JsonApiClient>(relaxed = true)
@@ -42,7 +44,6 @@ class BlubberConversationServiceTest {
     fun setUp() {
         coEvery { client.currentUserId() } returns ME
         coEvery { client.fetchOne<BlubberThread>(any(), any()) } returns mockk(relaxed = true)
-        coEvery { client.patchForResource<BlubberComment>(any(), any(), any(), any(), any()) } returns null
         givenPost { null }
     }
 
@@ -99,24 +100,55 @@ class BlubberConversationServiceTest {
     }
 
     @Test
-    fun `a text changed before the retry replaces the one that arrived`() = runTest {
+    fun `an own message with another text is not taken for the first one`() = runTest {
         givenCreation { THREAD }
         givenPost { throw SocketTimeoutException("timeout") }
         val first = service.startPrivateChat(draft, ORG) as BlubberStartResult.Incomplete
-        givenMessages(commentResource("c1", START, ME, "Hallo"))
+        givenMessages(commentResource("c1", START, ME, "Bis morgen"))
+        givenPost { null }
 
-        service.startPrivateChat(first.draft.copy(message = "Hallo zusammen"), ORG)
+        assertTrue(service.startPrivateChat(first.draft, ORG) is BlubberStartResult.Created)
 
-        coVerify(exactly = 1) { client.postForResource<BlubberComment>(COMMENTS, any(), any()) }
-        coVerify {
-            client.patchForResource<BlubberComment>(
-                "/blubber-comments/c1",
-                any(),
-                "c1",
-                mapOf("content" to JsonPrimitive("Hallo zusammen")),
-                any(),
-            )
+        coVerify(exactly = 2) { client.postForResource<BlubberComment>(COMMENTS, any(), any()) }
+        coVerify(exactly = 0) { client.patchForResource<BlubberComment>(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the text stays open while the server certainly has no chat`() = runTest {
+        val certain = listOf(
+            UnknownHostException("studip.example.org"),
+            ConnectException("refused"),
+            JsonApiException(403, emptyList()),
+        )
+        certain.forEach { failure ->
+            givenCreation { throw failure }
+            val result = service.startPrivateChat(draft, ORG) as BlubberStartResult.Incomplete
+            assertFalse(result.draft.messageFixed, "fixed after $failure")
+            assertEquals(result.draft, service.unfinishedChat(ORG))
         }
+    }
+
+    @Test
+    fun `the text is final once the server may have the chat`() = runTest {
+        listOf(SocketTimeoutException("timeout"), JsonApiException(502, emptyList())).forEach { failure ->
+            givenCreation { throw failure }
+            val result = service.startPrivateChat(draft, ORG) as BlubberStartResult.Incomplete
+            assertTrue(result.draft.messageFixed, "open after $failure")
+            assertEquals(true, service.unfinishedChat(ORG)?.messageFixed)
+        }
+    }
+
+    @Test
+    fun `a later refusal does not undo an earlier request without an answer`() = runTest {
+        givenCreation { throw SocketTimeoutException("timeout") }
+        val first = service.startPrivateChat(draft, ORG) as BlubberStartResult.Incomplete
+        givenOwnChats()
+        givenCreation { throw UnknownHostException("studip.example.org") }
+
+        val second = service.startPrivateChat(first.draft, ORG) as BlubberStartResult.Incomplete
+
+        assertEquals(first.draft, second.draft)
+        assertTrue(second.draft.messageFixed)
     }
 
     @Test
@@ -126,8 +158,7 @@ class BlubberConversationServiceTest {
         givenOwnChats(chatResource(THREAD))
         givenMessages()
 
-        // The text may change before the retry; the chat was requested with the old one.
-        val retry = service.startPrivateChat(first.draft.copy(message = "Hallo zusammen"), ORG)
+        val retry = service.startPrivateChat(first.draft, ORG)
 
         assertTrue(retry is BlubberStartResult.Created)
         coVerify(exactly = 1) { client.postForResource<String>("/blubber-threads", any(), any()) }
