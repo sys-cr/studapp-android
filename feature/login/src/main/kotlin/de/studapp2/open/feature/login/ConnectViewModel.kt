@@ -230,18 +230,37 @@ class ConnectViewModel(
         val code = pendingCode?.takeIf { it.siteId == org.id } ?: return
         _message.value = null
         _step.value = ConnectStep.Connecting(org)
-        viewModelScope.launch {
-            try {
+        connecting(org) {
+            suspendCatching {
                 val confirmedNotice = authGateway.redeemPairingCode(org, code.value)
                 pendingCode = null
                 connected(org, confirmedNotice)
-            } catch (e: PairingException) {
-                if (e.failure in CODE_SPENT) pendingCode = null
-                _message.value = pairingMessage(e.failure)
-                _step.value = ConnectStep.Confirm(org, canPair = pendingCode != null)
-            } catch (e: AccessRefusedException) {
-                accessRefused(org, e.refusal)
+            }.onFailure { failure ->
+                if (failure is PairingException && failure.failure in CODE_SPENT) pendingCode = null
+                connectFailed(org, failure)
             }
+        }
+    }
+
+    /**
+     * Runs [attempt] on [org]. Stopped from outside, by a sign-out still under
+     * way, it leads back to the confirmation instead of connecting for ever.
+     */
+    private fun connecting(org: Organization, attempt: suspend () -> Unit) {
+        viewModelScope.launch { attempt() }.invokeOnCompletion { stopped ->
+            if (stopped != null && _step.value is ConnectStep.Connecting) {
+                _step.value = ConnectStep.Confirm(org, canPair = false)
+            }
+        }
+    }
+
+    /** Back to the confirmation with the reason; a code that is not spent stays usable. */
+    private suspend fun connectFailed(org: Organization, failure: Throwable) {
+        if (failure is AccessRefusedException) return accessRefused(org, failure.refusal)
+        _step.value = ConnectStep.Confirm(org, canPair = pendingCode != null)
+        _message.value = when (failure) {
+            is PairingException -> pairingMessage(failure.failure)
+            else -> failed(signInErrorRes(failure))
         }
     }
 
@@ -282,19 +301,14 @@ class ConnectViewModel(
             return
         }
         pendingCode = null
-        viewModelScope.launch {
+        connecting(org) {
             suspendCatching {
                 authGateway.completeAuthorization(org, resultIntent)
                 setAuthorizing(null)
                 register(org)
             }.onFailure { failure ->
                 setAuthorizing(null)
-                if (failure is AccessRefusedException) {
-                    accessRefused(org, failure.refusal)
-                } else {
-                    _step.value = ConnectStep.Confirm(org, canPair = false)
-                    _message.value = ConnectMessage(R.string.connect_error_title, signInErrorRes(failure))
-                }
+                connectFailed(org, failure)
             }
         }
     }
@@ -317,7 +331,7 @@ class ConnectViewModel(
      */
     private suspend fun accessRefused(org: Organization, refusal: AccessRefusal) {
         pendingCode = null
-        authGateway.discardSession(org)
+        discardSession(org)
         _step.value = ConnectStep.Address()
         _message.value = when (refusal) {
             AccessRefusal.BLOCKED ->
@@ -334,20 +348,28 @@ class ConnectViewModel(
     /** Tries the registration once more. */
     fun retryRegistration() {
         val failed = _step.value as? ConnectStep.RegistrationFailed ?: return
-        viewModelScope.launch { register(failed.organization) }
+        val org = failed.organization
+        connecting(org) {
+            suspendCatching { register(org) }.onFailure { _step.value = ConnectStep.RegistrationFailed(org) }
+        }
+    }
+
+    /** Tokens that cannot be dropped now belong to no session; the next start drops them. */
+    private suspend fun discardSession(org: Organization) {
+        suspendCatching { authGateway.discardSession(org) }
     }
 
     /** Another site or the address entry instead of a retry: the sign-in that waited for it ends. */
     private fun dropFailedRegistration() {
         val failed = _step.value as? ConnectStep.RegistrationFailed ?: return
-        discardJob = viewModelScope.launch { authGateway.discardSession(failed.organization) }
+        discardJob = viewModelScope.launch { discardSession(failed.organization) }
     }
 
     /** Gives up after a failed registration: the tokens are dropped, nothing stays connected. */
     fun abandonRegistration() {
         val failed = _step.value as? ConnectStep.RegistrationFailed ?: return
         viewModelScope.launch {
-            authGateway.discardSession(failed.organization)
+            discardSession(failed.organization)
             _step.value = ConnectStep.Confirm(failed.organization, canPair = false)
         }
     }
@@ -367,16 +389,17 @@ class ConnectViewModel(
             // Should storing it fail, the notice is only asked for again.
             connected.confirmedNotice?.let { suspendCatching { confirmNotice(org.id, it) } }
             val seconds = now() / MILLIS_PER_SECOND
-            sessionRepository.save(
-                SessionState(
-                    orgId = org.id,
-                    subClaim = null,
-                    loggedInAt = seconds,
-                    lastForegroundAt = seconds,
-                    jsonApiBaseUrl = org.jsonApiBaseUrl,
-                    orgDisplayName = org.displayName,
-                ),
+            val session = SessionState(
+                orgId = org.id,
+                subClaim = null,
+                loggedInAt = seconds,
+                lastForegroundAt = seconds,
+                jsonApiBaseUrl = org.jsonApiBaseUrl,
+                orgDisplayName = org.displayName,
             )
+            _message.value = null
+            suspendCatching { sessionRepository.save(session) }
+                .onFailure { _message.value = failed(R.string.connect_error_generic) }
         }
     }
 

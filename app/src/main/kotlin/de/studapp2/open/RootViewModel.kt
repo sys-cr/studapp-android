@@ -68,7 +68,7 @@ class RootViewModel(
     /** Whether the database is known to open or not; no screen may read it before. */
     private val storeChecked = MutableStateFlow(storeHealth == null)
 
-    /** False until the start knows of no lost session whose data is still being wiped. */
+    /** False until the start knows of no lost or retired session whose data is still being wiped. */
     private val leftoversGone = MutableStateFlow(false)
 
     val route: StateFlow<AppRoute> = combine(
@@ -80,12 +80,11 @@ class RootViewModel(
         when {
             !checked -> AppRoute.Loading
             recovery != null -> AppRoute.StoreUnavailable(recovery)
-            // The wipe would take a sign-in started meanwhile with it.
-            session == null && !clean -> AppRoute.Loading
-            // A session of an older app version is retired at start (see init);
-            // it never opens the shell.
-            session == null || session.isLegacy() -> AppRoute.LoggedOut
-            else -> AppRoute.LoggedIn(session)
+            session != null && !session.isLegacy() -> AppRoute.LoggedIn(session)
+            // The wipe would take a sign-in started meanwhile with it. A session
+            // of an older app version is retired at start (see init); it never
+            // opens the shell.
+            else -> if (clean) AppRoute.LoggedOut else AppRoute.Loading
         }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppRoute.Loading)
@@ -133,12 +132,17 @@ class RootViewModel(
                 leftoversGone.value = true
                 return@launch
             }
-            if (session == null) suspendCatching { wipeLostSession() }
+            suspendCatching {
+                when {
+                    session == null -> wipeLostSession()
+                    session.isLegacy() -> retire(session)
+                }
+            }
             leftoversGone.value = true
             when {
                 // Quit in the middle of a sign-in.
                 session == null -> suspendCatching { authService.discardUnfinishedSignIns() }
-                session.isLegacy() -> retire(session)
+                session.isLegacy() -> Unit
                 // Once per start: the connected site's discovery, in the
                 // background (If-None-Match; a failure keeps the stored snapshot).
                 else -> suspendCatching { organizations.refreshOrganizations() }
@@ -169,9 +173,9 @@ class RootViewModel(
      * the connect screen offers its host, so the user confirms the site and
      * connects anew.
      */
-    private fun retire(session: SessionState) {
+    private suspend fun retire(session: SessionState) {
         SiteIds.fromUrl(session.jsonApiBaseUrl)?.let(SiteIds::toRequest)?.let(pendingConnect::suggest)
-        teardown.start(session.orgId, TeardownReason.SignOut)
+        teardown.start(session.orgId, TeardownReason.SignOut).join()
     }
 
     /**

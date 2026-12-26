@@ -210,7 +210,7 @@ fun ConnectContent(state: ConnectUiState, actions: ConnectActions, modifier: Mod
                         is ConnectStep.Confirm -> ConfirmStep(step.organization, step.canPair, state.message, actions)
                         is ConnectStep.Connecting -> ConfirmStep(step.organization, false, null, actions, busy = true)
                         is ConnectStep.RegistrationFailed -> RegistrationFailedStep(step, actions)
-                        is ConnectStep.Connected -> ConnectedStep(step, actions)
+                        is ConnectStep.Connected -> ConnectedStep(step, state.message, actions)
                     }
                 }
             }
@@ -588,7 +588,7 @@ private fun RegistrationFailedStep(step: ConnectStep.RegistrationFailed, actions
 }
 
 @Composable
-private fun ConnectedStep(step: ConnectStep.Connected, actions: ConnectActions) {
+private fun ConnectedStep(step: ConnectStep.Connected, message: ConnectMessage?, actions: ConnectActions) {
     val colors = studAppColors()
     Icon(
         Icons.Default.CheckCircle,
@@ -610,6 +610,7 @@ private fun ConnectedStep(step: ConnectStep.Connected, actions: ConnectActions) 
         style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant,
     )
+    message?.let { ErrorLine(stringResource(it.bodyRes), title = stringResource(it.titleRes)) }
     StudAppPrimaryButton(
         text = stringResource(R.string.connect_open_app),
         onClick = actions.onFinish,
