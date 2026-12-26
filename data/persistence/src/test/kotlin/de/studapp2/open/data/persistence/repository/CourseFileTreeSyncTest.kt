@@ -5,6 +5,7 @@
 package de.studapp2.open.data.persistence.repository
 
 import de.studapp2.open.core.repository.FileTreeSyncSession
+import de.studapp2.open.core.repository.PERSONAL_FILES_COURSE_ID
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.persistence.dao.FileDao
 import de.studapp2.open.data.persistence.entity.FileRefEntity
@@ -68,6 +69,7 @@ class CourseFileTreeSyncTest {
         val engine = MockEngine { request ->
             requests += request
             val body = when {
+                request.url.encodedPath.endsWith("/users/me") -> """{"data":{"id":"u1","type":"users"}}"""
                 request.url.encodedPath.endsWith("/folders") -> folders
                 request.url.encodedPath.endsWith("/file-refs") -> fileRefs
                 else -> """{"data":[],"links":{"next":null}}"""
@@ -161,5 +163,16 @@ class CourseFileTreeSyncTest {
             folderSlot.captured.map { it.parentFolderId },
             "only the course's top folder is a root",
         )
+    }
+
+    @Test
+    fun `opening the personal files keeps their nesting`() = runTest {
+        val dao = mockk<FileDao>(relaxed = true)
+        val folderSlot = slot<List<FolderEntity>>()
+        coEvery { dao.reconcileCourseFolders(PERSONAL_FILES_COURSE_ID, "org", capture(folderSlot)) } returns Unit
+
+        FileRepositoryImpl(dao, client(), FileTreeSyncSession()).syncUserRoot("org")
+
+        assertEquals(listOf(null, "top", "slides"), folderSlot.captured.map { it.parentFolderId })
     }
 }

@@ -169,10 +169,11 @@ class FileRepositoryImpl(
         // synthetic PERSONAL_FILES_COURSE_ID so the course-scoped browser reuses
         // the same tree drill-down + file-ref logic.
         val userId = jsonApiClient.currentUserId() ?: throw IOException("user id not resolved")
+        // The answer holds every depth, as in [syncCourseRoot].
         val fresh = fetchAll("/users/$userId/folders") { res ->
-            res.toFolderEntity(orgId, courseId = PERSONAL_FILES_COURSE_ID, parentFolderId = null)
+            res.toFolderEntity(orgId, courseId = PERSONAL_FILES_COURSE_ID)
         }
-        dao.reconcileCourseRoot(PERSONAL_FILES_COURSE_ID, orgId, fresh)
+        dao.reconcileCourseFolders(PERSONAL_FILES_COURSE_ID, orgId, fresh)
     }
 
     override suspend fun syncFolder(folderId: String, courseId: String?, orgId: String) {
