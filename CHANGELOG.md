@@ -237,6 +237,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   die Leiste mit den Reitern ausgeblendet. Ein Tipp auf einen Reiter verwirft
   den Entwurf deshalb nicht mehr. Ein doppelter Tipp auf „Senden“ schickt eine
   Rundmail oder Ankündigung nur einmal ab.
+- Eine Anmeldung wird ganz oder gar nicht gespeichert, auch wenn der Speicher
+  voll ist oder die App dabei endet. Bisher konnte eine halbe übrig bleiben, die
+  sich nicht erneuern ließ. Beim Abmelden verschwindet der Schlüssel deines
+  Kalenders sofort vom Gerät.
 
 ## [1.0.3] – 2026-11-08
 
@@ -668,6 +672,9 @@ project follows [Semantic Versioning](https://semver.org/).
 - While you write a message, a mass mail or an announcement, the tab bar is
   hidden, so a tap on a tab no longer discards the draft. A double tap on "Send"
   sends a mass mail or an announcement only once.
+- A sign-in is stored completely or not at all, even when the storage is full or
+  the app ends meanwhile. Before, half of one could be left that could not be
+  renewed. Signing out removes the key of your calendar from the device at once.
 
 ### [1.0.3] – 2026-11-08
 

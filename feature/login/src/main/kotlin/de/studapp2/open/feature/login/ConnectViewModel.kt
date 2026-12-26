@@ -376,7 +376,7 @@ class ConnectViewModel(
 
     private suspend fun connected(org: Organization, confirmedNotice: String? = null) {
         organizations.save(org, pendingEtag)
-        val name = runCatching { accountName(org) }.getOrNull()?.takeIf { it.isNotBlank() }
+        val name = suspendCatching { accountName(org) }.getOrNull()?.takeIf { it.isNotBlank() }
         _step.value = ConnectStep.Connected(org, name, confirmedNotice)
     }
 
@@ -391,7 +391,6 @@ class ConnectViewModel(
             val seconds = now() / MILLIS_PER_SECOND
             val session = SessionState(
                 orgId = org.id,
-                subClaim = null,
                 loggedInAt = seconds,
                 lastForegroundAt = seconds,
                 jsonApiBaseUrl = org.jsonApiBaseUrl,

@@ -29,7 +29,7 @@ class TlsFloorSocketFactoryTest {
     @Test
     fun `every legacy protocol is dropped`() {
         val enabled = this.socket().enabledProtocols.toSet()
-        TlsFloorSocketFactory.LEGACY_PROTOCOLS.forEach { legacy ->
+        setOf("SSLv2", "SSLv3", "TLSv1", "TLSv1.1").forEach { legacy ->
             assertFalse(enabled.contains(legacy), "$legacy must not be negotiable")
         }
     }

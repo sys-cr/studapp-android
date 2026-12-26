@@ -185,7 +185,7 @@ class DeviceAttestorTest {
         val attestor = attestor()
         val older = attestor.attestationFields(ORG, enforce)
         val newer = attestor.attestationFields(ORG, enforce)
-        attestor.keep(ORG, newer.newKey)
+        attestor.keep(ORG, newer.newKey) { known.saveDeviceKey(ORG, newer.newKey) }
         attestor.settle(newer, ORG)
 
         attestor.settle(older, ORG)
@@ -200,7 +200,7 @@ class DeviceAttestorTest {
         val next = connect()
         assertEquals(listOf(next), keys.aliases(ORG))
 
-        attestor().keep(ORG, null)
+        attestor().keep(ORG, null) { known.saveDeviceKey(ORG, null) }
 
         assertTrue(keys.aliases(ORG).isEmpty())
         assertNull(known.deviceKey(ORG))
@@ -233,7 +233,7 @@ class DeviceAttestorTest {
     private suspend fun connect(): String {
         val attestor = attestor()
         val fields = attestor.attestationFields(ORG, enforce)
-        attestor.keep(ORG, fields.newKey)
+        attestor.keep(ORG, fields.newKey) { known.saveDeviceKey(ORG, fields.newKey) }
         attestor.settle(fields, ORG)
         return checkNotNull(fields.newKey)
     }

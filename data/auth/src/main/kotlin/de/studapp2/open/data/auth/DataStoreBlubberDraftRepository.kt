@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 /**
  * [BlubberDraftRepository] in the app's preferences, next to the open
  * enrolments: at most one short text per organisation. An account-scoped key,
- * so [clearAccountScopedPreferences] removes it at sign-out.
+ * so [DataStoreAppPreferences.clearAccountScoped] removes it at sign-out.
  *
  * @param beforeSave Runs in the coroutine that stores the draft, so a sign-out
  *   can stop it before it wipes the preferences.

@@ -132,7 +132,7 @@ class TokenRevocationTest {
     fun `an abandoned pairing leaves a later one alone`() = runTest {
         var stored: String? = null
         every { storage.getRefreshToken(ORG) } answers { stored }
-        coEvery { storage.saveTokens(ORG, any(), any(), any()) } answers { stored = thirdArg() }
+        coEvery { storage.saveSignIn(ORG, any()) } answers { stored = secondArg<StoredSignIn>().refreshToken }
         coEvery { storage.clearTokens(ORG) } answers { stored = null }
         val sent = CompletableDeferred<Unit>()
         val firstAnswer = CompletableDeferred<PairingResult>()
@@ -167,12 +167,12 @@ class TokenRevocationTest {
             .redeemPairingCode(organization(REVOKE), "code")
 
         assertEquals(listOf("refresh-1"), calls.map { it.third })
-        coVerify { storage.saveTokens(ORG, "access-2", "refresh-2", null) }
+        coVerify { storage.saveSignIn(ORG, match { it.accessToken == "access-2" && it.refreshToken == "refresh-2" }) }
     }
 
     @Test
     fun `a pairing that cannot be stored is revoked`() = runTest {
-        coEvery { storage.saveTokens(any(), any(), any(), any()) } throws IOException("disk full")
+        coEvery { storage.saveSignIn(any(), any()) } throws IOException("disk full")
         val service = service(pairing = { _, _, _, _, _ -> PAIRED }) { _, _, _ -> true }
 
         assertTrue(runCatching { service.redeemPairingCode(organization(REVOKE), "code") }.isFailure)
@@ -184,7 +184,7 @@ class TokenRevocationTest {
     fun `a pairing nobody waits for any more is revoked`() = runTest {
         var stored: String? = null
         every { storage.getRefreshToken(ORG) } answers { stored }
-        coEvery { storage.saveTokens(ORG, any(), any(), any()) } answers { stored = thirdArg() }
+        coEvery { storage.saveSignIn(ORG, any()) } answers { stored = secondArg<StoredSignIn>().refreshToken }
         coEvery { storage.clearTokens(ORG) } answers { stored = null }
         val sent = CompletableDeferred<Unit>()
         val answer = CompletableDeferred<PairingResult>()

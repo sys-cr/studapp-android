@@ -118,7 +118,6 @@ class PrivacyExportTest {
         sessionRepository = mockk(relaxed = true) {
             coEvery { currentSession() } returns SessionState(
                 orgId = ORG,
-                subClaim = null,
                 loggedInAt = 100,
                 lastForegroundAt = 200,
                 jsonApiBaseUrl = "https://uni.example/jsonapi.php/v1",

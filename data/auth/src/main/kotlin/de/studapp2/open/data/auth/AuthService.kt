@@ -203,7 +203,7 @@ class AuthService internal constructor(
     }
 
     // Single AuthorizationService for the service lifetime – avoids leaking a
-    // CustomTabsServiceConnection on every auth/refresh. Disposed in [dispose].
+    // CustomTabsServiceConnection on every auth/refresh.
     private val authorizationService: AuthorizationService by lazy {
         AuthorizationService(
             context,
@@ -253,11 +253,6 @@ class AuthService internal constructor(
         Log.w(TAG, "$step failed: type=${e.type} code=${e.code} error=${e.error}")
     }
 
-    /** Releases the AppAuth service binding. Call when the app process tears down. */
-    fun dispose() {
-        authorizationService.dispose()
-    }
-
     /**
      * Handles the redirect callback from the Custom Tab.
      * Exchanges the authorisation code for tokens and persists them.
@@ -296,12 +291,17 @@ class AuthService internal constructor(
                 val tokens = exchangeCode(authResponse.createTokenExchangeRequest(), extra)
                 Log.d(TAG, "authorize done: tokens received for org=$orgId")
 
-                keep(tokens.refreshToken) {
-                    tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
-                    // Persist OAuth config so background refreshes work without the directory.
-                    tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId, org?.oauth2RevocationUrl)
-                    attestor?.keep(orgId, proof.newKey)
-                }
+                keep(
+                    StoredSignIn(
+                        accessToken = tokens.accessToken,
+                        refreshToken = tokens.refreshToken,
+                        accessExpiresAtMs = tokens.expiresAtMs,
+                        tokenUrl = tokenUrl,
+                        clientId = clientId,
+                        revocationUrl = org?.oauth2RevocationUrl,
+                        deviceKey = proof.newKey,
+                    ),
+                )
                 tokens.accessToken
             }
         }
@@ -341,6 +341,11 @@ class AuthService internal constructor(
         return result
     }
 
+    /** Runs [store], which writes the tokens bound to [key]; the key it replaces goes. */
+    private suspend fun keepingDeviceKey(orgId: String, key: String?, store: suspend () -> Unit) {
+        if (attestor == null) store() else attestor.keep(orgId, key, store)
+    }
+
     /**
      * One sign-in under way. [isWanted] turns false when its caller goes away;
      * from then on it leaves a session alone that began in the meantime.
@@ -353,16 +358,19 @@ class AuthService internal constructor(
         private var generation = sessionGeneration
 
         /**
-         * Stores the sign-in through [save] and revokes the refresh token that is
-         * not kept: [newToken] when storing fails or a later sign-in has taken its
-         * place, otherwise the one it replaces.
+         * Stores [signIn] and revokes the refresh token that is not kept: the new
+         * one when storing fails or a later sign-in has taken its place, otherwise
+         * the one it replaces.
          */
-        suspend fun keep(newToken: String?, save: suspend () -> Unit) {
+        suspend fun keep(signIn: StoredSignIn) {
+            val newToken = signIn.refreshToken
             val unused = suspendCatching {
                 storeMutex.withLock {
                     if (generation != sessionGeneration && !isWanted()) return@withLock newToken
                     val replaced = tokenStorage.getRefreshToken(orgId)
-                    startSession(save)
+                    startSession {
+                        keepingDeviceKey(orgId, signIn.deviceKey) { tokenStorage.saveSignIn(orgId, signIn) }
+                    }
                     generation = sessionGeneration
                     replaced.takeIf { it != newToken }
                 }
@@ -414,16 +422,17 @@ class AuthService internal constructor(
     ): String? =
         when (val result = pairingCall(org.oauth2TokenUrl, org.oauth2ClientId, code, device, proof.fields)) {
             is PairingResult.Success -> {
-                keep(result.refreshToken) {
-                    tokenStorage.saveTokens(org.id, result.accessToken, result.refreshToken, result.expiresAtMs)
-                    tokenStorage.saveOAuthConfig(
-                        org.id,
-                        org.oauth2TokenUrl,
-                        org.oauth2ClientId,
-                        org.oauth2RevocationUrl,
-                    )
-                    attestor?.keep(org.id, proof.newKey)
-                }
+                keep(
+                    StoredSignIn(
+                        accessToken = result.accessToken,
+                        refreshToken = result.refreshToken,
+                        accessExpiresAtMs = result.expiresAtMs,
+                        tokenUrl = org.oauth2TokenUrl,
+                        clientId = org.oauth2ClientId,
+                        revocationUrl = org.oauth2RevocationUrl,
+                        deviceKey = proof.newKey,
+                    ),
+                )
                 result.confirmedNotice
             }
             is PairingResult.Failure -> {
@@ -447,8 +456,8 @@ class AuthService internal constructor(
 
     /**
      * Runs [save], the writes of a fresh login, as the start of a new session
-     * generation. Not cancellable once it runs: tokens without their OAuth
-     * config could never be refreshed.
+     * generation. Not cancellable once it runs: the store and the generation
+     * have to change together.
      */
     internal suspend fun storeNewSession(save: suspend () -> Unit) = storeMutex.withLock { startSession(save) }
 
@@ -578,22 +587,14 @@ class AuthService internal constructor(
         throw if (isInvalidGrant(e.type, e.code)) InvalidGrantException(e) else e
     }
 
-    /** Returns a valid token for an [Organization], refreshing if necessary. */
-    suspend fun getValidToken(org: Organization): String? = getValidToken(
-        org.id,
-        org.oauth2TokenUrl,
-        org.oauth2ClientId,
-    )
-
     /**
      * Returns a valid access token for [orgId] using the OAuth config persisted at
      * login, refreshing transparently when the stored token has expired. This is the
      * token source for [JsonApiClient]: it guarantees requests never go out with a
      * stale token after the app has been idle past the access-token lifetime.
      *
-     * Falls back to the raw stored token if the OAuth config is missing (older
-     * sessions created before the config was persisted) so existing logins keep
-     * working until their next clean re-login.
+     * Falls back to the raw stored token when no refresh is possible; the server
+     * then decides about it.
      */
     suspend fun getValidToken(orgId: String): String? {
         val tokenUrl = tokenStorage.getTokenUrl(orgId)
@@ -760,8 +761,10 @@ class AuthService internal constructor(
         when (result) {
             is RefreshResult.Success -> {
                 val next = result.refreshToken ?: refreshToken
-                tokenStorage.saveTokens(orgId, result.accessToken, next, result.expiresAtMs)
-                proof.newKey?.let { attestor?.keep(orgId, it) }
+                val save = suspend {
+                    tokenStorage.saveTokens(orgId, result.accessToken, next, result.expiresAtMs, proof.newKey)
+                }
+                if (proof.newKey == null) save() else keepingDeviceKey(orgId, proof.newKey, save)
                 result.accessToken
             }
             is RefreshResult.Dead -> {

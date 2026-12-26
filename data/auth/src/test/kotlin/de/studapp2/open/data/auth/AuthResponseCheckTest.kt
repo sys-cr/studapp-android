@@ -65,7 +65,7 @@ class AuthResponseCheckTest {
         val error = failureOf { service.handleAuthResponse(ORG, TOKEN_URL, CLIENT_ID, intent) }
 
         assertTrue(error is IssuerMismatchException)
-        coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { storage.saveSignIn(any(), any()) }
     }
 
     @Test
@@ -85,7 +85,7 @@ class AuthResponseCheckTest {
 
         assertTrue(error is IllegalStateException)
         assertEquals("No authorization code in response", error.message)
-        coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { storage.saveSignIn(any(), any()) }
     }
 
     @Test
@@ -136,7 +136,7 @@ class AuthResponseCheckTest {
         assertEquals(CLIENT_ID, fields["client_id"])
         assertEquals(REDIRECT_URI, fields["redirect_uri"])
         assertTrue(!fields["code_verifier"].isNullOrEmpty())
-        coVerify { storage.saveTokens(ORG, "a", "r", 42L) }
+        coVerify { storage.saveSignIn(ORG, StoredSignIn("a", "r", 42L, TOKEN_URL, CLIENT_ID, null, deviceKey = null)) }
     }
 
     @Test
@@ -153,7 +153,7 @@ class AuthResponseCheckTest {
         service = serviceAnswering(CodeExchangeResult.Rejected(null))
         assertTrue(failureOf { service.completeAuthorization(organization(), intent) } is AuthorizationException)
 
-        coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { storage.saveSignIn(any(), any()) }
     }
 
     @Test

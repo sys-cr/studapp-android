@@ -216,8 +216,6 @@
     <string name="export_pdf_row_api_url">API address</string>
     <string name="export_pdf_row_signed_in">Signed in on</string>
     <string name="export_pdf_row_last_foreground">Last in the foreground</string>
-    <string name="export_pdf_row_last_background">Last in the background</string>
-    <string name="export_pdf_row_account_subject">Account ID</string>
     <string name="export_pdf_value_yes">yes</string>
     <string name="export_pdf_value_no">no</string>
     <string name="export_pdf_value_never">never</string>

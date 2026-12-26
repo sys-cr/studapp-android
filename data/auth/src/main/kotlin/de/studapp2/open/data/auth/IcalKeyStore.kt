@@ -14,6 +14,8 @@ import android.content.SharedPreferences
 interface IcalKeyStore {
     fun get(orgId: String): String?
     fun put(orgId: String, key: String)
+
+    /** Deletes every key for good; none comes back after the app was killed. */
     fun clear()
 }
 
@@ -41,11 +43,12 @@ class EncryptedIcalKeyStore internal constructor(
     }
 
     override fun clear() {
-        try {
-            prefs.edit().clear().apply()
+        val cleared = try {
+            prefs.edit().clear().commit()
         } catch (_: KeystoreUnavailableException) {
-            deleteStore(FILE_NAME)
+            false
         }
+        if (!cleared) deleteStore(FILE_NAME)
     }
 
     internal companion object {

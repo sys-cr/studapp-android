@@ -312,6 +312,28 @@ class DataStoreAppPreferences(
         null
     }
 
+    /**
+     * Drops every preference that belongs to the signed-in account: the personal
+     * Stud.IP iCal key (a read secret for the calendar, held in [icalKeyStore];
+     * legacy plaintext copies are removed too), the pinned courses, the
+     * home-widget layout, the activity-poll cursor, the favourite canteen, an
+     * unfinished private chat and the language read from the Stud.IP profile.
+     *
+     * Device-level choices – theme, colour scheme, accessibility mode, device search, sync and
+     * notification toggles – are deliberately kept. They are not data of the
+     * account being removed, and resetting them would silently undo an
+     * accessibility setting on every sign-out.
+     */
+    suspend fun clearAccountScoped() {
+        withContext(Dispatchers.IO) { icalKeyStore.clear() }
+        icalKeyChanges.update { it + 1 }
+        context.appPrefsDataStore.edit { prefs ->
+            prefs.asMap().keys
+                .filter { isAccountScopedPreference(it.name) }
+                .forEach { prefs -= it }
+        }
+    }
+
     private suspend fun migrateLegacyIcalKeys() {
         if (icalMigrated) return
         icalMigration.withLock {
@@ -322,27 +344,6 @@ class DataStoreAppPreferences(
             }
             icalMigrated = true
         }
-    }
-}
-
-/**
- * Drops every preference that belongs to the signed-in account: the personal
- * Stud.IP iCal key (a read secret for the calendar, held in [icalKeyStore];
- * legacy plaintext copies are removed too), the pinned courses, the
- * home-widget layout, the activity-poll cursor, the favourite canteen, an
- * unfinished private chat and the language read from the Stud.IP profile.
- *
- * Device-level choices – theme, colour scheme, accessibility mode, device search, sync and
- * notification toggles – are deliberately kept. They are not data of the
- * account being removed, and resetting them would silently undo an
- * accessibility setting on every sign-out.
- */
-suspend fun clearAccountScopedPreferences(context: Context, icalKeyStore: IcalKeyStore) {
-    withContext(Dispatchers.IO) { icalKeyStore.clear() }
-    context.appPrefsDataStore.edit { prefs ->
-        prefs.asMap().keys
-            .filter { isAccountScopedPreference(it.name) }
-            .forEach { prefs -= it }
     }
 }
 

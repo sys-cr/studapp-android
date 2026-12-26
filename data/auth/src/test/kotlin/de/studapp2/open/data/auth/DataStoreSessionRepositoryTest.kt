@@ -64,7 +64,6 @@ class DataStoreSessionRepositoryTest {
     private companion object {
         val SESSION = SessionState(
             orgId = "studip.example.org",
-            subClaim = null,
             loggedInAt = 1L,
             lastForegroundAt = 1L,
             jsonApiBaseUrl = "https://studip.example.org/jsonapi.php/v1",

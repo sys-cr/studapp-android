@@ -220,8 +220,6 @@
     <string name="export_pdf_row_api_url">API-Adresse</string>
     <string name="export_pdf_row_signed_in">Angemeldet am</string>
     <string name="export_pdf_row_last_foreground">Zuletzt im Vordergrund</string>
-    <string name="export_pdf_row_last_background">Zuletzt im Hintergrund</string>
-    <string name="export_pdf_row_account_subject">Konto-Kennung</string>
     <string name="export_pdf_value_yes">ja</string>
     <string name="export_pdf_value_no">nein</string>
     <string name="export_pdf_value_never">nie</string>

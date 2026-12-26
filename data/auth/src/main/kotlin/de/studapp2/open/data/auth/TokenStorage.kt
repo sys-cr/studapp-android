@@ -6,10 +6,12 @@ package de.studapp2.open.data.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import de.studapp2.open.data.auth.attestation.KnownDeviceKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -49,41 +51,45 @@ class TokenStorage internal constructor(
      *
      * @param accessExpiresAtMs Absolute access-token expiry in epoch millis, or
      *   null if the server did not provide one (treated as never-expiring).
+     * @param newDeviceKey The key these tokens are bound to from now on, or null when it stays the same.
      */
     suspend fun saveTokens(
         orgId: String,
         accessToken: String,
         refreshToken: String?,
         accessExpiresAtMs: Long? = null,
+        newDeviceKey: String? = null,
     ): Unit = withContext(Dispatchers.IO) {
-        prefs(orgId).edit()
-            .putString(KEY_ACCESS, accessToken)
-            .apply {
-                if (refreshToken != null) {
-                    putString(KEY_REFRESH, refreshToken)
-                } else {
-                    remove(KEY_REFRESH)
-                }
-                if (accessExpiresAtMs != null) {
-                    putLong(KEY_ACCESS_EXPIRY, accessExpiresAtMs)
-                } else {
-                    remove(KEY_ACCESS_EXPIRY)
-                }
-            }
-            .commit()
+        val editor = prefs(orgId).edit().putTokens(accessToken, refreshToken, accessExpiresAtMs)
+        if (newDeviceKey != null) editor.putString(KEY_DEVICE_KEY, newDeviceKey)
+        // The site has replaced the old tokens, so the new ones stay in use. They
+        // are in memory, and the next write that succeeds takes them along.
+        if (!editor.commit()) Log.w(TAG, "refreshed tokens not on disk yet")
     }
 
     /**
-     * Persists the org's OAuth token endpoint + public client id so a background
-     * token refresh can run without re-resolving the organisation from the directory.
-     * [revocationUrl] is where a sign-in that never became a session is revoked.
+     * Writes everything a sign-in leaves behind at once: tokens without their
+     * token endpoint or device key could never be refreshed. When the disk does
+     * not take it, the sign-in fails as a whole: nothing of it stays, and it throws.
      */
-    fun saveOAuthConfig(orgId: String, tokenUrl: String, clientId: String, revocationUrl: String? = null) {
-        prefs(orgId).edit()
-            .putString(KEY_TOKEN_URL, tokenUrl)
-            .putString(KEY_CLIENT_ID, clientId)
-            .putString(KEY_REVOCATION_URL, revocationUrl)
-            .apply()
+    suspend fun saveSignIn(orgId: String, signIn: StoredSignIn): Unit = withContext(Dispatchers.IO) {
+        val written = prefs(orgId).edit()
+            .putTokens(signIn.accessToken, signIn.refreshToken, signIn.accessExpiresAtMs)
+            .putString(KEY_TOKEN_URL, signIn.tokenUrl)
+            .putString(KEY_CLIENT_ID, signIn.clientId)
+            .putString(KEY_REVOCATION_URL, signIn.revocationUrl)
+            .putString(KEY_DEVICE_KEY, signIn.deviceKey)
+            .commit()
+        if (!written) {
+            clearTokens(orgId)
+            throw IOException("sign-in not stored")
+        }
+    }
+
+    private fun SharedPreferences.Editor.putTokens(access: String, refresh: String?, expiresAtMs: Long?) = apply {
+        putString(KEY_ACCESS, access)
+        putString(KEY_REFRESH, refresh)
+        if (expiresAtMs != null) putLong(KEY_ACCESS_EXPIRY, expiresAtMs) else remove(KEY_ACCESS_EXPIRY)
     }
 
     /**
@@ -131,12 +137,13 @@ class TokenStorage internal constructor(
 
     /** Committed for the same reason as [saveTokens]: a wipe must survive process death. */
     suspend fun clearTokens(orgId: String): Unit = withContext(Dispatchers.IO) {
-        try {
+        val cleared = try {
             prefs(orgId).edit().clear().commit()
         } catch (_: KeystoreUnavailableException) {
-            // What cannot be opened can still be deleted.
-            context.deleteSharedPreferences(tokenPrefsName(orgId))
+            false
         }
+        // What cannot be opened or rewritten can still be deleted.
+        if (!cleared) context.deleteSharedPreferences(tokenPrefsName(orgId))
         prefsCache.remove(orgId) // Evict cached instance after clear
     }
 
@@ -170,6 +177,7 @@ class TokenStorage internal constructor(
         tokenPrefsNames(File(context.applicationInfo.dataDir, "shared_prefs").list().orEmpty().toList())
 
     companion object {
+        private const val TAG = "TokenStorage"
         internal const val PREFS_PREFIX = "studapp_tokens_"
         private const val KEY_ACCESS = "access_token"
         private const val KEY_REFRESH = "refresh_token"
@@ -181,6 +189,21 @@ class TokenStorage internal constructor(
         private const val KEY_DEVICE_KEY = "device_key"
     }
 }
+
+/**
+ * What a sign-in leaves on the device. [tokenUrl] and [clientId] let a later
+ * refresh run without the discovery, [revocationUrl] ends the grant at the
+ * site, and [deviceKey] names the attested key the site knows the device by.
+ */
+data class StoredSignIn(
+    val accessToken: String,
+    val refreshToken: String?,
+    val accessExpiresAtMs: Long?,
+    val tokenUrl: String,
+    val clientId: String,
+    val revocationUrl: String?,
+    val deviceKey: String?,
+)
 
 /**
  * The name of [orgId]'s token store. A file name holds no `/`, but the id of a

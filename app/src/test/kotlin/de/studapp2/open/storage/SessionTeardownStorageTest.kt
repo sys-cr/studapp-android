@@ -163,7 +163,6 @@ class SessionTeardownStorageTest {
         koin.get<SessionStateRepository>().save(
             SessionState(
                 orgId = ORG,
-                subClaim = null,
                 loggedInAt = 1,
                 lastForegroundAt = 1,
                 jsonApiBaseUrl = "https://studip.test/jsonapi.php/v1",

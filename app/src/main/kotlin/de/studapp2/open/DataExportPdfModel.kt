@@ -376,8 +376,6 @@ private class ExportPdfMapper(private val context: Context, zone: ZoneId) {
                 row(R.string.export_pdf_row_api_url, s.text("apiUrl")),
                 row(R.string.export_pdf_row_signed_in, s.text("signedInAt")?.let(::time)),
                 row(R.string.export_pdf_row_last_foreground, s.text("lastForegroundAt")?.let(::time)),
-                row(R.string.export_pdf_row_last_background, s.text("lastBackgroundedAt")?.let(::time)),
-                row(R.string.export_pdf_row_account_subject, s.text("accountSubject")),
             ),
         )
     }

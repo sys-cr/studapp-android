@@ -10,7 +10,9 @@ import de.studapp2.open.core.domain.blubber.BlubberChatPerson
 import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -56,8 +58,29 @@ class DataStoreAppPreferencesTest {
         assertEquals(draft, drafts.load("org"))
         assertNull(drafts.load("other"))
 
-        clearAccountScopedPreferences(context, mockk(relaxed = true))
+        prefs.clearAccountScoped()
         assertNull(drafts.load("org"))
+    }
+
+    @Test
+    fun `whoever shows the iCal key sees it go at sign-out`() = runTest {
+        var stored: String? = "abcd1234"
+        val store = object : IcalKeyStore {
+            override fun get(orgId: String) = stored
+            override fun put(orgId: String, key: String) = Unit
+            override fun clear() {
+                stored = null
+            }
+        }
+        val prefs = DataStoreAppPreferences(context, store)
+        val seen = Channel<String?>(Channel.UNLIMITED)
+        val watcher = launch { prefs.icalKey("org").collect(seen::send) }
+        assertEquals("abcd1234", seen.receive())
+
+        prefs.clearAccountScoped()
+
+        assertNull(seen.receive())
+        watcher.cancel()
     }
 
     @Test
