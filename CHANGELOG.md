@@ -197,6 +197,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Stud.IP mehr als 30 Semester führt.
 - Konnte die App beim Start die Semester nicht laden, bleiben die
   Veranstaltungslisten der einzelnen Semester erhalten.
+- Deine persönlichen Dateien zeigen Unterordner nur noch in ihrem Ordner, nicht
+  zusätzlich auf der obersten Ebene.
 
 ## [1.0.3] – 2026-11-08
 
@@ -593,6 +595,8 @@ project follows [Semantic Versioning](https://semver.org/).
   more than 30 semesters.
 - If the app cannot load the semesters at the start, the course lists of the
   individual semesters stay.
+- Your personal files show subfolders only inside their folder, no longer on the
+  top level as well.
 
 ### [1.0.3] – 2026-11-08
 

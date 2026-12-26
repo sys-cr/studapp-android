@@ -110,21 +110,11 @@ interface FileDao {
     @Query("DELETE FROM file_refs WHERE courseId = :courseId AND orgId = :orgId")
     suspend fun deleteFilesForCourse(courseId: String, orgId: String)
 
-    @Query("DELETE FROM folders WHERE courseId = :courseId AND parentFolderId IS NULL AND orgId = :orgId")
-    suspend fun deleteCourseRootFolders(courseId: String, orgId: String)
-
     @Query("DELETE FROM folders WHERE parentFolderId = :parentId AND orgId = :orgId")
     suspend fun deleteSubfolders(parentId: String, orgId: String)
 
     @Query("DELETE FROM file_refs WHERE folderId = :folderId AND orgId = :orgId")
     suspend fun deleteFilesInFolder(folderId: String, orgId: String)
-
-    /** Reconciles a course's root-level folders with a fresh snapshot. */
-    @Transaction
-    suspend fun reconcileCourseRoot(courseId: String, orgId: String, fresh: List<FolderEntity>) {
-        deleteCourseRootFolders(courseId, orgId)
-        if (fresh.isNotEmpty()) insertFolders(fresh)
-    }
 
     /**
      * Replaces a course's whole folder set. `GET /courses/{id}/folders` answers
