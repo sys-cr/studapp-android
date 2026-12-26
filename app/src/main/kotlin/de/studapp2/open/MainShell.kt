@@ -75,6 +75,8 @@ import de.studapp2.open.data.sync.BootstrapSyncCoordinator
 import de.studapp2.open.data.sync.blubber.BlubberOutboxWorker
 import de.studapp2.open.news.NewsSyncScheduler
 import de.studapp2.open.reminders.SessionReminderSync
+import de.studapp2.open.ui.components.BottomBarCover
+import de.studapp2.open.ui.components.LocalBottomBarCover
 import de.studapp2.open.ui.components.LocalBottomBarInset
 import de.studapp2.open.ui.components.StudAppIcon
 import de.studapp2.open.ui.components.StudAppSymbol
@@ -109,6 +111,7 @@ internal fun MainShell(
     val keyboardOpen = WindowInsets.isImeVisible
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
+    val barCover = remember { BottomBarCover() }
     Scaffold(
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
@@ -122,9 +125,12 @@ internal fun MainShell(
                 .windowInsetsPadding(WindowInsets.ime),
         ) {
             // Settings, announcements, recent files and the chats cover the
-            // tabs, bar included, as the iOS full-screen covers do.
-            val showsBar = !keyboardOpen && !shell.coverShown
-            CompositionLocalProvider(LocalBottomBarInset provides if (showsBar) barHeight else 0.dp) {
+            // tabs, bar included, as the iOS full-screen covers do. So do the composers.
+            val showsBar = !keyboardOpen && !shell.coverShown && !barCover.isActive
+            CompositionLocalProvider(
+                LocalBottomBarInset provides if (showsBar) barHeight else 0.dp,
+                LocalBottomBarCover provides barCover,
+            ) {
                 ShellContent(
                     session = session,
                     shell = shell,
