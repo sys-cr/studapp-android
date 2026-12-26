@@ -223,6 +223,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   sich durch Herunterziehen neu laden.
 - Wer eine eigene Blubber-Nachricht löscht, während sie im Eingabefeld geändert
   wird, beendet damit auch das Ändern.
+- Beendet das System die App während eines Downloads, sagt die Mitteilung nach
+  dem nächsten Start, dass die Datei nicht geladen werden konnte, statt für
+  immer zu laden. Die unfertige Datei wird gelöscht.
 
 ## [1.0.3] – 2026-11-08
 
@@ -642,6 +645,9 @@ project follows [Semantic Versioning](https://semver.org/).
   its pictures when closed. The list of learning units reloads by pulling down.
 - Deleting one of your own Blubber messages while it is being edited ends the
   edit too.
+- When the system ends the app during a download, its notification says after
+  the next start that the file could not be downloaded, instead of loading
+  forever. The unfinished file is deleted.
 
 ### [1.0.3] – 2026-11-08
 

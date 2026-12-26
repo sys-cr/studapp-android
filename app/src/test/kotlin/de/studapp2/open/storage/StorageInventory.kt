@@ -237,7 +237,11 @@ internal object StorageInventory {
             name = "public Downloads (MediaStore)",
             retention = Retention.KEPT,
             reason = "a file the user explicitly saved is the user's, not the app's cache",
-            declaredAt = listOf(Declaration(feature("files", "FileHandler.kt"), StorageApi.MEDIA_STORE)),
+            declaredAt = listOf(
+                Declaration(feature("files", "FileHandler.kt"), StorageApi.MEDIA_STORE),
+                // Only deletes the unfinished entries of downloads that ended with the process.
+                Declaration(feature("files", "InterruptedDownloads.kt"), StorageApi.MEDIA_STORE),
+            ),
         ),
         StorageLocation(
             name = "Room table hidden_authors (people hidden on this device, per org)",
