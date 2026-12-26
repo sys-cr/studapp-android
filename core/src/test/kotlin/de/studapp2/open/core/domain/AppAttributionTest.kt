@@ -30,13 +30,14 @@ class AppAttributionTest {
     }
 
     @Test
-    fun `the licence, the additional terms, the store permission and the third-party notices are all shipped`() {
+    fun `the licence, the additional terms, the store permission and the third-party texts are all shipped`() {
         assertEquals(
             listOf(
                 "licenses/GPL-3.0-or-later.txt",
                 "licenses/SUPPLEMENTAL-TERMS.txt",
                 "licenses/LICENSE.STORE-EXCEPTION.md",
                 "licenses/THIRD-PARTY-NOTICES",
+                "licenses/COMPONENT-LICENSES.txt",
             ),
             LicenseDocument.entries.map { it.assetPath },
         )

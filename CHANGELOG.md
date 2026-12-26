@@ -265,6 +265,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   das beim Scannen des QR-Codes, statt abzustürzen.
 - Brichst du in der Dateien-App das Öffnen einer Datei ab, endet auch das
   Herunterladen.
+- Unter **Einstellungen → Lizenz** stehen nun auch die Lizenztexte der
+  verwendeten Komponenten, und die Liste der Komponenten ist vollständig.
 
 ## [1.0.3] – 2026-11-08
 
@@ -722,6 +724,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - When the camera cannot be started, for example because it is blocked, scanning
   the QR code says so instead of crashing the app.
 - When you cancel opening a file in the Files app, the download ends as well.
+- **Settings → License** now also holds the license texts of the components in
+  use, and the list of the components is complete.
 
 ### [1.0.3] – 2026-11-08
 

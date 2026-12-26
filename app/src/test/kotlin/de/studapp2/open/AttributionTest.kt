@@ -137,6 +137,20 @@ class AttributionTest {
     }
 
     @Test
+    fun `every text in legal ships, and the notices name each of them`() {
+        val assets = ApplicationProvider.getApplicationContext<Application>().assets
+        val shipped = assets.open(LicenseDocument.ComponentLicenses.assetPath).bufferedReader().use { it.readText() }
+        val notices = File("../THIRD-PARTY-NOTICES").readText()
+
+        val texts = File("../legal").listFiles().orEmpty()
+        assertTrue("no licence text found", texts.isNotEmpty())
+        texts.forEach { text ->
+            assertTrue("${text.name} is not shipped", text.readText().trim('\n') in shipped)
+            assertTrue("${text.name} is not in the notices", "legal/${text.name}" in notices)
+        }
+    }
+
+    @Test
     fun `the shipped additional terms are the repository's`() {
         val assets = ApplicationProvider.getApplicationContext<Application>().assets
         val shipped = assets.open(LicenseDocument.SupplementalTerms.assetPath).bufferedReader().use { it.readText() }

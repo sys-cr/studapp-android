@@ -66,6 +66,9 @@ enum class LicenseDocument(val fileName: String, val tabular: Boolean = false) {
 
     /** The third-party components in the app and the licence each keeps. */
     ThirdPartyNotices("THIRD-PARTY-NOTICES", tabular = true),
+
+    /** The licence texts of these components: everything in the repository's `legal/`, in one file. */
+    ComponentLicenses("COMPONENT-LICENSES.txt"),
     ;
 
     /** Path inside the APK's assets. */

@@ -112,6 +112,7 @@
     <string name="license_doc_supplemental">Zusatzbedingungen (Abschnitt 7)</string>
     <string name="license_doc_store">Zusatzerlaubnis für App-Stores</string>
     <string name="license_doc_third_party">Komponenten Dritter</string>
+    <string name="license_doc_components">Lizenztexte der Komponenten</string>
     <string name="license_text_unavailable">Der Lizenztext konnte nicht geladen werden. Du findest ihn im Quellcode-Repository.</string>
 
     <string name="settings_appearance_mode">App-Modus</string>

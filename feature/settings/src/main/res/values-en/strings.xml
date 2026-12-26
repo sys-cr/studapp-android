@@ -112,6 +112,7 @@
     <string name="license_doc_supplemental">Additional terms (section 7)</string>
     <string name="license_doc_store">Additional permission for app stores</string>
     <string name="license_doc_third_party">Third-party components</string>
+    <string name="license_doc_components">License texts of the components</string>
     <string name="license_text_unavailable">The license text could not be loaded. You can find it in the source-code repository.</string>
 
     <string name="settings_appearance_mode">App mode</string>
