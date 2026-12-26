@@ -17,14 +17,12 @@ import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.delete
 import io.ktor.client.request.forms.ChannelProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.request
@@ -216,26 +214,25 @@ class JsonApiClient(
         extraParams: Map<String, String> = emptyMap(),
         decoder: (JsonApiResourceObject) -> T?,
     ): Flow<List<T>> = flow {
-        var nextUrl: String? = "$baseUrl$path"
-        var pageNumber = 1
-
-        while (nextUrl != null) {
-            val response = authedGet(nextUrl!!) {
-                header("Accept", VNDAPI)
-                if (pageNumber == 1) {
-                    // Only add pagination params on the first request
-                    parameter("page[limit]", pageSize)
-                    for ((k, v) in extraParams) parameter(k, v)
-                }
-                contentType(ContentType.parse(VNDAPI))
-            }
-
-            val page = response.readList()
-
+        walkPages(path, pageSize, extraParams) { page ->
             emit(page.data.mapNotNull(decoder))
+            true
+        }
+    }
 
-            nextUrl = nextPage(page, pageNumber)
-            pageNumber++
+    /** Reads page after page of [path] for as long as [onPage] wants the next one. */
+    private suspend fun walkPages(
+        path: String,
+        pageSize: Int,
+        extraParams: Map<String, String>,
+        onPage: suspend (ResourceList) -> Boolean,
+    ) {
+        // Only the first request adds the parameters; the links carry them on.
+        var page = getDocument("$baseUrl$path", mapOf("page[limit]" to pageSize.toString()) + extraParams).readList()
+        var pageNumber = 1
+        while (onPage(page)) {
+            val nextUrl = nextPage(page, pageNumber++) ?: return
+            page = getDocument(nextUrl).readList()
         }
     }
 
@@ -308,23 +305,10 @@ class JsonApiClient(
     ): Pair<List<JsonApiResourceObject>, List<JsonApiResourceObject>> {
         val primary = mutableListOf<JsonApiResourceObject>()
         val included = LinkedHashMap<String, JsonApiResourceObject>()
-        var nextUrl: String? = "$baseUrl$path"
-        var pageNumber = 1
-        while (nextUrl != null) {
-            val response = authedGet(nextUrl!!) {
-                header("Accept", VNDAPI)
-                if (pageNumber == 1) {
-                    parameter("page[limit]", pageSize)
-                    for ((k, v) in extraParams) parameter(k, v)
-                }
-                contentType(ContentType.parse(VNDAPI))
-            }
-            val page = response.readList()
+        walkPages(path, pageSize, extraParams) { page ->
             primary.addAll(page.data)
             page.included.forEach { inc -> included.putIfAbsent("${inc.type}:${inc.id}", inc) }
-            if (stopAfterPage?.invoke(page.data) == true) break
-            nextUrl = nextPage(page, pageNumber)
-            pageNumber++
+            stopAfterPage?.invoke(page.data) != true
         }
         return primary to included.values.toList()
     }
@@ -340,14 +324,7 @@ class JsonApiClient(
         path: String,
         extraParams: Map<String, String> = emptyMap(),
         decoder: (JsonApiResourceObject) -> T?,
-    ): List<T> {
-        val response = authedGet("$baseUrl$path") {
-            header("Accept", VNDAPI)
-            for ((k, v) in extraParams) parameter(k, v)
-            contentType(ContentType.parse(VNDAPI))
-        }
-        return response.readList().data.mapNotNull(decoder)
-    }
+    ): List<T> = getDocument("$baseUrl$path", extraParams).readList().data.mapNotNull(decoder)
 
     /** Returns the current access token (refreshed if the provider does so). */
     suspend fun currentToken(): String? = tokenProvider()
@@ -496,7 +473,7 @@ class JsonApiClient(
     suspend fun getJsonObjectOnce(path: String): JsonObjectAnswer {
         val response = authed(retryRateLimit = false) { token ->
             client.get("$baseUrl$path") {
-                if (token != null) header("Authorization", "Bearer $token")
+                authorize(token)
                 header("Accept", "application/json")
             }
         }
@@ -523,11 +500,7 @@ class JsonApiClient(
      * [JsonApiException] otherwise.
      */
     suspend fun patchAttributeValues(path: String, type: String, id: String, attributes: Map<String, JsonElement>) {
-        val response = sendPatch(path, type, id, attributes)
-        if (!response.status.isSuccess()) {
-            throw response.toJsonApiException()
-        }
-        response.rejectForeignPage()
+        sendPatch(path, type, id, attributes).confirm()
     }
 
     /**
@@ -545,8 +518,7 @@ class JsonApiClient(
         decoder: (JsonApiResourceObject) -> T?,
     ): T? {
         val response = sendPatch(path, type, id, attributes)
-        if (!response.status.isSuccess()) throw response.toJsonApiException()
-        response.rejectForeignPage()
+        response.confirm()
         return try {
             response.document<JsonApiResponse<JsonObject>>().data
                 ?.let { it.toResource(response.status.value) }
@@ -573,14 +545,41 @@ class JsonApiClient(
                 }
             }
         }.toString()
-        return authed { token ->
-            client.patch("$baseUrl$path") {
-                header("Accept", VNDAPI)
-                if (token != null) header("Authorization", "Bearer $token")
-                contentType(ContentType.parse(VNDAPI))
-                setBody(payload)
-            }
+        return write(HttpMethod.Patch, path, payload)
+    }
+
+    /** GETs a JSON:API document from the absolute [url]. */
+    private suspend fun getDocument(url: String, params: Map<String, String> = emptyMap()): HttpResponse =
+        authedGet(url) {
+            header("Accept", VNDAPI)
+            for ((k, v) in params) parameter(k, v)
+            contentType(ContentType.parse(VNDAPI))
         }
+
+    /** Sends a JSON:API write to [path]. */
+    private suspend fun write(
+        method: HttpMethod,
+        path: String,
+        payload: String?,
+        accept: String = VNDAPI,
+    ): HttpResponse = authed { token ->
+        client.request("$baseUrl$path") {
+            this.method = method
+            header("Accept", accept)
+            authorize(token)
+            contentType(ContentType.parse(VNDAPI))
+            if (payload != null) setBody(payload)
+        }
+    }
+
+    /** For a write whose body does not matter: throws unless Stud.IP confirmed it. */
+    private suspend fun HttpResponse.confirm() {
+        if (!status.isSuccess()) throw toJsonApiException()
+        rejectForeignPage()
+    }
+
+    private fun HttpRequestBuilder.authorize(token: String?) {
+        if (token != null) header("Authorization", "Bearer $token")
     }
 
     /**
@@ -591,7 +590,7 @@ class JsonApiClient(
      */
     private suspend fun authedGet(url: String, block: HttpRequestBuilder.() -> Unit): HttpResponse = authed { token ->
         client.get(url) {
-            if (token != null) header("Authorization", "Bearer $token")
+            authorize(token)
             block()
         }
     }
@@ -647,18 +646,7 @@ class JsonApiClient(
      * payload is hand-built (e.g. creating a message).
      */
     suspend fun postJson(path: String, payload: String) {
-        val response = authed { token ->
-            client.post("$baseUrl$path") {
-                header("Accept", VNDAPI)
-                if (token != null) header("Authorization", "Bearer $token")
-                contentType(ContentType.parse(VNDAPI))
-                setBody(payload)
-            }
-        }
-        if (!response.status.isSuccess()) {
-            throw response.toJsonApiException()
-        }
-        response.rejectForeignPage()
+        write(HttpMethod.Post, path, payload).confirm()
     }
 
     /**
@@ -667,14 +655,7 @@ class JsonApiClient(
      * because the caller needs to tell a rejection from a lost connection.
      */
     suspend fun <T> postForResource(path: String, payload: String, decoder: (JsonApiResourceObject) -> T?): T? {
-        val response = authed { token ->
-            client.post("$baseUrl$path") {
-                header("Accept", VNDAPI)
-                if (token != null) header("Authorization", "Bearer $token")
-                contentType(ContentType.parse(VNDAPI))
-                setBody(payload)
-            }
-        }
+        val response = write(HttpMethod.Post, path, payload)
         if (!response.status.isSuccess()) throw response.toJsonApiException()
         val envelope = response.document<JsonApiResponse<JsonObject>>()
         val obj = envelope.data?.let { it.toResource(response.status.value) }
@@ -683,15 +664,7 @@ class JsonApiClient(
 
     /** Authenticated DELETE. Returns on 2xx, throws [JsonApiException] otherwise. */
     suspend fun delete(path: String) {
-        val response = authed { token ->
-            client.delete("$baseUrl$path") {
-                header("Accept", VNDAPI)
-                if (token != null) header("Authorization", "Bearer $token")
-                contentType(ContentType.parse(VNDAPI))
-            }
-        }
-        if (!response.status.isSuccess()) throw response.toJsonApiException()
-        response.rejectForeignPage()
+        write(HttpMethod.Delete, path, payload = null).confirm()
     }
 
     /**
@@ -714,17 +687,7 @@ class JsonApiClient(
                 },
             )
         }.toString()
-        val response = authed { token ->
-            client.request("$baseUrl$path") {
-                this.method = HttpMethod.parse(method)
-                header("Accept", VNDAPI)
-                if (token != null) header("Authorization", "Bearer $token")
-                contentType(ContentType.parse(VNDAPI))
-                setBody(payload)
-            }
-        }
-        if (!response.status.isSuccess()) throw response.toJsonApiException()
-        response.rejectForeignPage()
+        write(HttpMethod.parse(method), path, payload).confirm()
     }
 
     /**
@@ -735,11 +698,7 @@ class JsonApiClient(
         path: String,
         extraParams: Map<String, String> = emptyMap(),
     ): Pair<JsonApiResourceObject?, List<JsonApiResourceObject>> {
-        val response = authedGet("$baseUrl$path") {
-            header("Accept", VNDAPI)
-            for ((k, v) in extraParams) parameter(k, v)
-            contentType(ContentType.parse(VNDAPI))
-        }
+        val response = getDocument("$baseUrl$path", extraParams)
         val envelope = response.readEnvelope<JsonObject>()
         val primary = envelope.data?.let { it.toResource(response.status.value) }
         return primary to envelope.included.orEmpty()
@@ -756,13 +715,8 @@ class JsonApiClient(
         pageSize: Int,
         extraParams: Map<String, String> = emptyMap(),
     ): Pair<List<JsonApiResourceObject>, List<JsonApiResourceObject>> {
-        val response = authedGet("$baseUrl$path") {
-            header("Accept", VNDAPI)
-            parameter("page[limit]", pageSize)
-            for ((k, v) in extraParams) parameter(k, v)
-            contentType(ContentType.parse(VNDAPI))
-        }
-        val page = response.readList()
+        val params = mapOf("page[limit]" to pageSize.toString()) + extraParams
+        val page = getDocument("$baseUrl$path", params).readList()
         return page.data to page.included
     }
 
@@ -772,12 +726,7 @@ class JsonApiClient(
      * of sending `links.next`. [params] carry the page parameters as well.
      */
     suspend fun fetchListPage(path: String, params: Map<String, String>): ListPage {
-        val response = authedGet("$baseUrl$path") {
-            header("Accept", VNDAPI)
-            for ((k, v) in params) parameter(k, v)
-            contentType(ContentType.parse(VNDAPI))
-        }
-        val page = response.readList()
+        val page = getDocument("$baseUrl$path", params).readList()
         return ListPage(page.data, page.meta)
     }
 
@@ -788,14 +737,7 @@ class JsonApiClient(
      * gracefully instead of throwing.
      */
     suspend fun postForJsonObject(path: String, payload: String): JsonObject? {
-        val response = authed { token ->
-            client.post("$baseUrl$path") {
-                header("Accept", "application/json")
-                if (token != null) header("Authorization", "Bearer $token")
-                contentType(ContentType.parse(VNDAPI))
-                setBody(payload)
-            }
-        }
+        val response = write(HttpMethod.Post, path, payload, accept = "application/json")
         if (response.isRefusal()) return null
         return suspendCatching {
             json.parseToJsonElement(response.body<String>()) as? JsonObject
@@ -826,7 +768,7 @@ class JsonApiClient(
         val response = authed { token ->
             client.post("$baseUrl$path") {
                 header("Accept", VNDAPI)
-                if (token != null) header("Authorization", "Bearer $token")
+                authorize(token)
                 setBody(
                     MultiPartFormDataContent(
                         formData {
@@ -891,7 +833,7 @@ class JsonApiClient(
         while (true) {
             val outcome = client.prepareGet(url) {
                 header("Accept", VNDAPI)
-                if (token != null) header("Authorization", "Bearer $token")
+                authorize(token)
                 if (ifNoneMatch != null) header(HttpHeaders.IfNoneMatch, ifNoneMatch)
                 for ((k, v) in params) parameter(k, v)
             }.execute { response -> boundedOutcome(response, url, ifNoneMatch != null, maxBytes) }
