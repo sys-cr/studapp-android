@@ -379,6 +379,7 @@ val appModule = module {
             client = get(parameters = { parametersOf(baseUrl, orgId) }),
             outboxRepository = get(),
             commentRepository = get(),
+            beforeSave = get<SessionWork>()::enlistCurrent,
         )
     }
     factory { (baseUrl: String, orgId: String) ->

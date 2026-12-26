@@ -62,13 +62,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import de.studapp2.open.core.connect.PendingConnectRequests
 import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.repository.EventRepository
 import de.studapp2.open.core.repository.OrganizationRepository
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.sync.BootstrapSyncCoordinator
+import de.studapp2.open.data.sync.blubber.BlubberOutboxWorker
 import de.studapp2.open.news.NewsSyncScheduler
 import de.studapp2.open.reminders.SessionReminderSync
 import de.studapp2.open.ui.components.LocalBottomBarInset
@@ -94,6 +98,7 @@ internal fun MainShell(
 ) {
     val shell = rememberShellState()
     BootstrapSync(session)
+    UnsentChatMessages(session)
     AlreadyConnectedNotice()
 
     // Startup is fully drawn once the shell with the home content shows.
@@ -209,6 +214,18 @@ private fun BootstrapSync(session: SessionState) {
                 semesterId = "",
             )
         }
+    }
+}
+
+/** Sends queued chat messages while the app is on screen, whichever page shows. */
+@Composable
+private fun UnsentChatMessages(session: SessionState) {
+    val outboxWorker: BlubberOutboxWorker = koinInject {
+        org.koin.core.parameter.parametersOf(session.jsonApiBaseUrl, session.orgId)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(session.orgId, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { outboxWorker.keepDraining(session.orgId) }
     }
 }
 

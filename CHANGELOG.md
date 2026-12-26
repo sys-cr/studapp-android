@@ -207,6 +207,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Blubber erkennt dich auch ohne Netz: Eigene Nachrichten stehen auf der
   richtigen Seite, und du kannst dich nicht mehr selbst ausblenden. „Chat
   verlassen“ und Einladen wirken bei doppeltem Tippen nur einmal.
+- Wartende Blubber-Nachrichten gehen auch dann hinaus, wenn kein Chat offen ist:
+  nach dem Start, nach dem Zurückkehren in die App und solange sie offen ist.
+  Eine Nachricht verlässt das Gerät nur unter dem Namen der Person, die sie
+  geschrieben hat.
 
 ## [1.0.3] – 2026-11-08
 
@@ -612,6 +616,9 @@ project follows [Semantic Versioning](https://semver.org/).
 - Blubber recognises you without a network too: your own messages stand on the
   right side, and you can no longer hide yourself. "Leave chat" and inviting
   take effect only once on a double tap.
+- Waiting Blubber messages go out even when no chat is open: after the start,
+  after returning to the app and while it is open. A message leaves the device
+  only under the name of the person who wrote it.
 
 ### [1.0.3] – 2026-11-08
 
