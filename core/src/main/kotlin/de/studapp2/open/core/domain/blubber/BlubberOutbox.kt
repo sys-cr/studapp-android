@@ -178,14 +178,14 @@ object BlubberOutboxPolicy {
         commentId: String,
         queued: List<BlubberOutboxItem>,
     ): List<BlubberOutboxItem> {
-        val needle = normalise(delivered.content)
+        val needle = normaliseSpaces(delivered.content)
         return queued
             .filter {
                 it.id != delivered.id &&
                     it.threadId == delivered.threadId &&
                     it.authorId == delivered.authorId &&
                     commentId !in it.knownCommentIds &&
-                    normalise(it.content) == needle
+                    normaliseSpaces(it.content) == needle
             }
             .map { it.copy(knownCommentIds = it.knownCommentIds + commentId) }
     }
@@ -193,13 +193,8 @@ object BlubberOutboxPolicy {
     private fun isSameMessage(item: BlubberOutboxItem, comment: BlubberComment): Boolean =
         comment.mkdate >= item.createdAt - CLOCK_SKEW_SECONDS && hasSameText(item, comment)
 
-    private fun hasSameText(item: BlubberOutboxItem, comment: BlubberComment): Boolean {
-        val needle = normalise(item.content)
-        return comment.authorId == item.authorId &&
-            (normalise(comment.contentRaw) == needle || normalise(comment.bodyPlain) == needle)
-    }
-
-    private fun normalise(text: String): String = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    private fun hasSameText(item: BlubberOutboxItem, comment: BlubberComment): Boolean =
+        comment.authorId == item.authorId && comment.holdsText(item.content)
 
     private const val UNAUTHORIZED = 401
     private const val REQUEST_TIMEOUT = 408

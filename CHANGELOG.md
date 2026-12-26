@@ -141,8 +141,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Blubber-Nachricht nicht noch einmal. Das gilt auch für die erste Nachricht
   eines neuen Chats, und ein zweiter Versuch legt keinen zweiten Chat an, auch
   wenn du die App zwischendurch beendet hast: Ein angefangener Chat steht
-  wieder im Formular und lässt sich fortsetzen oder verwerfen. Ist er fertig,
-  beginnt der nächste mit einem leeren Formular.
+  wieder im Formular und lässt sich fortsetzen oder verwerfen. Seine Nachricht
+  lässt sich nur noch ändern, solange sie den Server sicher nicht erreicht hat.
+  Ist er fertig, beginnt der nächste mit einem leeren Formular.
 - Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
 - Scheitert ein neuer Verbindungsversuch, bleibt der Echtheitsnachweis der
   bestehenden Verbindung erhalten, auch wenn zwei Versuche sich überschneiden.
@@ -525,7 +526,8 @@ project follows [Semantic Versioning](https://semver.org/).
   message a second time. This includes the first message of a new chat, and a
   second try does not create a second chat, not even when you closed the app in
   between: an unfinished chat is back in the form, where you can continue or
-  discard it. Once it is finished, the next one starts with an empty form.
+  discard it. Its message can only be changed while it certainly has not reached
+  the server. Once it is finished, the next one starts with an empty form.
 - An interrupted renewal of the sign-in no longer signs you out.
 - When a new attempt to connect fails, the authenticity check of the existing
   connection stays intact, even when two attempts overlap.

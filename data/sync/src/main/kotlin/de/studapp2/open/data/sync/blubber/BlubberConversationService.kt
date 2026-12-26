@@ -10,6 +10,7 @@ import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberContextType
 import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.blubber.BlubberThread
+import de.studapp2.open.core.domain.blubber.holdsText
 import de.studapp2.open.core.repository.BlubberCommentRepository
 import de.studapp2.open.core.repository.BlubberDraftRepository
 import de.studapp2.open.core.repository.BlubberThreadRepository
@@ -22,6 +23,10 @@ import de.studapp2.open.data.persistence.toBlubberThread
 import de.studapp2.open.data.persistence.toUserProfile
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLHandshakeException
 
 /** How far an attempt to start a private chat got. */
 sealed interface BlubberStartResult {
@@ -50,7 +55,9 @@ sealed interface BlubberStartResult {
  * continues where it stopped instead of leaving an empty channel behind. Where
  * only the answer was lost, the retry finds the server's channel or message
  * instead of sending it a second time. Every step is stored before the next
- * request goes out, so this also holds after the app was closed.
+ * request goes out, so this also holds after the app was closed. The text is
+ * what both are found by, so it is final once the server may hold it
+ * ([BlubberPrivateChatDraft.messageFixed]).
  */
 class BlubberConversationService(
     private val client: JsonApiClient,
@@ -102,17 +109,33 @@ class BlubberConversationService(
         }
 
         private suspend fun requestThread(): String? {
-            val lost = draft.creation?.let { findCreated(it) }
-            keep(draft.copy(creation = creationOf(draft, orgId)))
-            val threadId = lost ?: createThread(draft.message)
+            val unanswered = draft.creation
+            val threadId = when (unanswered) {
+                null -> firstRequest()
+                else -> findCreated(unanswered) ?: createThread(draft.message)
+            }
             keep(draft.copy(threadId = threadId))
             return threadId
         }
 
+        /** Takes the note back when the server certainly has no channel, so the text can still be changed. */
+        private suspend fun firstRequest(): String? {
+            keep(draft.copy(creation = creationOf(draft, orgId)))
+            return try {
+                createThread(draft.message)
+            } catch (error: JsonApiException) {
+                if (error.httpStatus in REFUSED) keep(draft.copy(creation = null))
+                throw error
+            } catch (error: IOException) {
+                if (error.neverReachedServer()) keep(draft.copy(creation = null))
+                throw error
+            }
+        }
+
         private suspend fun sendMessage(threadId: String) {
-            val lost = if (draft.messagePosted) findOwnMessage(threadId, orgId) else null
+            val lost = if (draft.messagePosted) findOwnMessage(draft.message, threadId, orgId) else null
             keep(draft.copy(messagePosted = true))
-            val comment = lost?.let { withText(it, draft.message) } ?: postFirstMessage(draft.message, threadId, orgId)
+            val comment = lost ?: postFirstMessage(draft.message, threadId, orgId)
             keep(draft.copy(sent = true))
             if (comment != null) commentRepository.upsertAll(listOf(comment))
         }
@@ -159,11 +182,9 @@ class BlubberConversationService(
         threadRepository.upsertAll(listOf(stored.copy(isFollowed = followed)))
     }
 
-    /** The channels known before the first request stay the ones of that request. */
     private suspend fun creationOf(draft: BlubberPrivateChatDraft, orgId: String) = BlubberChatCreation(
         message = draft.message,
-        knownThreadIds = draft.creation?.knownThreadIds
-            ?: threadRepository.all(orgId).mapTo(mutableSetOf()) { it.id },
+        knownThreadIds = threadRepository.all(orgId).mapTo(mutableSetOf()) { it.id },
     )
 
     /** The channel an unanswered request created after all: new, untouched and with nobody else in it. */
@@ -184,8 +205,8 @@ class BlubberConversationService(
     private suspend fun holdsNoMessages(threadId: String): Boolean =
         client.fetchAllWithIncluded(path = "/blubber-threads/$threadId/comments", pageSize = PAGE_SIZE).first.isEmpty()
 
-    /** The first message, when an unanswered request delivered it: the new channel holds no other of this user. */
-    private suspend fun findOwnMessage(threadId: String, orgId: String): BlubberComment? {
+    /** The first message with [text], when an unanswered request delivered it. */
+    private suspend fun findOwnMessage(text: String, threadId: String, orgId: String): BlubberComment? {
         val userId = ownUserId()
         val (comments, included) = client.fetchAllWithIncluded(
             path = "/blubber-threads/$threadId/comments",
@@ -195,19 +216,7 @@ class BlubberConversationService(
         val authors = blubberAuthors(included)
         return comments
             .mapNotNull { it.toBlubberComment(orgId, threadId, authors) }
-            .firstOrNull { it.authorId == userId }
-    }
-
-    /** [comment] with the text as it reads now, should it have changed since the unanswered request. */
-    private suspend fun withText(comment: BlubberComment, text: String): BlubberComment {
-        if (comment.contentRaw.trim() == text.trim()) return comment
-        val updated = client.patchForResource(
-            path = "/blubber-comments/${comment.id}",
-            type = "blubber-comments",
-            id = comment.id,
-            attributes = mapOf("content" to JsonPrimitive(text)),
-        ) { it.toBlubberComment(comment.orgId, comment.threadId) }
-        return updated ?: comment
+            .firstOrNull { it.authorId == userId && it.holdsText(text) }
     }
 
     private suspend fun ownUserId(): String = client.currentUserId() ?: throw IOException("user id not resolved")
@@ -245,5 +254,16 @@ class BlubberConversationService(
 
     private companion object {
         const val PAGE_SIZE = 100
+
+        const val REQUEST_TIMEOUT = 408
+
+        /** Statuses of a request the server turned down; a timeout (408) leaves open what it did. */
+        val REFUSED = (400..499) - REQUEST_TIMEOUT
     }
 }
+
+/** Whether no connection came about, so the request never went out. A timeout leaves that open. */
+private fun IOException.neverReachedServer(): Boolean = this is UnknownHostException ||
+    this is ConnectException ||
+    this is NoRouteToHostException ||
+    this is SSLHandshakeException

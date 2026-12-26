@@ -15,7 +15,8 @@ import kotlinx.serialization.Serializable
  * @property sent Set once the server took the first message.
  * @property participants Who takes part besides the author.
  * @property message The first message; a chat without one is never created.
- * @property creation Set before the channel is requested; its answer may get lost.
+ * @property creation Set before the channel is requested, as its answer may get lost; null again
+ *   when the server certainly created none.
  * @property messagePosted Set before the first message is posted; its answer may get lost.
  */
 @Serializable
@@ -27,7 +28,14 @@ data class BlubberPrivateChatDraft(
     val message: String,
     val creation: BlubberChatCreation? = null,
     val messagePosted: Boolean = false,
-)
+) {
+    /**
+     * Whether the server may hold [message] already, as the text of the channel
+     * it was requested with. It stays as it is from then on: the retry finds
+     * the channel and the message by it.
+     */
+    val messageFixed: Boolean get() = creation != null || threadId != null
+}
 
 /**
  * Somebody to invite, with just what the form shows again after a restart.
