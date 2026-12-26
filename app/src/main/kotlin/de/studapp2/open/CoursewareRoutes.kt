@@ -8,7 +8,6 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import de.studapp2.open.core.domain.ExternalLinkSanitizer
@@ -25,7 +24,6 @@ import de.studapp2.open.feature.courseware.CoursewareCardViewModel
 import de.studapp2.open.feature.courseware.CoursewareCourseCard
 import de.studapp2.open.feature.courseware.CoursewareRoot
 import de.studapp2.open.feature.courseware.CoursewareViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -73,7 +71,7 @@ internal fun CoursewareRoute(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val handover = rememberSingleTask()
     val tickets: WebLoginTicketClient = koinInject { parametersOf(session.jsonApiBaseUrl, session.orgId) }
     val viewModel: CoursewareViewModel = koinViewModel(key = "courseware-$courseId-$startUnitId") {
         parametersOf(session.orgId, session.jsonApiBaseUrl, courseId, startUnitId)
@@ -81,7 +79,7 @@ internal fun CoursewareRoute(
     CoursewareRoot(
         viewModel = viewModel,
         actions = CoursewareActions(
-            openWeb = { path -> openCoursewareInWeb(context, scope, tickets, organization, path) },
+            openWeb = { path -> openCoursewareInWeb(context, handover, tickets, organization, path) },
             openExternal = { url -> if (ExternalLinkSanitizer.isSafe(url)) context.openInDefaultBrowser(url) },
             openBlubber = onOpenChatChannel.takeIf { BlubberCapability.isEnabled(organization ?: return@takeIf false) },
             instanceHosts = instanceHosts(organization, session),
@@ -98,7 +96,7 @@ internal fun CoursewareRoute(
  */
 private fun openCoursewareInWeb(
     context: Context,
-    scope: CoroutineScope,
+    handover: SingleTask,
     tickets: WebLoginTicketClient,
     organization: Organization?,
     path: String,
@@ -107,7 +105,7 @@ private fun openCoursewareInWeb(
     val webLoginRoute = organization?.webLoginRoute
     val plain = CoursewareWebLink.pageUrl(webBase, path) ?: return
     val returnTo = CoursewareWebLink.returnTo(webBase, path)
-    scope.launch {
+    handover.launch {
         val url = if (webLoginRoute != null && returnTo != null) {
             tickets.ticketUrl(webLoginRoute, returnTo) ?: plain
         } else {

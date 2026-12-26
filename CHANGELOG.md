@@ -281,6 +281,15 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Hat eine Hochschule Schwarz, Weiß oder Grau als Farbe hinterlegt, bleiben die
   Kursfarben unterscheidbar. Quelltext-Beispiele in Courseware sehen im dunklen
   Modus aus wie im hellen.
+- Tippst du noch einmal auf den Stern in der Mensa-Kachel, nimmst du den
+  Favoriten zurück.
+- „Widget hinzufügen“ bietet Chats nur an, wenn deine Hochschule Blubber
+  anbietet, und „Hilfe & Anleitungen“ zeigt nur, was es bei ihr gibt. Schaltet
+  sie das Forum ab, schließt sich eine offene Forumseite.
+- Lässt sich kein Browser öffnen, sagt die App das. Ein doppelter Tipp auf „In
+  Stud.IP öffnen“ öffnet nur noch einen Tab.
+- Vor „Hochschule wechseln“ sagt die App nun, dass sie dabei alle lokalen Daten
+  dieser Hochschule löscht.
 
 ## [1.0.3] – 2026-11-08
 
@@ -754,6 +763,14 @@ project follows [Semantic Versioning](https://semver.org/).
 - Course colours stay distinguishable when a university has set black, white or
   grey as its colour. Code samples in Courseware read the same in dark mode as
   in light mode.
+- Tapping the star in the cafeteria tile again takes the favourite back.
+- “Add widget” offers chats only where your university offers Blubber, and “Help
+  & guides” shows only what it has. When it switches the forum off, an open
+  forum page closes.
+- The app says so when no browser can be opened. A double tap on “Open in
+  Stud.IP” opens one tab only.
+- Before “Switch university” the app now says that this deletes all local data
+  of the current university.
 
 ### [1.0.3] – 2026-11-08
 

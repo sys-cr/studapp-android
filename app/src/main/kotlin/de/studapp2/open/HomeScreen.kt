@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.HomeWidgetSetting
 import de.studapp2.open.core.domain.SessionState
+import de.studapp2.open.core.domain.blubber.BlubberCapability
 import de.studapp2.open.core.domain.mergedWithDefaults
 import de.studapp2.open.core.repository.AppPreferences
 import de.studapp2.open.feature.courses.CourseQuickAction
@@ -96,7 +97,7 @@ fun HomeScreen(
     val prefs: AppPreferences = org.koin.compose.koinInject()
     val scope = rememberCoroutineScope()
     val persisted by prefs.homeWidgets.collectAsStateWithLifecycle(emptyList())
-    val onOpenUrl: (String) -> Unit = { url -> context.openInDefaultBrowser(url) }
+    val onOpenUrl: (String) -> Unit = context::openInDefaultBrowser
     val blubberData: LocalBlubberData = org.koin.compose.koinInject()
 
     HomeContent(
@@ -110,6 +111,7 @@ fun HomeScreen(
             teaching = teaching,
             mensaAvailable = mensaProvider != null,
             forumAvailable = isForumOverviewAvailable(organization),
+            blubberAvailable = organization != null && BlubberCapability.isEnabled(organization),
         ),
         actions = HomeActions(
             onRefresh = viewModel::refresh,
@@ -157,6 +159,8 @@ internal data class HomeContentState(
     val mensaAvailable: Boolean = false,
     /** The app can read the institution's forums; without them the widget is not offered. */
     val forumAvailable: Boolean = false,
+    /** The institution offers Blubber; without it the chat tile is not offered. */
+    val blubberAvailable: Boolean = false,
 )
 
 /** Callbacks for [HomeContent], grouped to keep its parameter list small. */
@@ -223,6 +227,7 @@ internal fun HomeContent(
                             mensaAvailable = state.mensaAvailable,
                             forumWidget = forumWidget,
                             forumAvailable = state.forumAvailable,
+                            blubberAvailable = state.blubberAvailable,
                             hasPinnedCourses = state.pinned.isNotEmpty(),
                             pinnedCourses = {
                                 PinnedCoursesSection(
@@ -250,6 +255,7 @@ internal fun HomeContent(
                 config = state.widgets,
                 mensaAvailable = state.mensaAvailable,
                 forumAvailable = state.forumAvailable,
+                blubberAvailable = state.blubberAvailable,
                 onPersist = actions.onPersistWidgets,
                 onBlubberRemoved = actions.onBlubberRemoved,
                 onDismiss = { mode = HomeMode.Display },

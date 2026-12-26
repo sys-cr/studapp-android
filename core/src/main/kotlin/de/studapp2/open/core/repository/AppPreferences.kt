@@ -118,7 +118,7 @@ interface AppPreferences {
     fun favoriteMensaId(orgId: String): Flow<Int?>
 
     /** Persists the favourite canteen for the organization. */
-    suspend fun setFavoriteMensaId(orgId: String, canteenId: Int)
+    suspend fun setFavoriteMensaId(orgId: String, canteenId: Int?)
 
     /** Personal Stud.IP iCal key per organisation – prefills the calendar-subscribe
      *  sheet so the user only enters it once. Read-only feed key, not an auth token. */

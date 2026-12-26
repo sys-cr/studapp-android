@@ -30,9 +30,10 @@ internal fun HomeWidgetList(
     mensaAvailable: Boolean = false,
     forumWidget: @Composable () -> Unit = {},
     forumAvailable: Boolean = false,
+    blubberAvailable: Boolean = false,
 ) {
     // As on iOS, a widget with nothing to draw takes no place, not even in the arranging list.
-    val shown = config.homeWidgetCatalog(mensaAvailable, forumAvailable)
+    val shown = config.homeWidgetCatalog(mensaAvailable, forumAvailable, blubberAvailable)
         .filter { it.visible }
         .filter { it.key != WIDGET_PINNED || hasPinnedCourses }
         .filter { it.key != WIDGET_COURSES || state.currentCourse() != null }
@@ -89,14 +90,22 @@ internal val DEFAULT_HOME_WIDGETS = listOf(
 /**
  * The widgets offered on the home cover and in its editor. Mensa only appears
  * when the organisation provides a usable mensa (`Organization.enabledMensaProvider`),
- * and the forum only where the app can read it ([isForumOverviewAvailable]). A
- * stored "on" for either stays in the config untouched and simply shows nothing.
+ * the forum only where the app can read it ([isForumOverviewAvailable]), and the
+ * chats only where the site offers Blubber. A stored "on" for any stays in the
+ * config untouched and simply shows nothing.
  */
 internal fun List<HomeWidgetSetting>.homeWidgetCatalog(
     mensaAvailable: Boolean,
     forumAvailable: Boolean,
-): List<HomeWidgetSetting> =
-    filter { (it.key != WIDGET_MENSA || mensaAvailable) && (it.key != WIDGET_FORUM || forumAvailable) }
+    blubberAvailable: Boolean,
+): List<HomeWidgetSetting> = filter {
+    when (it.key) {
+        WIDGET_MENSA -> mensaAvailable
+        WIDGET_FORUM -> forumAvailable
+        WIDGET_BLUBBER -> blubberAvailable
+        else -> true
+    }
+}
 
 /**
  * iOS "Aktuelle Veranstaltung": the course of the next upcoming session, else

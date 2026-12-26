@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -203,7 +202,9 @@ internal fun CoursesRoute(
         return
     }
 
-    forumCourseId?.let { courseId ->
+    // Open or restored pages go with the forum when the site switches it off.
+    val forumGone = isForumSwitchedOff(organization)
+    forumCourseId?.takeUnless { forumGone }?.let { courseId ->
         ForumRoute(
             session = session,
             organization = organization,
@@ -215,7 +216,8 @@ internal fun CoursesRoute(
         return
     }
 
-    if (showsForumOverview && selectedCourseId == null) {
+    val overviewHidden = forumGone.or(selectedCourseId != null)
+    if (showsForumOverview && !overviewHidden) {
         ForumOverviewRoute(
             session = session,
             organization = organization,
@@ -333,13 +335,13 @@ private fun forumOverviewCard(organization: Organization?, onOpen: () -> Unit): 
 @Composable
 private fun rememberWebPathOpener(session: SessionState, organization: Organization?): (String) -> Unit {
     val context = LocalContext.current
-    val handoffScope = rememberCoroutineScope()
+    val handover = rememberSingleTask()
     val webLoginTicketClient: WebLoginTicketClient =
         koinInject { org.koin.core.parameter.parametersOf(session.jsonApiBaseUrl, session.orgId) }
     return { path ->
         val fallback = SiteUrls.webUrl(session.jsonApiBaseUrl, path)
         val webLoginRoute = organization?.webLoginRoute
-        handoffScope.launch {
+        handover.launch {
             val url = if (webLoginRoute != null) {
                 webLoginTicketClient.ticketUrl(webLoginRoute, path) ?: fallback
             } else {
@@ -375,9 +377,7 @@ private fun CoursesListContent(
     if (showHelp) {
         StudAppHelpSheet(
             title = stringResource(R.string.courses_help_title),
-            body = stringResource(
-                if (catalogueAvailable) R.string.courses_help_body else R.string.courses_help_body_mine_only,
-            ),
+            body = stringResource(coursesHelpBody(catalogueAvailable)),
             icon = Icons.Default.School,
             onDismiss = { showHelp = false },
         )

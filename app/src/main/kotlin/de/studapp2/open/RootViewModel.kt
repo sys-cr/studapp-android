@@ -178,6 +178,9 @@ class RootViewModel(
         teardown.start(session.orgId, TeardownReason.SignOut).join()
     }
 
+    /** Site and version of a confirmed notice that could not be stored; it stays closed until the app ends. */
+    private val unstoredConfirmation = MutableStateFlow<Pair<String, String>?>(null)
+
     /**
      * The operator notice to show once after connecting, or `null`. Tracks the
      * signed-in site's snapshot and the locally confirmed version, so a changed
@@ -194,8 +197,10 @@ class RootViewModel(
     private fun disclaimerFlow(orgId: String) = combine(
         organizations.getOrganizations().map { orgs -> orgs.firstOrNull { it.id == orgId } },
         appPreferences.confirmedDisclaimerVersion(orgId),
-    ) { organization, confirmedVersion ->
+        unstoredConfirmation,
+    ) { organization, confirmedVersion, unstored ->
         organization?.let { DisclaimerGate.pending(it, confirmedVersion) }
+            ?.takeUnless { it.orgId to it.version == unstored }
     }
 
     /**
@@ -205,7 +210,8 @@ class RootViewModel(
     fun confirmDisclaimer() {
         val pending = pendingDisclaimer.value ?: return
         viewModelScope.launch {
-            appPreferences.setConfirmedDisclaimerVersion(pending.orgId, pending.version)
+            suspendCatching { appPreferences.setConfirmedDisclaimerVersion(pending.orgId, pending.version) }
+                .onFailure { unstoredConfirmation.value = pending.orgId to pending.version }
         }
     }
 

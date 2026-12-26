@@ -172,7 +172,7 @@ internal fun SettingsRoute(
         // DSGVO Art. 17: erase cache + tokens + session → app returns to login.
         // Runs in the application scope; the root shows how it went.
         onDeleteAllData = privacyVm::deleteAllLocalData,
-        onOpenUrl = { url -> context.openInDefaultBrowser(url) },
+        onOpenUrl = context::openInDefaultBrowser,
         // Barrier reports concern the app, so they go to the app's own support.
         onReportAccessibility = { reportAccessibility(context, AppAttribution.SUPPORT_EMAIL) },
         hochschulLinks = orgInfo.links,
@@ -193,7 +193,7 @@ internal fun SettingsRoute(
                 apiBaseUrl = session.jsonApiBaseUrl,
             )
         },
-        helpOverview = { onHelpBack -> HelpOverviewScreen(onBack = onHelpBack) },
+        helpOverview = { onHelpBack -> HelpOverviewScreen(rememberOrganization(session), onBack = onHelpBack) },
         modifier = modifier,
     )
 }

@@ -268,8 +268,11 @@ class DataStoreAppPreferences(
         prefs[favoriteMensaKey(orgId)]
     }
 
-    override suspend fun setFavoriteMensaId(orgId: String, canteenId: Int) {
-        context.appPrefsDataStore.edit { it[favoriteMensaKey(orgId)] = canteenId }
+    override suspend fun setFavoriteMensaId(orgId: String, canteenId: Int?) {
+        context.appPrefsDataStore.edit { prefs ->
+            val key = favoriteMensaKey(orgId)
+            if (canteenId == null) prefs.remove(key) else prefs[key] = canteenId
+        }
     }
 
     // Confirmed operator-notice version, keyed per organisation (dynamic key).

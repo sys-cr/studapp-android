@@ -34,6 +34,10 @@ private const val FORUM_FEATURE = "forum"
 internal fun isForumAvailable(organization: Organization?): Boolean =
     organization?.supportsFeature(FORUM_FEATURE) == true
 
+/** Whether the site is known and has no forum for the app; false while it is still being read. */
+internal fun isForumSwitchedOff(organization: Organization?): Boolean =
+    organization != null && !isForumAvailable(organization)
+
 /**
  * The forum tile of a course page; nothing where the site has not switched
  * the forum on. Before Stud.IP 6.1 there is nothing for the app to read, so the tile

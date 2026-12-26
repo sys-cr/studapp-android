@@ -44,6 +44,7 @@ class HomeWidgetEditingTest {
                 config = config,
                 mensaAvailable = true,
                 forumAvailable = true,
+                blubberAvailable = true,
                 onPersist = { persisted += it },
                 onBlubberRemoved = { removals++ },
                 onDismiss = {},

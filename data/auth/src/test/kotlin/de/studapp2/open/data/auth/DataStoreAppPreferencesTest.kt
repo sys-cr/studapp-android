@@ -46,6 +46,15 @@ class DataStoreAppPreferencesTest {
     }
 
     @Test
+    fun `the favourite canteen can be taken back`() = runTest {
+        prefs.setFavoriteMensaId("org", 7)
+        assertEquals(7, prefs.favoriteMensaId("org").first())
+
+        prefs.setFavoriteMensaId("org", null)
+        assertEquals(null, prefs.favoriteMensaId("org").first())
+    }
+
+    @Test
     fun `an unfinished chat is kept per organisation and goes at sign-out`() = runTest {
         val drafts = DataStoreBlubberDraftRepository(context)
         val draft = BlubberPrivateChatDraft(

@@ -419,6 +419,26 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `a notice that cannot be stored as confirmed still lets the person in`() = runTest {
+        val organizations = mockk<OrganizationRepository>(relaxed = true) {
+            io.mockk.every { getOrganizations() } returns
+                MutableStateFlow(listOf(siteWith(OrganizationDisclaimer("Hinweis", "Notice", "v1"))))
+        }
+        val prefs = mockk<de.studapp2.open.core.repository.AppPreferences>(relaxed = true) {
+            io.mockk.every { confirmedDisclaimerVersion(session.orgId) } returns MutableStateFlow(null)
+            coEvery { setConfirmedDisclaimerVersion(any(), any()) } throws java.io.IOException("disk full")
+        }
+        val vm = RootViewModel(repoWith(session), authMock(), teardownMock(), organizations, prefs)
+        backgroundScope.launch { vm.pendingDisclaimer.collect {} }
+        advanceUntilIdle()
+
+        vm.confirmDisclaimer()
+        advanceUntilIdle()
+
+        assertEquals(null, vm.pendingDisclaimer.value)
+    }
+
+    @Test
     fun `a problem is shown with the institution's support address until it is dismissed`() = runTest {
         val organizations = mockk<OrganizationRepository>(relaxed = true) {
             coEvery { getOrganizationById(session.orgId) } returns siteWith(null, supportEmail = "support@example.org")

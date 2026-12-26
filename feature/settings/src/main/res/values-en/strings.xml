@@ -16,7 +16,7 @@
     <string name="settings_switch_org">Switch university</string>
     <string name="settings_logout">Sign out</string>
     <string name="settings_switch_org_dialog_title">Switch university?</string>
-    <string name="settings_switch_org_dialog_body">You will return to the university picker and be signed out of the current university.</string>
+    <string name="settings_switch_org_dialog_body">You will return to the university picker and be signed out of the current university. All local data of this university will be deleted.</string>
     <string name="settings_switch_org_dialog_confirm">Switch</string>
     <string name="settings_logout_dialog_title">Sign out?</string>
     <string name="settings_logout_dialog_body">You will be signed out and all local data of this university will be deleted.</string>
