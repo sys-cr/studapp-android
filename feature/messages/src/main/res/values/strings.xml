@@ -57,6 +57,8 @@
     <string name="compose_body_a11y">Nachrichten-Text</string>
     <string name="compose_error_title">Senden fehlgeschlagen</string>
     <string name="compose_error_message">Senden fehlgeschlagen. Bitte erneut versuchen.</string>
+    <string name="compose_unconfirmed_title">Senden nicht bestätigt</string>
+    <string name="compose_unconfirmed_message">Stud.IP hat nicht geantwortet. Deine Nachricht ist vielleicht trotzdem angekommen. Wenn du sie noch einmal sendest, sieht die App zuerst in deinen gesendeten Nachrichten nach, ob sie schon da ist.</string>
     <string name="compose_error_ok">OK</string>
     <string name="compose_discard_title">Entwurf verwerfen?</string>
     <string name="compose_discard_confirm">Verwerfen</string>

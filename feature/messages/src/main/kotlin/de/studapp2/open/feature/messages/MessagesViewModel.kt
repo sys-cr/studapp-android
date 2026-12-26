@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.ContentReport
 import de.studapp2.open.core.domain.HiddenAuthor
 import de.studapp2.open.core.domain.Message
+import de.studapp2.open.core.domain.MessageSendResult
 import de.studapp2.open.core.domain.UserProfile
 import de.studapp2.open.core.domain.supportsFeature
 import de.studapp2.open.core.repository.HiddenAuthorRepository
@@ -77,7 +78,7 @@ enum class MessageFilter { Inbox, Sent, Unread }
  * would outlive the send in this shared ViewModel, and the composer opened next
  * would close at once and lose its content.
  */
-enum class SendState { Idle, Sending, Error }
+enum class SendState { Idle, Sending, Error, Unconfirmed }
 
 /**
  * Recipient search of the composer: the trimmed [query] the state belongs to,
@@ -395,15 +396,21 @@ class MessagesViewModel(
         if (recipientIds.isEmpty() || trimmedSubject.isEmpty() || trimmedBody.isEmpty()) return
         if (_sendState.value == SendState.Sending) return
         val composer = composerId
+        _sendState.value = SendState.Sending
         viewModelScope.launch {
-            _sendState.value = SendState.Sending
-            val ok = repository.sendMessage(recipientIds, trimmedSubject, trimmedBody)
-            if (composer == composerId) _sendState.value = if (ok) SendState.Idle else SendState.Error
-            if (ok) {
+            val result = repository.sendMessage(recipientIds, trimmedSubject, trimmedBody)
+            if (composer == composerId) _sendState.value = stateAfter(result)
+            if (result == MessageSendResult.Sent) {
                 _sentComposer.value = composer
                 sync()
             }
         }
+    }
+
+    private fun stateAfter(result: MessageSendResult): SendState = when (result) {
+        MessageSendResult.Sent -> SendState.Idle
+        MessageSendResult.Failed -> SendState.Error
+        MessageSendResult.Unconfirmed -> SendState.Unconfirmed
     }
 
     fun resetSend() {

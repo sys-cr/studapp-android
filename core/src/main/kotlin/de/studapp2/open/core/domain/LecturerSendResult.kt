@@ -16,6 +16,12 @@ enum class LecturerSendError {
     /** The server is rate-limiting sends (HTTP 429). */
     RateLimited,
 
+    /**
+     * The answer was lost, so the text may have arrived. Sent again, the same
+     * text is first looked for on the server.
+     */
+    Unconfirmed,
+
     /** Transport failure or any other unclassified error. */
     Network,
 }

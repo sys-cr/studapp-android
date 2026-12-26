@@ -7,13 +7,17 @@ package de.studapp2.open.data.persistence.repository
 import de.studapp2.open.core.domain.Announcement
 import de.studapp2.open.core.domain.AnnouncementEditError
 import de.studapp2.open.core.domain.AnnouncementEditResult
+import de.studapp2.open.core.domain.LecturerSendError
 import de.studapp2.open.core.domain.LecturerSendResult
+import de.studapp2.open.core.domain.forum.ForumMarkup
 import de.studapp2.open.core.repository.AnnouncementRepository
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
 import de.studapp2.open.data.persistence.dao.AnnouncementDao
 import de.studapp2.open.data.persistence.entity.AnnouncementEntity
+import de.studapp2.open.data.persistence.epochSeconds
+import de.studapp2.open.data.persistence.jsonStr
 import de.studapp2.open.data.persistence.sync.BranchOutcome
 import de.studapp2.open.data.persistence.sync.DeltaSyncRunner
 import de.studapp2.open.data.persistence.sync.SyncBatch
@@ -167,9 +171,27 @@ class AnnouncementRepositoryImpl(
             "comments-allowed":false,
             "publication-start":"$start","publication-end":"$end"}}}
         """.trimIndent().replace("\n", "")
-        jsonApiClient.postJson("/courses/$courseId/news", payload)
-        LecturerSendResult.Sent(null)
+        val delivered = sends.send(
+            text = OutgoingNews(courseId, title, content),
+            hasArrived = { since -> isPublished(courseId, title, content, since) },
+            post = { jsonApiClient.postJson("/courses/$courseId/news", payload) },
+        )
+        if (delivered) LecturerSendResult.Sent(null) else LecturerSendResult.Failed(LecturerSendError.Unconfirmed)
     }.getOrElse { LecturerSendResult.Failed(it.toLecturerSendError()) }
+
+    private data class OutgoingNews(val courseId: String, val title: String, val content: String)
+
+    private val sends = UnansweredSends<OutgoingNews>(jsonApiClient::serverTime)
+
+    private suspend fun isPublished(courseId: String, title: String, content: String, since: Long): Boolean {
+        val (news, _) = jsonApiClient.fetchPageWithIncluded("/courses/$courseId/news", NEWS_LOOKUP_SIZE)
+        return news.any {
+            val created = it.attributes?.get("mkdate")?.jsonPrimitive?.let(::epochSeconds) ?: 0L
+            created >= since &&
+                jsonStr(it.attributes?.get("title"))?.trim() == title.trim() &&
+                ForumMarkup.saysTheSame(jsonStr(it.attributes?.get("content")).orEmpty(), content)
+        }
+    }
 
     override suspend fun updateAnnouncement(
         id: String,
@@ -264,3 +286,6 @@ private const val HTTP_UNPROCESSABLE = 422
 
 /** Ids per `UPDATE … IN (…)`; well below SQLite's limit of bound variables. */
 private const val MARK_READ_CHUNK = 500
+
+/** How many announcements are searched for one whose answer was lost; Stud.IP lists the pinned ones first. */
+private const val NEWS_LOOKUP_SIZE = 30

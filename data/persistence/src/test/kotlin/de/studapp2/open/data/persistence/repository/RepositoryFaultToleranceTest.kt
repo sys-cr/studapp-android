@@ -6,6 +6,7 @@ package de.studapp2.open.data.persistence.repository
 
 import de.studapp2.open.core.domain.AnnouncementEditResult
 import de.studapp2.open.core.domain.LecturerSendResult
+import de.studapp2.open.core.domain.MessageSendResult
 import de.studapp2.open.core.domain.Semester
 import de.studapp2.open.core.domain.UploadDocument
 import de.studapp2.open.core.repository.FileTreeSyncSession
@@ -78,7 +79,8 @@ class RepositoryFaultToleranceTest {
         thrownUnder(fault) { repo.syncMessages(ORG) }
         assertNull(assertSurvives(fault) { repo.fetchMessageBody("m1") })
         assertTrue(assertSurvives(fault) { repo.sendCourseMassMail("c1", "S", "B") } is LecturerSendResult.Failed)
-        assertEquals(fault.acceptedByServer, assertSurvives(fault) { repo.sendMessage("u2", "S", "B") })
+        val sent = assertSurvives(fault) { repo.sendMessage(listOf("u2"), "S", "B") }
+        assertEquals(fault.acceptedByServer, sent == MessageSendResult.Sent, "$sent")
 
         assertTrue(server.faulted > 0)
         assertCacheUntouched(fault, dao)

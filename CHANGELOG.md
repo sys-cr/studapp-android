@@ -226,6 +226,13 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Beendet das System die App während eines Downloads, sagt die Mitteilung nach
   dem nächsten Start, dass die Datei nicht geladen werden konnte, statt für
   immer zu laden. Die unfertige Datei wird gelöscht.
+- Bleibt beim Senden einer Nachricht, einer Rundmail oder einer Ankündigung die
+  Antwort von Stud.IP aus, sagt die App, dass der Text vielleicht trotzdem
+  angekommen ist. Beim nächsten Versuch sieht sie zuerst in deinen gesendeten
+  Nachrichten oder in den Ankündigungen nach und sendet ihn nicht doppelt, wenn
+  er dort steht.
+- Bricht die Verbindung nach dem Hochladen einer Datei ab, erscheint die Datei
+  trotzdem in ihrem Ordner, wenn sie angekommen ist.
 
 ## [1.0.3] – 2026-11-08
 
@@ -648,6 +655,12 @@ project follows [Semantic Versioning](https://semver.org/).
 - When the system ends the app during a download, its notification says after
   the next start that the file could not be downloaded, instead of loading
   forever. The unfinished file is deleted.
+- When Stud.IP does not answer while a message, a mass mail or an announcement
+  is being sent, the app says that the text may have arrived all the same. On
+  the next try it first looks in your sent messages or in the announcements and
+  does not send the text twice when it is there.
+- When the connection breaks after a file was uploaded, the file still shows up
+  in its folder if it arrived.
 
 ### [1.0.3] – 2026-11-08
 

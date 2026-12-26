@@ -48,6 +48,7 @@
     <string name="course_massmail_sending">Sending group mail …</string>
     <string name="course_send_error_not_lecturer">This action is only available to lecturers of the course.</string>
     <string name="course_send_error_rate_limited">Too many sends in a short time. Please wait a moment and try again.</string>
+    <string name="course_send_error_unconfirmed">Stud.IP did not answer. Your text may have arrived all the same. When you send it again, the app first looks for it in your sent messages or in the announcements.</string>
     <string name="course_send_error_network">Sending failed. Please check your connection and try again.</string>
     <string name="course_cancel">Cancel</string>
     <string name="course_send_success">Sent.</string>

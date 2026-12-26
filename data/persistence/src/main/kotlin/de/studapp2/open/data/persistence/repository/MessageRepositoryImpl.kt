@@ -4,8 +4,11 @@
 
 package de.studapp2.open.data.persistence.repository
 
+import de.studapp2.open.core.domain.LecturerSendError
 import de.studapp2.open.core.domain.LecturerSendResult
 import de.studapp2.open.core.domain.Message
+import de.studapp2.open.core.domain.MessageSendResult
+import de.studapp2.open.core.domain.forum.ForumMarkup
 import de.studapp2.open.core.repository.MessageRepository
 import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.jsonapi.JsonApiClient
@@ -13,7 +16,9 @@ import de.studapp2.open.data.jsonapi.JsonApiResourceObject
 import de.studapp2.open.data.persistence.dao.MessageDao
 import de.studapp2.open.data.persistence.entity.MessageEntity
 import de.studapp2.open.data.persistence.epochSeconds
+import de.studapp2.open.data.persistence.jsonStr
 import de.studapp2.open.data.persistence.membershipUserId
+import de.studapp2.open.data.persistence.relIds
 import de.studapp2.open.data.persistence.sync.BranchOutcome
 import de.studapp2.open.data.persistence.sync.DeltaSyncRunner
 import de.studapp2.open.data.persistence.sync.SyncBatch
@@ -162,25 +167,16 @@ class MessageRepositoryImpl(
         )
     }
 
-    override suspend fun sendMessage(recipientId: String, subject: String, body: String): Boolean = sendMessage(
-        listOf(recipientId),
-        subject,
-        body,
-    )
-
-    override suspend fun sendMessage(recipientIds: List<String>, subject: String, body: String): Boolean =
+    // Result boundary: whatever goes wrong becomes a typed result for the UI.
+    override suspend fun sendMessage(recipientIds: List<String>, subject: String, body: String): MessageSendResult =
         suspendCatching {
-            val ids = recipientIds.distinct().filter { it.isNotBlank() }
-            if (ids.isEmpty()) return false
-            val recipientData = ids.joinToString(",") { """{"type":"users","id":${jsonApiEscape(it)}}""" }
-            val payload = """
-                {"data":{"type":"messages",
-                "attributes":{"subject":${jsonApiEscape(subject)},"message":${jsonApiEscape(body)}},
-                "relationships":{"recipients":{"data":[$recipientData]}}}}
-            """.trimIndent().replace("\n", "")
-            jsonApiClient.postJson("/messages", payload)
-            true
-        }.getOrDefault(false)
+            val recipients = recipientIds.filterTo(mutableSetOf()) { it.isNotBlank() }
+            when {
+                recipients.isEmpty() -> MessageSendResult.Failed
+                deliver(OutgoingMessage(recipients, subject, body)) -> MessageSendResult.Sent
+                else -> MessageSendResult.Unconfirmed
+            }
+        }.getOrDefault(MessageSendResult.Failed)
 
     // Result boundary: every failure becomes a typed LecturerSendResult for the UI.
     override suspend fun sendCourseMassMail(
@@ -190,24 +186,54 @@ class MessageRepositoryImpl(
     ): LecturerSendResult = suspendCatching {
         // Collect every member's user id (paginated, deduped) – a user can
         // legally appear under more than one permission in a course.
-        val recipients = mutableSetOf<String>()
+        val recipients = sortedSetOf<String>()
         jsonApiClient.paginate("/courses/$courseId/memberships") { res -> res.membershipUserId() }
             .collect { page -> recipients.addAll(page.filterNotNull()) }
-        if (recipients.isEmpty()) {
-            LecturerSendResult.Sent(0)
-        } else {
-            val recipientData = recipients.sorted()
-                .joinToString(",") { """{"type":"users","id":${jsonApiEscape(it)}}""" }
-            val payload = """
-                {"data":{"type":"messages",
-                "attributes":{"subject":${jsonApiEscape(subject)},"message":${jsonApiEscape(body)}},
-                "relationships":{"recipients":{"data":[$recipientData]}}}}
-            """.trimIndent().replace("\n", "")
-            jsonApiClient.postJson("/messages", payload)
-            LecturerSendResult.Sent(recipients.size)
+        when {
+            recipients.isEmpty() -> LecturerSendResult.Sent(0)
+            deliver(OutgoingMessage(recipients, subject, body)) -> LecturerSendResult.Sent(recipients.size)
+            else -> LecturerSendResult.Failed(LecturerSendError.Unconfirmed)
         }
     }.getOrElse { LecturerSendResult.Failed(it.toLecturerSendError()) }
+
+    private data class OutgoingMessage(val recipients: Set<String>, val subject: String, val body: String)
+
+    private val sends = UnansweredSends<OutgoingMessage>(jsonApiClient::serverTime)
+
+    /** True once [message] is on the server, false while nobody knows. */
+    private suspend fun deliver(message: OutgoingMessage): Boolean = sends.send(
+        text = message,
+        hasArrived = { since -> isInOutbox(message, since) },
+        post = { post(message) },
+    )
+
+    private suspend fun post(message: OutgoingMessage) {
+        val recipientData = message.recipients.joinToString(",") { """{"type":"users","id":${jsonApiEscape(it)}}""" }
+        val subject = jsonApiEscape(message.subject)
+        val payload = """
+            {"data":{"type":"messages",
+            "attributes":{"subject":$subject,"message":${jsonApiEscape(message.body)}},
+            "relationships":{"recipients":{"data":[$recipientData]}}}}
+        """.trimIndent().replace("\n", "")
+        jsonApiClient.postJson("/messages", payload)
+    }
+
+    /** Looks through the newest sent messages; the outbox runs newest first. */
+    private suspend fun isInOutbox(message: OutgoingMessage, since: Long): Boolean {
+        val userId = jsonApiClient.currentUserId() ?: throw IOException("user id not resolved")
+        val (sent, _) = jsonApiClient.fetchPageWithIncluded("/users/$userId/outbox", OUTBOX_LOOKUP_SIZE)
+        return sent.any { it.isSameAs(message) && (it.mkdateSeconds() ?: 0L) >= since }
+    }
+
+    /** Stud.IP adds the people a recipient forwards their messages to. */
+    private fun JsonApiResourceObject.isSameAs(message: OutgoingMessage): Boolean =
+        jsonStr(attributes?.get("subject"))?.trim() == message.subject.trim() &&
+            ForumMarkup.saysTheSame(jsonStr(attributes?.get("message")).orEmpty(), message.body) &&
+            relIds("recipients")?.containsAll(message.recipients) != false
 }
+
+/** How many sent messages are searched for one whose answer was lost. */
+private const val OUTBOX_LOOKUP_SIZE = 10
 
 /**
  * A mailbox page carries the full message body, so it is far heavier than a

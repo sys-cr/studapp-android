@@ -5,6 +5,7 @@
 package de.studapp2.open.feature.messages
 
 import de.studapp2.open.core.domain.Message
+import de.studapp2.open.core.domain.MessageSendResult
 import de.studapp2.open.core.domain.Organization
 import de.studapp2.open.core.repository.HiddenAuthorRepository
 import de.studapp2.open.core.repository.MessageRepository
@@ -76,7 +77,7 @@ class MessageSendLifecycleTest {
 
     @Test
     fun `a composer opened after a send stays open`() = runTest {
-        coEvery { repository.sendMessage(listOf("u-sender"), "Re: Hallo", "Danke") } returns true
+        coEvery { repository.sendMessage(listOf("u-sender"), "Re: Hallo", "Danke") } returns MessageSendResult.Sent
         val vm = viewModel()
         advanceUntilIdle()
         val first = listen(vm)
@@ -96,7 +97,7 @@ class MessageSendLifecycleTest {
 
     @Test
     fun `subject and body go out trimmed`() = runTest {
-        coEvery { repository.sendMessage(listOf("u1", "u2"), "Betreff", "Text") } returns true
+        coEvery { repository.sendMessage(listOf("u1", "u2"), "Betreff", "Text") } returns MessageSendResult.Sent
         val vm = viewModel()
         val heard = listen(vm)
 
@@ -108,7 +109,7 @@ class MessageSendLifecycleTest {
 
     @Test
     fun `a failed send stays an error and confirms nothing`() = runTest {
-        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } returns false
+        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } returns MessageSendResult.Failed
         val vm = viewModel()
         val heard = listen(vm)
 
@@ -120,8 +121,23 @@ class MessageSendLifecycleTest {
     }
 
     @Test
+    fun `a lost answer is told apart from a failure and a second tap sends nothing`() = runTest {
+        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } returns MessageSendResult.Unconfirmed
+        val vm = viewModel()
+        val heard = listen(vm)
+
+        vm.send(listOf("u-sender"), "Re: Hallo", "Danke")
+        vm.send(listOf("u-sender"), "Re: Hallo", "Danke")
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.sendMessage(any<List<String>>(), any(), any()) }
+        assertEquals(SendState.Unconfirmed, vm.sendState.value)
+        assertEquals(emptyList<Unit>(), heard)
+    }
+
+    @Test
     fun `the send shows progress while in flight`() = runTest {
-        val gate = CompletableDeferred<Boolean>()
+        val gate = CompletableDeferred<MessageSendResult>()
         coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } coAnswers { gate.await() }
         val vm = viewModel()
 
@@ -129,14 +145,14 @@ class MessageSendLifecycleTest {
         advanceUntilIdle()
         assertEquals(SendState.Sending, vm.sendState.value)
 
-        gate.complete(true)
+        gate.complete(MessageSendResult.Sent)
         advanceUntilIdle()
         assertEquals(SendState.Idle, vm.sendState.value)
     }
 
     @Test
     fun `a composer recreated during the send keeps it running and hears that it went out`() = runTest {
-        val gate = CompletableDeferred<Boolean>()
+        val gate = CompletableDeferred<MessageSendResult>()
         coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } coAnswers { gate.await() }
         val vm = viewModel()
         vm.openComposer("composer")
@@ -146,7 +162,7 @@ class MessageSendLifecycleTest {
         // The message goes out while no composer listens; the recreated one comes after.
         vm.openComposer("composer")
         assertEquals(SendState.Sending, vm.sendState.value)
-        gate.complete(true)
+        gate.complete(MessageSendResult.Sent)
         advanceUntilIdle()
 
         assertEquals(1, listen(vm).size)
@@ -200,7 +216,7 @@ class MessageSendLifecycleTest {
 
     @Test
     fun `a delivered message refreshes the inbox`() = runTest {
-        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } returns true
+        coEvery { repository.sendMessage(any<List<String>>(), any(), any()) } returns MessageSendResult.Sent
         val vm = viewModel()
         advanceUntilIdle()
 

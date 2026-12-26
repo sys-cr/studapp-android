@@ -463,6 +463,7 @@ private fun composerLabels(isMassMail: Boolean, isEdit: Boolean): ComposerLabels
 private fun lecturerSendErrorLabel(reason: LecturerSendError): Int = when (reason) {
     LecturerSendError.NotALecturer -> R.string.course_send_error_not_lecturer
     LecturerSendError.RateLimited -> R.string.course_send_error_rate_limited
+    LecturerSendError.Unconfirmed -> R.string.course_send_error_unconfirmed
     LecturerSendError.Network -> R.string.course_send_error_network
 }
 
