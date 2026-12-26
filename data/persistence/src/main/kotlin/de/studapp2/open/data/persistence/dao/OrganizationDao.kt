@@ -8,6 +8,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import de.studapp2.open.data.persistence.entity.OrganizationEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -25,6 +26,10 @@ interface OrganizationDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(organization: OrganizationEntity)
+
+    /** Replaces a stored site; does nothing when it is gone, e.g. since a sign-out. */
+    @Update
+    suspend fun update(organization: OrganizationEntity)
 
     @Query("DELETE FROM organization WHERE id = :id")
     suspend fun delete(id: String)
