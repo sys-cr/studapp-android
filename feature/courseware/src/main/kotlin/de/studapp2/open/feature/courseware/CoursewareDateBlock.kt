@@ -35,7 +35,7 @@ import kotlin.math.abs
 @Composable
 internal fun CoursewareDateBlock(block: CoursewareBlock.Date) {
     val colors = studAppColors()
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val date = DateFormat.getInstanceForSkeleton(DATE_SKELETON, locale).format(java.util.Date(block.epochMillis))
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
