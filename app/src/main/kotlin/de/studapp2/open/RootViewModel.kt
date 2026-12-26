@@ -68,14 +68,20 @@ class RootViewModel(
     /** Whether the database is known to open or not; no screen may read it before. */
     private val storeChecked = MutableStateFlow(storeHealth == null)
 
+    /** False until the start knows of no lost session whose data is still being wiped. */
+    private val leftoversGone = MutableStateFlow(false)
+
     val route: StateFlow<AppRoute> = combine(
         sessionRepository.observeSession(),
         storeRecovery,
         storeChecked,
-    ) { session, recovery, checked ->
+        leftoversGone,
+    ) { session, recovery, checked, clean ->
         when {
             !checked -> AppRoute.Loading
             recovery != null -> AppRoute.StoreUnavailable(recovery)
+            // The wipe would take a sign-in started meanwhile with it.
+            session == null && !clean -> AppRoute.Loading
             // A session of an older app version is retired at start (see init);
             // it never opens the shell.
             session == null || session.isLegacy() -> AppRoute.LoggedOut
@@ -123,9 +129,15 @@ class RootViewModel(
         }
         viewModelScope.launch {
             // A session that cannot be read is not a missing one: its tokens stay.
-            val session = suspendCatching { sessionRepository.currentSession() }.getOrElse { return@launch }
+            val session = suspendCatching { sessionRepository.currentSession() }.getOrElse {
+                leftoversGone.value = true
+                return@launch
+            }
+            if (session == null) suspendCatching { wipeLostSession() }
+            leftoversGone.value = true
             when {
-                session == null -> suspendCatching { clearLeftovers() }
+                // Quit in the middle of a sign-in.
+                session == null -> suspendCatching { authService.discardUnfinishedSignIns() }
                 session.isLegacy() -> retire(session)
                 // Once per start: the connected site's discovery, in the
                 // background (If-None-Match; a failure keeps the stored snapshot).
@@ -146,15 +158,9 @@ class RootViewModel(
         teardown.start(siteId, reason)
     }
 
-    /** Without a session, tokens and data on the device belong to nobody. */
-    private suspend fun clearLeftovers() {
-        if (sessionRepository.wasDamaged()) {
-            // Lost with its file; which site it belonged to is not known.
-            teardown.start(orgId = null, TeardownReason.SignOut)
-        } else {
-            // Quit in the middle of a sign-in.
-            authService.discardUnfinishedSignIns()
-        }
+    /** A session lost with its damaged file: which site it belonged to is not known, so all goes. */
+    private suspend fun wipeLostSession() {
+        if (sessionRepository.wasDamaged()) teardown.start(orgId = null, TeardownReason.SignOut).join()
     }
 
     /**
