@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,9 +40,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.studapp2.open.ui.components.CoversBottomBar
 import de.studapp2.open.ui.components.StudAppMainNavBar
 import de.studapp2.open.ui.components.StudAppPageBackground
-import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 import kotlinx.coroutines.flow.first
@@ -110,6 +111,7 @@ fun ComposeMessageContent(
     callbacks: ComposeCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    CoversBottomBar()
     val sending = sendState == SendState.Sending
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val cancel = {
@@ -171,8 +173,9 @@ private fun ComposeForm(draft: ComposeDraft, recipients: RecipientSearchUi) {
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
             .padding(horizontal = Spacing.l)
-            .padding(top = Spacing.l, bottom = bottomBarInset() + Spacing.xl),
+            .padding(top = Spacing.l, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
         RecipientSection(draft = draft, search = recipients, focusRequester = searchFocus)

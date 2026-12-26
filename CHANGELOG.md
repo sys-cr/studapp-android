@@ -233,6 +233,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   er dort steht.
 - Bricht die Verbindung nach dem Hochladen einer Datei ab, erscheint die Datei
   trotzdem in ihrem Ordner, wenn sie angekommen ist.
+- Solange du eine Nachricht, eine Rundmail oder eine Ankündigung schreibst, ist
+  die Leiste mit den Reitern ausgeblendet. Ein Tipp auf einen Reiter verwirft
+  den Entwurf deshalb nicht mehr. Ein doppelter Tipp auf „Senden“ schickt eine
+  Rundmail oder Ankündigung nur einmal ab.
 
 ## [1.0.3] – 2026-11-08
 
@@ -661,6 +665,9 @@ project follows [Semantic Versioning](https://semver.org/).
   does not send the text twice when it is there.
 - When the connection breaks after a file was uploaded, the file still shows up
   in its folder if it arrived.
+- While you write a message, a mass mail or an announcement, the tab bar is
+  hidden, so a tap on a tab no longer discards the draft. A double tap on "Send"
+  sends a mass mail or an announcement only once.
 
 ### [1.0.3] – 2026-11-08
 

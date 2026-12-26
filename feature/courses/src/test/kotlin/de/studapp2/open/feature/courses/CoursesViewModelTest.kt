@@ -200,6 +200,22 @@ class CoursesViewModelTest {
     }
 
     @Test
+    fun `a second tap while a text is on its way sends nothing`() = runTest {
+        coEvery { messages.sendCourseMassMail(any(), any(), any()) } returns LecturerSendResult.Sent(12)
+        coEvery { announcements.createCourseAnnouncement(any(), any(), any(), any()) } returns
+            LecturerSendResult.Sent(null)
+        val vm = viewModel()
+
+        repeat(2) { vm.sendMassMail("c1", "Betreff", "Text") }
+        advanceUntilIdle()
+        repeat(2) { vm.createAnnouncement("c1", "Titel", "Text", expiresAt = null) }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { messages.sendCourseMassMail(any(), any(), any()) }
+        coVerify(exactly = 1) { announcements.createCourseAnnouncement(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `blank input sends nothing`() = runTest {
         val vm = viewModel()
         vm.submitComposer(isMassMail = true, courseId = "c1", title = " ", body = "Text", expiresAt = null)

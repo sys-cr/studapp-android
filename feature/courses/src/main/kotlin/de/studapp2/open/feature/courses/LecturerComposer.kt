@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,9 +64,9 @@ import de.studapp2.open.core.domain.Announcement
 import de.studapp2.open.core.domain.AnnouncementEditError
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.LecturerSendError
+import de.studapp2.open.ui.components.CoversBottomBar
 import de.studapp2.open.ui.components.StudAppBackButton
 import de.studapp2.open.ui.components.StudAppPageBackground
-import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.format.LocalizedDateFormat
 import de.studapp2.open.ui.format.rememberDateFormat
 import de.studapp2.open.ui.theme.Spacing
@@ -99,6 +100,7 @@ internal fun LecturerComposer(
     modifier: Modifier = Modifier,
     editing: Announcement? = null,
 ) {
+    CoversBottomBar()
     val isMassMail = mode == CoursesViewModel.ComposerMode.MassMail
     val draft = remember(editing?.id) { editing?.let(::announcementEditDraft) }
     val composerId = rememberSaveable(editing?.id) { UUID.randomUUID().toString() }
@@ -134,7 +136,7 @@ internal fun LecturerComposer(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(bottom = bottomBarInset())
+                        .navigationBarsPadding()
                         .padding(Spacing.l),
                 ) {
                     ComposerContextSection(isMassMail = isMassMail, courseTitle = course?.displayTitle)

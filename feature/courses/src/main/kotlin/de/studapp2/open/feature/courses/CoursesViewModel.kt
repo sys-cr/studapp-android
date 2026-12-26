@@ -113,6 +113,8 @@ class CoursesViewModel(
         if (composer != null) _composerDone.value = ComposerDone(composer, recipientCount)
     }
 
+    private fun sendInFlight(): Boolean = _announceState.value is AnnounceState.Sending
+
     /** Routes the composer submit to mass-mail or announcement creation. */
     fun submitComposer(isMassMail: Boolean, courseId: String, title: String, body: String, expiresAt: Long?) {
         if (isMassMail) sendMassMail(courseId, title, body) else createAnnouncement(courseId, title, body, expiresAt)
@@ -120,10 +122,10 @@ class CoursesViewModel(
 
     /** Posts a course announcement (`POST /courses/{id}/news`), teaching-only. */
     fun createAnnouncement(courseId: String, title: String, content: String, expiresAt: Long?) {
-        if (title.isBlank() || content.isBlank()) return
+        if (title.isBlank() || content.isBlank() || sendInFlight()) return
         val composer = composerId
+        _announceState.value = AnnounceState.Sending
         viewModelScope.launch {
-            _announceState.value = AnnounceState.Sending
             // The announcement endpoint does not return a participant count.
             when (val result = announcementRepository.createCourseAnnouncement(courseId, title, content, expiresAt)) {
                 is LecturerSendResult.Sent -> {
@@ -138,10 +140,10 @@ class CoursesViewModel(
 
     /** Sends a Rundmail to every course member (`POST /messages`), teaching-only. */
     fun sendMassMail(courseId: String, subject: String, body: String) {
-        if (subject.isBlank() || body.isBlank()) return
+        if (subject.isBlank() || body.isBlank() || sendInFlight()) return
         val composer = composerId
+        _announceState.value = AnnounceState.Sending
         viewModelScope.launch {
-            _announceState.value = AnnounceState.Sending
             when (val result = messageRepository.sendCourseMassMail(courseId, subject, body)) {
                 is LecturerSendResult.Sent -> announceDelivered(composer, result.recipientCount)
                 is LecturerSendResult.Failed -> _announceState.value = AnnounceState.Error(result.error)
