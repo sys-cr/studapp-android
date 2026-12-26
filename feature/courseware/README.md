@@ -4,7 +4,7 @@
 
 Die Courseware einer Veranstaltung, nur lesend: Lerneinheiten, der Seitenbaum und Seiten mit ihren Blöcken, wo der Standort `courseware` meldet.
 
-Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab – `:app` setzt sie zusammen. Einstieg: `CoursewareRoot`.
+Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab; `:app` setzt sie zusammen. Einstieg: `CoursewareRoot`.
 
 **Hängt ab von** `:core`, `:ui` · **Tests** `./gradlew :feature:courseware:test`
 

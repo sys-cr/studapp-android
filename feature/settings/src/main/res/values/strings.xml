@@ -164,7 +164,7 @@
     <string name="settings_permission_notifications_title">Mitteilungen</string>
     <string name="settings_permission_notifications_subtitle">Für neue Inhalte aus Stud.IP</string>
     <string name="settings_permission_camera_title">Kamera</string>
-    <string name="settings_permission_camera_subtitle">Für „Dokument scannen“ beim Hochladen</string>
+    <string name="settings_permission_camera_subtitle">Für den QR-Code beim Verbinden und „Dokument scannen“</string>
     <string name="settings_permission_allowed">erlaubt</string>
     <string name="settings_permission_not_allowed">nicht erlaubt</string>
     <string name="settings_language_footer">Die App ist auf Deutsch und Englisch verfügbar, andere Sprachen fallen automatisch auf Englisch zurück.</string>

@@ -4,7 +4,8 @@
 # Additional terms under GPL-3.0 section 7: see SUPPLEMENTAL-TERMS.txt
 #
 # The one command a change has to pass before it counts as done. Runs
-# every gate CI runs, plus structural guards for bug
+# the gates CI runs on every change (not its release build, the sign-off check
+# and the secret scan), plus structural guards for bug
 # classes that unit tests with happy-path fakes do not see, and fails loudly –
 # a step that cannot run is a failure, never a silent "OK".
 #

@@ -1,4 +1,4 @@
-# Stud.App – Android
+# Stud.App: Android
 
 **Deutsch** · [English](#english)
 
@@ -6,17 +6,18 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSES/GPL-3.0-or-later.txt)
 
 Stud.App ist eine kostenlose, quelloffene native App für die Lernplattform
-Stud.IP, für iOS und Android. Sie verbindet sich ausschließlich mit der
+Stud.IP, für iOS und Android. Sie verbindet sich mit der
 Stud.IP-Instanz der eigenen Hochschule, über die JSON:API mit OAuth 2.0 und
-PKCE. Alles Standortspezifische – Anmelde-Client, Erscheinungsbild, Links und
-verfügbare Funktionen – liefert das Stud.IP-Plugin `app-connect`. Es gibt
+PKCE; nur den Speiseplan lädt sie, wenn die Hochschule ihn anbietet, von OpenMensa.
+Alles Standortspezifische (Anmelde-Client, Erscheinungsbild, Links und
+verfügbare Funktionen) liefert das Stud.IP-Plugin `app-connect`. Es gibt
 keinen zentralen Server, kein Konto, kein Tracking und keine Käufe.
 
 ## Funktionen
 
-Veranstaltungen, Stundenplan und Termine, Dateien mit Documents-Provider,
-Ankündigungen, Nachrichten, Blubber-Chat, Mensa-Speiseplan,
-Startbildschirm-Widget und Aktualisierung im Hintergrund mit lokalen
+Veranstaltungen und Vorlesungsverzeichnis, Stundenplan und Termine, Dateien mit
+Documents-Provider, Dokumentenscanner mit Texterkennung, Courseware, Forum, Ankündigungen,
+Nachrichten, Blubber-Chat, Mensa-Speiseplan, Datenexport, Startbildschirm-Widget und Aktualisierung im Hintergrund mit lokalen
 Mitteilungen. Welche Funktionen erscheinen, entscheidet die jeweilige
 Hochschule.
 
@@ -46,7 +47,7 @@ Die vollständige Anleitung steht in
 app/              Kompositionswurzel, Schale, Abhängigkeiten (Koin)
 core/             Domäne, Funktionsschlüssel, Rollenauflösung, Repository-Verträge
 ui/               Design-System und Komponenten
-data/             net, jsonapi, auth, persistence, sync, mensa
+data/             net, jsonapi, auth, persistence, sync, mensa, testing (nur für Tests)
 feature/          ein Modul je Funktionsbereich
 baselineprofile/  Erzeugung des Baseline-Profils
 docs/             Anwender-, Installations-, Entwickler- und Betreiberdokumentation
@@ -108,22 +109,24 @@ Beiträge: [`CONTRIBUTING.md`](CONTRIBUTING.md). Sicherheitsmeldungen:
 
 ## Autor
 
-Entwickelt von **Bodo Steffen** – Quellcode:
+Entwickelt von **Bodo Steffen**. Quellcode:
 <https://github.com/sys-cr/studapp-android>
 
 ## English
 
 Stud.App is a free, open-source native app for the Stud.IP learning
-platform on iOS and Android. It connects only to the Stud.IP instance of your
-university, using the JSON:API with OAuth 2.0 and PKCE. Everything
-site-specific – sign-in client, branding, links and available features – is
+platform on iOS and Android. It connects to the Stud.IP instance of your
+university, using the JSON:API with OAuth 2.0 and PKCE; only the canteen menu, where the
+university offers it, comes from OpenMensa. Everything
+site-specific (sign-in client, branding, links and available features) is
 provided by the Stud.IP plugin `app-connect`. There is no central server, no
 account, no tracking and no in-app purchase.
 
 ### Features
 
-Courses, timetable and events, files with document provider, announcements,
-messages, Blubber chat, canteen menu, home-screen widget, and background
+Courses and course catalogue, timetable and events, files with document provider, document
+scanner with text recognition, Courseware, forum, announcements, messages, Blubber chat, canteen
+menu, data export, home-screen widget, and background
 refresh with local notifications. The set of features depends on
 what your university enables.
 
@@ -152,7 +155,7 @@ Full walkthrough: [`docs/install`](docs/install/README.md#english).
 app/              composition root, shell, dependency injection (Koin)
 core/             domain, feature keys, role resolution, repository contracts
 ui/               design system and components
-data/             net, jsonapi, auth, persistence, sync, mensa
+data/             net, jsonapi, auth, persistence, sync, mensa, testing (tests only)
 feature/          one module per feature
 baselineprofile/  baseline-profile generation
 docs/             user, install, developer and administrator documentation
@@ -213,5 +216,5 @@ Contributions: see [`CONTRIBUTING.md`](CONTRIBUTING.md). Security reports: see
 
 ### Author
 
-Developed by **Bodo Steffen** – source code:
+Developed by **Bodo Steffen**. Source code:
 <https://github.com/sys-cr/studapp-android>

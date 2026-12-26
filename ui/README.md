@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](#english)
 
-Das Design-System: die Compose-Bausteine, aus denen jeder Bildschirm besteht, das Material-3-Theme und die Design-Tokens in `DesignTokens.kt` – Abstände, Radien, Farben, Typografie.
+Das Design-System: die Compose-Bausteine, aus denen jeder Bildschirm besteht, das Material-3-Theme und die Design-Tokens in `DesignTokens.kt` (Abstände, Radien, Farben, Typografie).
 
 Die Bausteine wissen nichts von Stud.IP. Sie bekommen, was sie zeigen, als Parameter; sie laden es nicht. Ein Baustein, den genau ein Bildschirm benutzt, bleibt besser bei diesem Bildschirm, bis ein zweiter ihn will.
 

@@ -1,11 +1,11 @@
-# Anwender-Handbuch – Stud.App für Android
+# Anwender-Handbuch: Stud.App für Android
 
 **Deutsch** · [English](#english)
 
 Stud.App ist dein Campus in der Tasche: eine kostenlose, quelloffene
 Android-App für die Lernplattform [Stud.IP](https://www.studip.de). Die App
-verbindet sich nur mit dem Stud.IP deiner Hochschule. Dieses Handbuch führt
-durch die wichtigsten Funktionen.
+verbindet sich mit dem Stud.IP deiner Hochschule und, wenn sie den Speiseplan
+anbietet, dafür mit OpenMensa. Dieses Handbuch führt durch die wichtigsten Funktionen.
 
 Welche Funktionen du siehst, legt deine Hochschule fest. Sie bindet die App über
 das Stud.IP-Plugin `app-connect` an und entscheidet dort, welche Bereiche
@@ -21,7 +21,8 @@ sie nicht an.
 1. Melde dich am Rechner in Stud.IP an und öffne **Profil › Einstellungen ›
    Stud.App Verbindung**. Erzeuge dort einen QR-Code; er ist 5 Minuten gültig.
 2. Öffne Stud.App und tippe auf **QR-Code scannen**. Die App fragt erst jetzt nach
-   der Kamera und nutzt sie nur, um den Code zu lesen.
+   der Kamera und nutzt sie hier nur, um den Code zu lesen; später braucht sie nur
+   **Dokument scannen**.
 3. Prüfe Name und Adresse der Hochschule und tippe auf **Verbinden**. Die App
    zeigt, mit wessen Konto sie verbunden ist.
 
@@ -58,12 +59,17 @@ sie dich ab, löscht die Daten der Hochschule auf dem Telefon und nennt den Grun
 Ein neuer Versuch hilft dann nicht; Stud.IP im Browser kannst du weiter nutzen.
 Fragen dazu beantwortet der Support deiner Hochschule.
 
-Stud.App sieht dein Passwort nie – du meldest dich direkt bei deiner Hochschule an.
+Stud.App sieht dein Passwort nie: Du meldest dich direkt bei deiner Hochschule an.
 Deine Sitzung wird sicher auf dem Gerät gespeichert, und deine Daten bleiben auf
 dem Gerät.
 
 Zum Abmelden öffne die **Einstellungen** und wähle **Abmelden**. Das löscht deine
-Anmelde-Tokens und alle lokal gespeicherten Daten auf dem Gerät.
+Anmelde-Tokens und die in der App gespeicherten Daten der Hochschule. Dateien, die du in
+„Downloads“ gespeichert hast, die Anmeldung im Browser, ein Kalender-Abo und deine
+Einstellungen zum Erscheinungsbild bleiben.
+
+**Hochschule wechseln** in den Einstellungen meldet dich ebenfalls ab, löscht dieselben Daten
+und führt zurück zum Verbinden.
 
 ---
 
@@ -71,13 +77,13 @@ Anmelde-Tokens und alle lokal gespeicherten Daten auf dem Gerät.
 
 Nach der Anmeldung hat die App fünf Tabs am unteren Rand:
 
-- **Aktuelles** – die nächsten Termine (die nächste stattfindende Sitzung vorn, mit
+- **Aktuelles**: die nächsten Termine (die nächste stattfindende Sitzung vorn, mit
   Beginn und Raum), neue Ankündigungen, Dateien und Nachrichten und deine
   angepinnten Veranstaltungen als Kacheln in ihrer Farbe.
-- **Termine** – deine Termine und dein Stundenplan.
-- **Dateien** – deine Veranstaltungs-Dateien.
-- **Nachrichten** – dein Stud.IP-Postfach.
-- **Veranstaltungen** – deine belegten Veranstaltungen und das Vorlesungsverzeichnis.
+- **Termine**: deine Termine und dein Stundenplan.
+- **Dateien**: deine Veranstaltungs-Dateien.
+- **Nachrichten**: dein Stud.IP-Postfach.
+- **Veranstaltungen**: deine belegten Veranstaltungen und das Vorlesungsverzeichnis.
 
 Dein Profilbild oben links in **Aktuelles** öffnet die Einstellungen. Ankündigungen
 erreichst du über ihren Block in Aktuelles.
@@ -90,15 +96,15 @@ Der **Veranstaltungen-Tab** zeigt die Veranstaltungen, die du belegt hast,
 gefiltert nach Semester. Über die Semester-Auswahl oben wechselst du das Semester.
 
 Tippe auf eine Veranstaltung, um ihre **Detailseite** zu öffnen. Oben steht der Kopf
-in der Farbe der Veranstaltung – Art, Titel, Lehrende, Semester und Ort; ein Tippen
-zeigt die Beschreibung – und darunter die nächste Sitzung. Es folgen der
+in der Farbe der Veranstaltung mit Art, Titel, Lehrenden, Semester und Ort (ein Tippen
+zeigt die Beschreibung) und darunter die nächste Sitzung. Es folgen der
 **Ablaufplan** ab der Sitzung danach und Kacheln für **Lehrende**, **Teilnehmende**
 (nur für Lehrende), **Dateien** und **Ankündigungen**, dann der Chat der
 Veranstaltung. Im Menü oben rechts kannst du die Veranstaltung **in Aktuelles
 anpinnen** und ihre **Farbe ändern**.
 
 **Karten verwalten:** Welche Karten die Detailseite zeigt und in welcher Reihenfolge,
-legst du selbst fest – im Menü oben rechts unter **Karten verwalten …**. Dort
+legst du selbst fest, im Menü oben rechts unter **Karten verwalten …**. Dort
 verschiebst du sie und blendest aus, was du nicht brauchst, entweder nur für diese
 Veranstaltung oder für alle.
 
@@ -118,13 +124,13 @@ Angaben bleibt der Raum einfacher Text.
 Das **Verzeichnis** (über den Veranstaltungen-Tab erreichbar) lässt dich das
 vollständige Vorlesungsverzeichnis deiner Hochschule per Volltext durchsuchen oder
 im Studienbereichs-Baum stöbern. Tippe auf eine Veranstaltung, um sie anzusehen;
-**In Stud.IP öffnen** bringt dich zum Anmeldeformular im Browser.
+**In Stud.IP beitreten** bringt dich zum Anmeldeformular im Browser.
 
 **Anmelden und warten:** Nach dem Absprung behält die App die Veranstaltung im
 Blick: Einmal am Tag sieht sie nach, ob du inzwischen teilnimmst, und meldet sich,
 sobald der Platz da ist. Auf der Katalogseite steht dann **Du nimmst teil** statt
-des Knopfes. Beobachtet werden höchstens zehn Veranstaltungen – die älteste fällt
-heraus –, und das Abmelden beendet die Beobachtung.
+des Knopfes. Beobachtet werden höchstens zehn Veranstaltungen (die älteste fällt
+heraus), und das Abmelden beendet die Beobachtung.
 
 ## Dateien
 
@@ -133,13 +139,13 @@ seinen Inhalt zu sehen, und tippe auf eine Datei für eine Vorschau. Du kannst
 Dateien auch auf dein Gerät **herunterladen**.
 
 **Hochladen:** In einem Ordner, in den deine Hochschule dich schreiben lässt, bietet
-das Menü **Datei hochladen** an – du wählst sie aus der Dateiverwaltung des Geräts.
+das Menü **Datei hochladen** an; du wählst sie aus der Dateiverwaltung des Geräts.
 
 **Dokument scannen:** Im selben Menü fotografierst du ein Dokument Seite für Seite
 mit der Kamera-App deines Geräts. Nach jeder Seite fragt die App, wie es weitergeht:
 eine weitere Seite, als PDF hochladen, den Text erkennen oder verwerfen.
 
-**Text erkennen** liest die fotografierten Seiten auf dem Gerät – ohne Netz, und
+**Text erkennen** liest die fotografierten Seiten auf dem Gerät, ohne Netz, und
 nichts davon geht an Dritte. Der erkannte Text erscheint zum Lesen; du kannst
 einzelne Stellen herauskopieren oder ihn als Textdatei in den Ordner hochladen. Wie
 gut er wird, entscheidet das Foto, denn nichts beschneidet oder entzerrt die Seiten:
@@ -152,6 +158,28 @@ Der **Nachrichten-Tab** ist dein Stud.IP-Postfach. Tippe auf eine Nachricht, um
 sie zu lesen. Du kannst nach ungelesenen Nachrichten filtern und Nachrichten
 **senden**. Aus der Lehrenden-Liste einer Veranstaltung
 kannst du eine vorbefüllte Nachricht an eine:n Lehrende:n beginnen.
+
+## Courseware
+
+Bietet eine Veranstaltung Courseware an und hat deine Hochschule sie für die App eingeschaltet,
+zeigt die Detailseite die Karte **Courseware**. Sie öffnet die Lerneinheiten, das
+Inhaltsverzeichnis und die Seiten. Die App zeigt Courseware nur an; bearbeiten und Aufgaben
+abgeben geht in Stud.IP. Was sie nicht darstellen kann, öffnet sie im Browser.
+
+## Mensa
+
+Hat deine Hochschule eine Mensa hinterlegt, bietet **Aktuelles** über „Widget hinzufügen“ das
+Widget **Mensa** mit den Gerichten des Tages an. Von dort öffnest du den Speiseplan der Woche;
+der Stern merkt sich deine bevorzugte Mensa. Der Plan kommt von OpenMensa, siehe
+[Datenschutz](#datenschutz).
+
+## Außerhalb der App
+
+**Widget für den Startbildschirm:** Android bietet unter den Widgets eines von Stud.App an. Es
+zeigt deinen nächsten Termin.
+
+**Dateiverwaltung:** Die Ordner deiner Veranstaltungen erscheinen in der Dateiverwaltung des
+Geräts als eigener Anbieter, sodass andere Apps Dateien daraus öffnen können.
 
 ## Forum
 
@@ -188,63 +216,63 @@ dort ab Stud.IP 6.1, soweit dein Stud.IP es freigibt. Sonst führt die App zum F
 
 ## Chat (Blubber)
 
-Der Chat ist **freiwillig** und zunächst nicht sichtbar. Du schaltest ihn ein, indem du auf
-der **Übersicht** über das Menü „Kachel hinzufügen" die Kachel **„Blubber-Chats"** einblendest.
+Der Chat ist **freiwillig** und zunächst nicht sichtbar. Du schaltest ihn ein, indem du in
+**Aktuelles** über „Widget hinzufügen“ das Widget **„Blubber-Chats“** einblendest.
 Erst danach ruft die App Chat-Daten ab. Bietet deine Hochschule Blubber nicht an, erscheint
-die Kachel gar nicht.
+das Widget gar nicht.
 
 ### Die Übersicht der Unterhaltungen
 
 Die Liste ist in derselben Reihenfolge aufgebaut, in der du normalerweise suchst:
 
-1. **Öffentliche Kanäle** – für alle an deiner Hochschule sichtbar. Ganz oben steht der
+1. **Öffentliche Kanäle**: für alle an deiner Hochschule sichtbar. Ganz oben steht der
    Stud.IP-weite Stream. Darunter stehen einzelne öffentliche Kanäle, die jemand im Stream
-   aufgemacht hat; hat der Kanal keinen eigenen Namen, nennt Stud.IP ihn „Blubber von …"
+   aufgemacht hat; hat der Kanal keinen eigenen Namen, nennt Stud.IP ihn „Blubber von …“
    plus dem Namen der Person, die ihn angelegt hat. Das ist **kein** Chat mit dieser Person:
    Jede und jeder an deiner Hochschule kann mitlesen und antworten.
-2. **Direktchats** – private Unterhaltungen mit einzelnen Personen oder kleinen Gruppen.
-3. **Veranstaltungen** – Kanäle deiner eigenen Veranstaltungen, in der Farbe, die du der
+2. **Direktchats**: private Unterhaltungen mit einzelnen Personen oder kleinen Gruppen.
+3. **Veranstaltungen**: Kanäle deiner eigenen Veranstaltungen, in der Farbe, die du der
    Veranstaltung gegeben hast.
-4. **Einrichtungen** – Kanäle von Einrichtungen, meist nur lesbar.
+4. **Einrichtungen**: Kanäle von Einrichtungen, meist nur lesbar.
 
-Ungelesene Nachrichten erkennst du an der Zahl rechts in der Zeile. Die Kachel auf der
-Übersicht zeigt lediglich, **dass** es Neues gibt – ohne Gesamtzahl, denn dafür müsste die
+Ungelesene Nachrichten erkennst du an der Zahl rechts in der Zeile. Das Widget in
+**Aktuelles** zeigt lediglich, **dass** es Neues gibt, ohne Gesamtzahl, denn dafür müsste die
 App im Hintergrund nachfragen.
 
-Jede Zeile trägt ihre Art als Wort mit Symbol – „Öffentlich", „Direktchat", „Veranstaltung",
-„Einrichtung" –, damit die Sichtbarkeit nicht nur an der Farbe hängt. Schreibst du in einem
+Jede Zeile trägt ihre Art als Wort mit Symbol („Öffentlich“, „Direktchat“, „Veranstaltung“,
+„Einrichtung“), damit die Sichtbarkeit nicht nur an der Farbe hängt. Schreibst du in einem
 öffentlichen Kanal, steht über dem Eingabefeld der Hinweis, dass alle mitlesen können.
 
 ### Eine Unterhaltung lesen
 
 Tippe eine Zeile an, um den Kanal zu öffnen. Die App zeigt zuerst die jüngsten Nachrichten;
-mit **„Ältere Nachrichten laden"** am oberen Rand holst du die Vorgeschichte nach. Ein
+mit **„Ältere Nachrichten laden“** am oberen Rand holst du die Vorgeschichte nach. Ein
 Trenner markiert, wo du beim letzten Mal aufgehört hast. Warst du lange weg, kann zwischen
-zwei Nachrichten eine **Lücke** stehen – ein Tipp darauf lädt den fehlenden Abschnitt nach.
+zwei Nachrichten eine **Lücke** stehen; ein Tipp darauf lädt den fehlenden Abschnitt nach.
 
 Während der Kanal offen ist, fragt die App regelmäßig nach neuen Nachrichten. **Es gibt
-keine Push-Mitteilungen** – der Chat meldet sich nicht, während die App geschlossen ist.
+keine Push-Mitteilungen**: Der Chat meldet sich nicht, während die App geschlossen ist.
 
 ### Schreiben
 
 Schreibe deine Nachricht unten in das Eingabefeld und tippe auf Senden. Hat es nicht
 geklappt, bleibt sie mit einem Warnhinweis stehen und du kannst sie **erneut senden** oder
-**verwerfen** – nichts geht still verloren, und nach einem Fehler verschickt die App nichts
+**verwerfen**. Nichts geht still verloren, und nach einem Fehler verschickt die App nichts
 doppelt. Eigene Nachrichten lassen sich über langes Tippen **bearbeiten** oder **löschen**;
 ob das erlaubt ist, entscheidet dein Stud.IP-Server.
 
 ### Neuen Direktchat beginnen
 
 Über den Schreibknopf unten rechts suchst du Personen und sammelst sie ein. Der Chat entsteht
-**erst mit deiner ersten Nachricht** – brichst du vorher ab, bleibt kein leerer Chat zurück.
+**erst mit deiner ersten Nachricht**. Brichst du vorher ab, bleibt kein leerer Chat zurück.
 Schlägt ein Schritt fehl, setzt der nächste Versuch dort an, wo es hakte. Im geöffneten Chat
-kannst du über das Menü oben rechts **Teilnehmende einladen**, Benachrichtigungen ein- und
+kannst du über das Menü oben rechts unter **Teilnehmende** weitere Personen einladen, Benachrichtigungen ein- und
 ausschalten oder den **Chat verlassen**. Andere Personen zu entfernen, erlaubt Stud.IP nicht.
 
 ### Suchen
 
 In der Übersicht durchsucht das Suchfeld Kanalnamen und Nachrichten. Innerhalb eines Kanals
-findest du über das Menü „Im Kanal suchen"; ein Treffer springt an die passende Stelle und
+findest du über das Menü „Im Kanal suchen“; ein Treffer springt an die passende Stelle und
 lädt den fehlenden Abschnitt nach. Die Suche läuft auf dem Server deiner Hochschule.
 
 ### Bilder
@@ -267,11 +295,11 @@ entscheidest selbst, ob du ihn im Browser öffnest.
 
 Der **Termine-Tab** hat zwei Ansichten:
 
-- **Liste** – anstehende Termine deiner Veranstaltungen mit Uhrzeit, Thema, Ort und
+- **Liste**: anstehende Termine deiner Veranstaltungen mit Uhrzeit, Thema, Ort und
   Art, der nächste oben, **Heute** hervorgehoben. Die Termine der letzten 30 Tage
   blendest du mit der Zeile am Ende der Liste oder über das Menü ein; **Heute
   anspringen** im Menü springt zum heutigen Tag.
-- **Stundenplan** – der Wochenplan eines Semesters (Montag bis Freitag) mit den
+- **Stundenplan**: der Wochenplan eines Semesters (Montag bis Freitag) mit den
   regelmäßigen Terminen deiner Veranstaltungen und deinen eigenen, in Stud.IP
   angelegten Einträgen. Er zeigt keine Daten, sondern gilt für jede Woche des
   Semesters. Über die Semester-Auswahl oben wechselst du das Semester; voreingestellt
@@ -283,7 +311,7 @@ App holt deinen persönlichen Schlüssel und übergibt den Kalender an das Syste
 Sonst führt der Weg über die Veröffentlichungsseite in Stud.IP, deren Adresse du in
 die App einträgst.
 
-Der Schlüssel ist der ganze Zugang – wer ihn hat, liest deine Termine mit. Gib den
+Der Schlüssel ist der ganze Zugang: Wer ihn hat, liest deine Termine mit. Gib den
 Feed nicht weiter. Das Abo läuft auch dann weiter, wenn du dich in der App
 abmeldest; das Abmelden löscht nur den Schlüssel in der App. Beenden kannst du es in
 deinem Kalender. Damit der alte Schlüssel nicht weitergilt, setzt du ihn in der App
@@ -294,7 +322,7 @@ Listen, tragen aber **Fällt aus** (Symbol und Wort). Sie zählen nie als nächs
 Sitzung und erscheinen nicht im Widget.
 
 **Erinnerungen:** Unter **Einstellungen → Mitteilungen & Aktualisierung → Termine**
-erinnert Stud.App dich vor jedem Termin deiner Veranstaltungen – 10 Minuten,
+erinnert Stud.App dich vor jedem Termin deiner Veranstaltungen, 10 Minuten,
 30 Minuten oder 1 Stunde vorher. Die Mitteilung nennt Veranstaltung, Beginn und Raum;
 auf dem gesperrten Bildschirm steht nur, dass ein Termin bald beginnt. Die
 Erinnerungen entstehen auf dem Gerät, ohne Server dazwischen. Geplant wird für die
@@ -315,15 +343,15 @@ Ankündigungen sind die News deiner Hochschule und deiner Veranstaltungen. Öffn
 
 Oben steht dein Profil. Darunter öffnen sich vier Seiten:
 
-- **Erscheinungsbild** – Hell, Dunkel oder wie das Gerät; das **Farbschema**
+- **Erscheinungsbild**: Hell, Dunkel oder wie das Gerät; das **Farbschema**
   (Standard ist das deiner Hochschule, wenn sie eine Farbe angibt, sonst Aurora);
   der **Barrierearm-Modus** mit kräftigeren Kontrasten. Das gewählte Schema bleibt
   auch nach dem Abmelden.
-- **Mitteilungen & Aktualisierung** – Aktualisierung im Hintergrund, Mitteilungen
-  über neue Dateien und Erinnerungen vor Terminen.
-- **Privatsphäre** – der Stand der Berechtigungen für Mitteilungen und Kamera
+- **Mitteilungen & Aktualisierung**: Aktualisierung im Hintergrund, Mitteilungen
+  über Neues in deinen Veranstaltungen und Erinnerungen vor Terminen.
+- **Privatsphäre**: der Stand der Berechtigungen für Mitteilungen und Kamera
   und die Datenschutzerklärung.
-- **App-Sprache** – wie das Gerät, Deutsch, Englisch oder wie in deinem
+- **App-Sprache**: wie das Gerät, Deutsch, Englisch oder wie in deinem
   Stud.IP-Profil.
 
 Es folgt der **Schnellzugriff**: zuerst die Kacheln deiner Hochschule
@@ -335,14 +363,18 @@ Danach folgen Rechtliches & Daten (Datenschutz, Impressum, Barrierefreiheit,
 Datenexport, alle lokalen Daten löschen), die ausgeblendeten Personen, das Konto und
 **Über** mit Version, Autor, Quellcode und Lizenz.
 
+**Datenexport:** Die App stellt aus den Daten, die sie auf dem Gerät gespeichert hat, ein PDF zum
+Lesen oder eine JSON-Datei zusammen, die du selbst speicherst oder weitergibst.
+
 ---
 
 ## Benachrichtigungen und Hintergrund-Aktualisierung
 
 In den **Einstellungen** schaltest du die **Hintergrund-Aktualisierung** ein. Die
 App fragt dann in Abständen beim Stud.IP deiner Hochschule nach neuen Inhalten.
-Mit eingeschalteten **Benachrichtigungen** meldet sie neue Nachrichten und
-Ankündigungen als Mitteilung auf deinem Gerät. Die Abfrage läuft direkt zwischen
+Mit eingeschalteten **Benachrichtigungen** meldet sie, wie viel Neues es in deinen
+Veranstaltungen gibt und in welchen; Inhalte nennt sie nicht. Eine eigene Mitteilung kommt,
+wenn du einen Platz in einer beobachteten Veranstaltung bekommen hast. Die Abfrage läuft direkt zwischen
 deinem Gerät und deiner Hochschule; Android bestimmt, wann genau sie stattfindet.
 
 ---
@@ -364,7 +396,7 @@ bleiben lesbar.
 ## Kosten
 
 Stud.App ist kostenlos. Es gibt keine Käufe, kein Abo, keine Werbung und kein
-zusätzliches Konto – du meldest dich nur mit deinem Stud.IP-Zugang an.
+zusätzliches Konto: Du meldest dich nur mit deinem Stud.IP-Zugang an.
 
 ---
 
@@ -396,10 +428,13 @@ Google Play und verbinde sie neu.
 
 ## Datenschutz
 
-- Du meldest dich direkt bei deiner Hochschule an – Stud.App sieht dein Passwort
+- Du meldest dich direkt bei deiner Hochschule an: Stud.App sieht dein Passwort
   nie.
 - Deine Daten werden **nur auf deinem Gerät** zwischengespeichert.
 - **Keine externen Tracker oder Ad-SDKs.**
+- Die App spricht mit dem Stud.IP deiner Hochschule. Bietet sie den Speiseplan an, lädt die App
+  ihn von OpenMensa (openmensa.org); dabei werden deine IP-Adresse und die Kennung der Mensa
+  übertragen. Webseiten, Karten und E-Mails öffnen sich erst, wenn du sie antippst.
 - Beim Verbinden, beim Anmelden und beim Abruf von Daten nennt die App deiner
   Hochschule ihre Versionsnummer, keine Angaben zu dir oder deinem Gerät.
 - Die **Einstellungen** lassen dich jederzeit alle lokalen Daten löschen und dich
@@ -408,8 +443,9 @@ Google Play und verbinde sie neu.
 ## English
 
 Stud.App is your campus in your pocket: a free, open-source Android app for
-the [Stud.IP](https://www.studip.de) learning platform. The app connects only to
-your university's Stud.IP. This guide walks through the main features.
+the [Stud.IP](https://www.studip.de) learning platform. The app connects to
+your university's Stud.IP and, if your university offers the canteen menu, to OpenMensa for it.
+This guide walks through the main features.
 
 Your university decides which features you see. It connects the app through the
 Stud.IP plugin `app-connect` and chooses there which areas are offered. If a
@@ -424,7 +460,8 @@ feature described here is missing, your university does not offer it.
 1. On your computer, sign in to Stud.IP and open **Profile › Settings ›
    Stud.App connection**. Create a QR code there; it is valid for 5 minutes.
 2. Open Stud.App and tap **Scan QR code**. The app asks for the camera only now
-   and uses it only to read the code.
+   and uses it here only to read the code; later only **Scan document**
+   needs it.
 3. Check the university's name and address, then tap **Connect**. The app shows
    whose account it is connected to.
 
@@ -464,7 +501,11 @@ Stud.App never sees your password: you log in directly with your university. You
 session is stored securely on the device, and your data stays on the device.
 
 To sign out, open **Settings** and choose **Sign out**. This deletes your sign-in
-tokens and all locally stored data on the device.
+tokens and the university's data stored in the app. Files you saved to "Downloads", the sign-in
+in the browser, a calendar subscription and your appearance settings stay.
+
+**Switch university** in the settings signs you out as well, deletes the same data and leads back
+to connecting.
 
 ---
 
@@ -475,7 +516,7 @@ Once you're signed in, the app has five tabs along the bottom:
 - **Latest**: your upcoming sessions (the next one that takes place first, with
   its start and room), new announcements, files and messages, and your pinned
   courses as tiles in their colour.
-- **Events**: your events and your timetable.
+- **Schedule**: your events and your timetable.
 - **Files**: your course files.
 - **Messages**: your Stud.IP inbox.
 - **Courses**: your enrolled courses and the course catalogue.
@@ -491,14 +532,14 @@ The **Courses tab** shows the courses you're enrolled in, filtered by semester.
 Use the semester picker at the top to switch semesters.
 
 Tap a course to open its **detail page**. At the top is the head in the course's
-colour – kind, title, lecturers, semester and place; a tap shows the description –
+colour with kind, title, lecturers, semester and place (a tap shows the description),
 with the next session below it. Then come the **schedule plan** from the session
 after that and tiles for **lecturers**, **participants** (lecturers only), **files**
 and **announcements**, followed by the course chat. The menu at the top right lets
 you **pin the course to Latest** and **change its colour**.
 
 **Managing the cards:** which cards the detail page shows, and in which order, is
-up to you – in the menu at the top right under **Manage cards …**. You move them
+up to you, in the menu at the top right under **Arrange cards …**. You move them
 there and hide what you do not need, either for this course alone or for all of
 them.
 
@@ -516,12 +557,12 @@ text.
 
 The **directory** (reachable from the Courses tab) lets you search the full course
 catalogue of your university by full text or browse the study-area tree. Tap a
-course to view it; **Open in Stud.IP** takes you to the join form in the browser.
+course to view it; **Join in Stud.IP** takes you to the join form in the browser.
 
 **Signing up and waiting:** after that jump the app keeps an eye on the course: once
 a day it looks whether you are taking part by now, and tells you as soon as the place
 has arrived. The catalogue page then reads **You take part** instead of showing the
-button. At most ten courses are watched – the oldest drops out – and signing out
+button. At most ten courses are watched (the oldest drops out), and signing out
 ends the watching.
 
 ### Files
@@ -530,13 +571,13 @@ The **Files tab** lists your course files. Open a folder to see its contents and
 tap a file to preview it. You can also **download** files to your device.
 
 **Uploading:** in a folder your university lets you write to, the menu offers
-**Upload file** – you pick it from the device's file manager.
+**Upload file**; you pick it from the device's file manager.
 
 **Scanning a document:** the same menu photographs a document page by page with your
 device's camera app. After each page the app asks how to go on: another page, upload
 as a PDF, recognise the text, or discard.
 
-**Recognise text** reads the photographed pages on the device – without a network,
+**Recognise text** reads the photographed pages on the device, without a network,
 and none of it goes to anyone else. The recognised text appears for you to read; you
 can copy single passages out of it or upload it to the folder as a text file. How
 good it gets is decided by the photo, because nothing crops or straightens the
@@ -548,6 +589,27 @@ go back and upload the PDF.
 The **Messages tab** is your Stud.IP inbox. Tap a message to read it. You can
 filter to unread messages and **send** messages. From a course's
 lecturer list you can start a pre-filled message to a lecturer.
+
+### Courseware
+
+If a course offers Courseware and your university has switched it on for the app, the detail page
+shows the **Courseware** card. It opens the learning units, the table of contents and the pages.
+The app only shows Courseware; editing it and handing in tasks happens in Stud.IP. What the app
+cannot show, it opens in the browser.
+
+### Canteen
+
+If your university has set up a canteen, the **Latest** tab offers the **Cafeteria** widget with
+the dishes of the day under "Add widget". From there you open the menu of the week; the star
+remembers your favourite canteen. The menu comes from OpenMensa, see [Privacy](#privacy).
+
+### Outside the app
+
+**Home-screen widget:** among its widgets Android offers one from Stud.App. It shows your next
+event.
+
+**File manager:** the folders of your courses appear in the device's file manager as a provider of
+their own, so other apps can open files from there.
 
 ### Forum
 
@@ -581,45 +643,45 @@ Stud.IP 6.1 on, as far as your Stud.IP offers it to the app. Otherwise the app l
 
 ### Chat (Blubber)
 
-The chat is **optional** and hidden at first. You switch it on from the **overview** menu,
-"Add widget", by showing the **"Blubber chats"** tile. Only then does the app fetch any chat
-data. If your institution does not offer Blubber, the tile never appears.
+The chat is **optional** and hidden at first. You switch it on on the **Latest** tab with
+"Add widget", by showing the **"Blubber chats"** widget. Only then does the app fetch any chat
+data. If your institution does not offer Blubber, the widget never appears.
 
 #### The conversation list
 
 The list follows the order you usually look in:
 
-1. **Public channels** – visible to everyone at your institution. The institution-wide
+1. **Public channels**: visible to everyone at your institution. The institution-wide
    stream comes first. Below it are individual public channels someone opened inside that
    stream; when a channel has no name of its own, Stud.IP calls it "Blubber von …" plus the
    name of the person who opened it. That is **not** a chat with that person: everyone at
    your institution can read along and reply.
-2. **Direct chats** – private conversations with individuals or small groups.
-3. **Courses** – channels of your own courses, in the colour you gave the course.
-4. **Institutes** – channels of institutes, usually read-only.
+2. **Direct chats**: private conversations with individuals or small groups.
+3. **Courses**: channels of your own courses, in the colour you gave the course.
+4. **Institutes**: channels of institutes, usually read-only.
 
-Unread messages show as a number on the right of the row. The tile on the overview only says
-**that** something new is there, without a total – a total would mean asking the server in
+Unread messages show as a number on the right of the row. The widget on **Latest** only says
+**that** something new is there, without a total: a total would mean asking the server in
 the background.
 
-Every row carries its kind as a word with an icon – "Public", "Direct chat", "Course",
-"Institute" – so visibility never rests on colour alone. When you write in a public channel,
+Every row carries its kind as a word with an icon ("Public", "Direct chat", "Course",
+"Institute"), so visibility never rests on colour alone. When you write in a public channel,
 a line above the input says that everyone can read along.
 
 #### Reading a conversation
 
 Tap a row to open the channel. The app shows the newest messages first; **"Load older
 messages"** at the top fetches the history. A divider marks where you stopped last time. If
-you have been away for a while, a **gap** may sit between two messages – tapping it loads the
+you have been away for a while, a **gap** may sit between two messages; tapping it loads the
 missing stretch.
 
 While the channel is open the app asks for new messages regularly. **There are no push
-notifications** – the chat stays quiet while the app is closed.
+notifications**: the chat stays quiet while the app is closed.
 
 #### Writing
 
 Write your message in the field at the bottom and tap Send. If it did not get through, it
-stays with a warning and you can **send it again** or **discard** it – nothing is lost
+stays with a warning and you can **send it again** or **discard** it. Nothing is lost
 silently, and after a failure the app never posts the same message twice. Your own messages
 can be **edited** or **deleted** with a long press; whether that is allowed is your Stud.IP
 server's decision.
@@ -627,9 +689,9 @@ server's decision.
 #### Starting a direct chat
 
 The compose button at the bottom right lets you search for people and collect them. The chat
-only comes into being **with your first message** – if you back out before that, no empty
+only comes into being **with your first message**. If you back out before that, no empty
 chat is left behind. If a step fails, the next attempt continues where it stopped. Inside a
-chat the menu at the top right lets you **invite people**, turn notifications on and off, or
+chat the menu at the top right lets you invite people under **Participants**, turn notifications on and off, or
 **leave the chat**. Stud.IP does not allow removing anyone else.
 
 #### Searching
@@ -673,10 +735,10 @@ enough: the app fetches your personal key and hands the calendar to the system.
 Otherwise the way leads through the publishing page in Stud.IP, whose address you
 enter in the app.
 
-The key is the whole access – whoever has it reads your events too, so do not pass
+The key is the whole access: whoever has it reads your events too, so do not pass
 the feed on. The subscription also keeps running when you sign out of the app;
 signing out only deletes the key in the app. You end the subscription in your
-calendar. So that the old key stops working, reset it in the app (**Reset key** in
+calendar. So that the old key stops working, reset it in the app (**Reset the key** in
 the same sheet).
 
 **Cancelled sessions:** sessions marked as cancelled in Stud.IP stay in the lists,
@@ -684,7 +746,7 @@ marked **Cancelled** (icon and word). They never count as the next session and d
 not appear in the widget.
 
 **Reminders:** under **Settings → Notifications & refresh → Sessions**, Stud.App can
-remind you before each session of your courses – 10 minutes, 30 minutes or 1 hour
+remind you before each session of your courses, 10 minutes, 30 minutes or 1 hour
 before. The notification names the course, the start and the room; a locked screen
 only shows that a session starts soon. Reminders are created on the device, with no
 server in between. They are planned for the next two weeks and renewed whenever your
@@ -708,19 +770,22 @@ At the top is your profile. Below it, four pages open:
   university's by default when it names a colour, otherwise Aurora); the
   **low-barrier mode** with stronger contrast. The chosen scheme stays after you
   sign out.
-- **Notifications & refresh**: background refresh, notifications about new files
-  and reminders before sessions.
+- **Notifications & refresh**: background refresh, notifications about news in
+  your courses and reminders before sessions.
 - **Privacy**: the state of the notification and camera permissions and the
   privacy policy.
-- **Language**: like the device, German, English or as in your Stud.IP profile.
+- **App language**: like the device, German, English or as in your Stud.IP profile.
 
 The **quick access** follows: first your university's tiles (campus management,
-library, cafeteria, support, IT help and website, as far as provided), then help &
+library, canteen, support, IT help and website, as far as provided), then help &
 guides, the Stud.App support and the Stud.App website.
 
 Then come legal & data (privacy policy, imprint, accessibility, data export, delete
 all local data), the people you hid, the account and **About** with version, author,
 source code and licence.
+
+**Data export:** from the data stored on the device the app builds a PDF to read or a JSON file,
+which you save or pass on yourself.
 
 ---
 
@@ -728,8 +793,8 @@ source code and licence.
 
 In **Settings** you can turn on **background refresh**. The app then checks your
 university's Stud.IP for new content from time to time. With **notifications**
-turned on it reports new messages and announcements as notifications on your
-device. The check runs directly between your device and your university; Android
+turned on it reports how much is new in your courses and in which ones, without any
+content. A notification of its own tells you when you got a place in a course you watch. The check runs directly between your device and your university; Android
 decides exactly when it runs.
 
 ---
@@ -784,6 +849,9 @@ Google Play and connect it again.
 - You log in directly with your university; Stud.App never sees your password.
 - Your data is cached **only on your device**.
 - **No external trackers or ad SDKs.**
+- The app talks to your university's Stud.IP. If your university offers the canteen menu, the app
+  loads it from OpenMensa (openmensa.org), which receives your IP address and the canteen's
+  identifier. Websites, maps and e-mails only open when you tap them.
 - When connecting, signing in and fetching data, the app tells your university its
   version number, nothing about you or your device.
 - **Settings** lets you delete all local data and log out at any time.

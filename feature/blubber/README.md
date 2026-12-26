@@ -4,7 +4,7 @@
 
 Chat: die Liste der Unterhaltungen, ein Kanal, der neue Direktchat und seine Teilnehmenden.
 
-Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab – `:app` setzt sie zusammen. Einstieg: `BlubberListScreen`.
+Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab; `:app` setzt sie zusammen. Einstieg: `BlubberListScreen`.
 
 **Hängt ab von** `:core`, `:ui`, `:data:sync` · **Tests** `./gradlew :feature:blubber:test`
 

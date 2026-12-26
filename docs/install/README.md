@@ -1,4 +1,4 @@
-# Bauen und Ausführen aus dem Quellcode – Stud.App Android
+# Bauen und Ausführen aus dem Quellcode: Stud.App Android
 
 **Deutsch** · [English](#english)
 
@@ -19,7 +19,7 @@ API-Schlüssel nötig.
 - **Git LFS** für die Referenzbilder der Snapshot-Tests.
 - Ein **Emulator** (API 33 oder neuer) oder ein physisches Gerät mit
   USB-Debugging.
-- Für einen Debug-Build ist kein Netzzugang zu einer Hochschule nötig – die App
+- Für einen Debug-Build ist kein Netzzugang zu einer Hochschule nötig: Die App
   startet bei der Hochschul-Auswahl. Zum Anmelden braucht es eine
   Stud.IP-Instanz (6.0 oder neuer) mit aktiviertem Plugin `app-connect`, am
   besten 1.3.1 oder neuer.
@@ -43,7 +43,7 @@ Lege im Projekt-Root eine `local.properties` mit dem Pfad zu deinem SDK an
 sdk.dir=/pfad/zum/Android/sdk
 ```
 
-`local.properties` wird bewusst **nicht** eingecheckt – sie ist
+`local.properties` wird bewusst **nicht** eingecheckt; sie ist
 maschinenspezifisch und enthält keine Secrets.
 
 ---
@@ -81,6 +81,22 @@ http gilt nur für `localhost` und `127.0.0.1` und nur in Debug-Builds.
 
 ---
 
+## Release-Build
+
+```bash
+./gradlew :app:assembleRelease   # APK;  :app:bundleRelease für ein App-Bundle
+```
+
+Ohne `keystore.properties` entsteht eine **unsignierte** Datei, die sich nicht installieren
+lässt. Für eine installierbare Fassung kopierst du `keystore.properties.example` nach
+`keystore.properties` und trägst deinen eigenen Schlüssel ein; wie du ihn anlegst, steht in
+der Datei.
+
+Eine Hochschule kann in `app-connect` verlangen, dass sich nur die Stud.App aus Google Play
+verbindet. Selbst gebaute Fassungen, auch Debug-Builds, lehnt ein solcher Standort ab.
+
+---
+
 ## Konfiguration & Secrets
 
 - **Keine Build-Secrets.** Die App ist ein öffentlicher OAuth-2.0-Client und
@@ -94,7 +110,7 @@ http gilt nur für `localhost` und `127.0.0.1` und nur in Debug-Builds.
 - **Tokens** aus dem Login liegen verschlüsselt (AES-GCM) in den App-Einstellungen;
   der Schlüssel bleibt im Android-Keystore und ist nicht exportierbar. Nichts Sensibles wird ins Git geschrieben.
 - Wer einen Release-Build signiert, hält Keystore-Zugangsdaten in einer lokalen
-  `keystore.properties` (gitignored) oder in CI-Secrets – niemals im Repository.
+  `keystore.properties` (gitignored) oder in CI-Secrets, niemals im Repository.
 
 ---
 
@@ -111,11 +127,11 @@ http gilt nur für `localhost` und `127.0.0.1` und nur in Debug-Builds.
 
 ## Fehlerbehebung
 
-- **`SDK location not found`** – `local.properties` mit `sdk.dir=...` anlegen
+- **`SDK location not found`**: `local.properties` mit `sdk.dir=...` anlegen
   (siehe oben) oder das Projekt einmal in Android Studio öffnen.
-- **Falsche Java-Version** – sicherstellen, dass ein JDK 21 verfügbar ist; die
+- **Falsche Java-Version**: Sicherstellen, dass ein JDK 21 verfügbar ist; die
   Gradle-Toolchain nimmt es auf. `./gradlew --version` zeigt die genutzte JVM.
-- **Kein Gerät für `installDebug`** – einen Emulator (API 33+) starten oder ein
+- **Kein Gerät für `installDebug`**: Einen Emulator (API 33+) starten oder ein
   Gerät mit aktiviertem USB-Debugging verbinden.
 
 Siehe auch: [`../dev/README.md`](../dev/README.md)
@@ -194,6 +210,21 @@ For a local Stud.IP (for example on port 8032) set
 then offer it on the connect screen. Forward the port to an emulator with
 `adb reverse tcp:8032 tcp:8032`. Plain http is accepted only for `localhost`
 and `127.0.0.1`, and only in debug builds.
+
+---
+
+### Release build
+
+```bash
+./gradlew :app:assembleRelease   # APK;  :app:bundleRelease for an app bundle
+```
+
+Without `keystore.properties` the result is **unsigned** and cannot be installed. For an
+installable build, copy `keystore.properties.example` to `keystore.properties` and enter a key
+of your own; the file explains how to create one.
+
+A university can require in `app-connect` that only the Stud.App from Google Play connects.
+Such a site refuses builds of your own, debug builds included.
 
 ---
 

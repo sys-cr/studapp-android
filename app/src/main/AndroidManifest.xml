@@ -3,7 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- QR scan on the connect screen only; asked for when the user taps "Scan".
+    <!-- QR scan on the connect screen and "Scan document" in a folder; asked for
+         when the user taps one of them.
          Devices without a camera connect by address. The CAMERA permission
          implies a required back camera unless android.hardware.camera is
          declared optional as well. -->

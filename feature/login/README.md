@@ -4,7 +4,7 @@
 
 Der Verbinden-Bildschirm: QR-Scan, Adresseingabe, Bestätigung des Standorts, Kopplung und die OAuth-Anmeldung.
 
-Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab – `:app` setzt sie zusammen. Einstieg: `ConnectScreen`.
+Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab; `:app` setzt sie zusammen. Einstieg: `ConnectScreen`.
 
 **Hängt ab von** `:core`, `:ui` · **Tests** `./gradlew :feature:login:test`
 
