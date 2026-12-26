@@ -11,13 +11,16 @@ import de.studapp2.open.core.domain.blubber.BlubberOutboxPolicy
 import de.studapp2.open.core.domain.blubber.BlubberOutboxState
 import de.studapp2.open.core.repository.BlubberCommentRepository
 import de.studapp2.open.core.repository.BlubberOutboxRepository
+import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.data.jsonapi.JsonApiClient
 import de.studapp2.open.data.jsonapi.JsonApiException
 import de.studapp2.open.data.jsonapi.holdingProblemNotices
+import de.studapp2.open.data.jsonapi.withoutProblemNotices
 import de.studapp2.open.data.persistence.blubberAuthors
 import de.studapp2.open.data.persistence.toBlubberComment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -31,11 +34,15 @@ import java.util.UUID
  * Because the API has no idempotency key, every retry first asks the server
  * whether the channel already carries the message – otherwise a lost response
  * would post it twice. Without an answer to that, the retry waits.
+ *
+ * @param beforeSave Enlists the caller with the signed-in session, so nothing
+ *   is queued or sent while sign-out clears the data.
  */
 class BlubberOutboxWorker(
     private val client: JsonApiClient,
     private val outboxRepository: BlubberOutboxRepository,
     private val commentRepository: BlubberCommentRepository,
+    private val beforeSave: suspend () -> Unit = {},
     private val now: () -> Long = { System.currentTimeMillis() / MILLIS_PER_SECOND },
     private val jitter: () -> Double = { Math.random() },
 ) {
@@ -56,6 +63,7 @@ class BlubberOutboxWorker(
         // mistake it for that.
         val known = BlubberOutboxPolicy.knownAtEnqueue(fresh, commentRepository.all(threadId, orgId))
         val item = fresh.copy(knownCommentIds = known)
+        beforeSave()
         outboxRepository.save(item)
         return item
     }
@@ -71,11 +79,21 @@ class BlubberOutboxWorker(
         outboxRepository.remove(id, orgId)
     }
 
+    /** Sends what is due now and whatever falls due later, until the caller is cancelled. */
+    suspend fun keepDraining(orgId: String) {
+        while (true) {
+            suspendCatching { drain(orgId) }
+            delay(DRAIN_INTERVAL_MILLIS)
+        }
+    }
+
     /** Sends every due message of an institution; a second call while one runs returns at once. */
     suspend fun drain(orgId: String) {
         val started = drainingLock.withLock { draining.add(orgId) }
         if (!started) return
         try {
+            beforeSave()
+            if (!keepsOnlyOwn(orgId)) return
             BlubberOutboxPolicy.recoverInterrupted(outboxRepository.all(orgId), now()).forEach {
                 outboxRepository.save(it)
             }
@@ -88,6 +106,19 @@ class BlubberOutboxWorker(
             // Also when cancelled: a mark left behind would stop the outbox until the app restarts.
             withContext(NonCancellable) { drainingLock.withLock { draining.remove(orgId) } }
         }
+    }
+
+    /**
+     * Drops what somebody else queued on this device: it must never go out
+     * under the name of the person signed in now. False when there is nothing
+     * to send or nobody can say who is signed in.
+     */
+    private suspend fun keepsOnlyOwn(orgId: String): Boolean {
+        val items = outboxRepository.all(orgId)
+        if (items.isEmpty()) return false
+        val me = withoutProblemNotices { client.currentUserId() } ?: return false
+        items.filter { it.authorId.isNotEmpty() && it.authorId != me }.forEach { outboxRepository.remove(it.id, orgId) }
+        return true
     }
 
     /** One attempt; true when the server rejected the message for good. */
@@ -167,6 +198,7 @@ class BlubberOutboxWorker(
 
     private companion object {
         const val MILLIS_PER_SECOND = 1_000L
+        const val DRAIN_INTERVAL_MILLIS = 30_000L
 
         // Shared by every instance: Koin hands out the worker as a factory, and
         // two channel screens must not drain the same org's outbox in parallel.

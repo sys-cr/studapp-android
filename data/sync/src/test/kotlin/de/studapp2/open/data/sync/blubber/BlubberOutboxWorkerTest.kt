@@ -12,11 +12,15 @@ import de.studapp2.open.data.jsonapi.JsonApiResourceObject
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
@@ -30,6 +34,7 @@ class BlubberOutboxWorkerTest {
     fun setUp() {
         givenOnServer()
         coEvery { client.serverClockOffset() } returns 0
+        coEvery { client.currentUserId() } returns "u-me"
     }
 
     @Test
@@ -193,6 +198,54 @@ class BlubberOutboxWorkerTest {
 
         assertTrue(outbox.all(ORG).isEmpty())
         assertEquals(listOf("server-1"), comments.all(THREAD, ORG).map { it.id })
+    }
+
+    @Test
+    fun `what somebody else queued on this device is dropped, never sent`() = runTest {
+        worker.enqueue(THREAD, ORG, authorId = "u-before", content = "Hallo")
+
+        worker.drain(ORG)
+
+        coVerify(exactly = 0) { client.postForResource<BlubberComment>(any(), any(), any()) }
+        assertTrue(outbox.all(ORG).isEmpty())
+    }
+
+    @Test
+    fun `while nobody can say who is signed in the message waits`() = runTest {
+        coEvery { client.currentUserId() } returns null
+        worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
+
+        worker.drain(ORG)
+
+        coVerify(exactly = 0) { client.postForResource<BlubberComment>(any(), any(), any()) }
+        assertEquals(1, outbox.all(ORG).size)
+    }
+
+    @Test
+    fun `nothing is queued once the session has ended`() = runTest {
+        val ended = BlubberOutboxWorker(client, outbox, comments, beforeSave = { throw CancellationException("ended") })
+
+        assertThrows<CancellationException> { ended.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo") }
+
+        assertTrue(outbox.all(ORG).isEmpty())
+    }
+
+    @Test
+    fun `a message is sent again without a chat being open`() = runTest {
+        var clock = START
+        val worker = BlubberOutboxWorker(client, outbox, comments, now = { clock }, jitter = { 0.5 })
+        coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } throws UnknownHostException("offline")
+        worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
+        val draining = backgroundScope.launch { worker.keepDraining(ORG) }
+        runCurrent()
+        assertEquals(1, outbox.all(ORG).size)
+
+        coEvery { client.postForResource<BlubberComment>(any(), any(), any()) } returns comment("server-1", START + 1)
+        clock += 60
+        testScheduler.advanceTimeBy(60_000)
+
+        assertTrue(outbox.all(ORG).isEmpty())
+        draining.cancel()
     }
 
     @Test

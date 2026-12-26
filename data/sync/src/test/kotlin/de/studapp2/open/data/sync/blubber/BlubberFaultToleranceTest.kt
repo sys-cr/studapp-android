@@ -111,7 +111,7 @@ class BlubberFaultToleranceTest {
     @EnumSource(TransportFault::class)
     fun `an undelivered message stays queued and is never left in Sending`(fault: TransportFault) = runTest {
         val worker = BlubberOutboxWorker(FaultyServer(fault).client(), outbox, comments, now = { START }) { 0.5 }
-        val first = worker.enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
+        val first = worker.enqueue(THREAD, ORG, authorId = FaultyServer.DEFAULT_USER_ID, content = "Hallo")
 
         assertSurvives(fault) { worker.drain(ORG) }
         // The retry path first checks the channel for an earlier delivery.
@@ -186,7 +186,7 @@ class BlubberFaultToleranceTest {
     @Test
     fun `a cancelled delivery is recovered by the next drain`() = runTest {
         val queued = BlubberOutboxWorker(mockk<JsonApiClient>(), outbox, comments, now = { START })
-            .enqueue(THREAD, ORG, authorId = "u-me", content = "Hallo")
+            .enqueue(THREAD, ORG, authorId = FaultyServer.DEFAULT_USER_ID, content = "Hallo")
 
         assertCancellationPropagates { client ->
             BlubberOutboxWorker(client, outbox, comments, now = { START }).drain(ORG)
