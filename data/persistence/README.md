@@ -4,7 +4,7 @@
 
 Der lokale Speicher: die Room-Datenbank mit ihren DAOs und Entities und die Repository-Implementierungen, die die Bildschirme auch ohne Netz arbeiten lassen.
 
-Repositories geben Domänentypen heraus, nie Entities. Jede Zeile trägt ihren Standort, und das Aufräumen beim Abmelden muss leeren können, was hier geschrieben wird – eine neue Tabelle ist deshalb auch ein neuer Eintrag in der Speicher-Inventur der App.
+Repositories geben Domänentypen heraus, nie Entities. Jede Zeile trägt ihren Standort, und das Aufräumen beim Abmelden muss leeren können, was hier geschrieben wird; eine neue Tabelle ist deshalb auch ein neuer Eintrag in der Speicher-Inventur der App.
 
 **Hängt ab von** `:core`, `:data:jsonapi`, `:data:net` · **Tests** `./gradlew :data:persistence:test`
 

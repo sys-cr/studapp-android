@@ -4,7 +4,7 @@
 
 Die Domäne: Typen wie `Organization` und `Course`, die Funktionsschlüssel, die ein Standort meldet, die Rollenauflösung, die Regeln, die ohne Server entscheiden, und die Repository-Verträge, die jedes andere Modul erfüllt oder benutzt.
 
-Reines Kotlin. Kein Android-Framework, keine Persistenz, kein Netz, kein Compose – deshalb sind die Regeln hier ohne Gerät prüfbar. Ein Typ, den nur ein Bildschirm braucht, gehört nicht hierher.
+Reines Kotlin. Kein Android-Framework, keine Persistenz, kein Netz, kein Compose; deshalb sind die Regeln hier ohne Gerät prüfbar. Ein Typ, den nur ein Bildschirm braucht, gehört nicht hierher.
 
 **Hängt ab von** nichts · **Tests** `./gradlew :core:test`
 

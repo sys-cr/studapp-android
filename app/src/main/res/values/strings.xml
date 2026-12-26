@@ -23,7 +23,7 @@
     <string name="courses_help_body">„Meine" zeigt deine belegten Veranstaltungen pro Semester. Unter „Verzeichnis" durchsuchst du das komplette Vorlesungsverzeichnis deiner Hochschule und öffnest Details in Stud.IP. Nach einer Anmeldung dort sieht die App täglich nach, ob dein Platz da ist, und sagt Bescheid.</string>
     <string name="courses_help_body_mine_only">Hier siehst du deine belegten Veranstaltungen pro Semester.</string>
     <string name="course_detail_help_title">Kurs-Detail</string>
-    <string name="course_detail_help_body">Der Kopf in der Farbe der Veranstaltung zeigt Art, Lehrende und Semester; „Beschreibung“ öffnet den Text der Veranstaltung. Darunter folgen die nächste Sitzung, der Ablaufplan (Tippen zeigt alle Sitzungen) und Kacheln für Lehrende, Teilnehmende (für Lehrende), Dateien und Ankündigungen, dazu das Forum sowie Chat und Courseware, wenn die Veranstaltung sie anbietet. Über das Menü ordnest du die Karten unter „Karten verwalten …“ neu an oder blendest sie aus – für diese Veranstaltung oder für alle –, pinnst die Veranstaltung in „Aktuelles“, änderst ihre Farbe oder schreibst als Lehrende:r eine Ankündigung oder Rundmail; „In Stud.IP öffnen“ führt zur Webseite der Veranstaltung.</string>
+    <string name="course_detail_help_body">Der Kopf in der Farbe der Veranstaltung zeigt Art, Lehrende und Semester; „Beschreibung“ öffnet den Text der Veranstaltung. Darunter folgen die nächste Sitzung, der Ablaufplan (Tippen zeigt alle Sitzungen) und Kacheln für Lehrende, Teilnehmende (für Lehrende), Dateien und Ankündigungen, dazu das Forum sowie Chat und Courseware, wenn die Veranstaltung sie anbietet. Über das Menü ordnest du die Karten unter „Karten verwalten …“ neu an oder blendest sie aus (für diese Veranstaltung oder für alle), pinnst die Veranstaltung in „Aktuelles“, änderst ihre Farbe oder schreibst als Lehrende:r eine Ankündigung oder Rundmail; „Stud.IP öffnen“ führt zur Webseite der Veranstaltung.</string>
     <string name="profile_help_title">Profil &amp; Einstellungen</string>
     <string name="profile_help_body">Deine Profil-Karte oben zeigt Name, Hochschule, Rolle und E-Mail-Adresse aus Stud.IP. Darunter folgen die Seiten für Darstellung, Mitteilungen, Datenschutz und Sprache und der Schnellzugriff. Unter „Rechtliches &amp; Daten“ exportierst du jederzeit deine Daten als PDF oder JSON oder löschst alle lokalen App-Daten.</string>
     <string name="home_edit_done">Fertig</string>
@@ -309,7 +309,7 @@
     <string name="connect_already_connected_message">Die App ist schon mit einer Hochschule verbunden. Um eine andere zu verbinden, melde dich zuerst in den Einstellungen ab.</string>
     <string name="connect_already_connected_ok">OK</string>
     <string name="store_recovery_title">Lokale Daten nicht lesbar</string>
-    <string name="store_recovery_message">Die auf diesem Gerät gespeicherten Daten sind beschädigt. Lösche die lokalen Daten und melde dich neu an – deine Daten werden danach wieder von der Hochschule geladen.</string>
+    <string name="store_recovery_message">Die auf diesem Gerät gespeicherten Daten sind beschädigt. Lösche die lokalen Daten und melde dich neu an. Deine Daten werden danach wieder von der Hochschule geladen.</string>
     <string name="store_recovery_action">Alle lokalen Daten löschen und neu anmelden</string>
     <string name="store_recovery_failed">Die lokalen Daten konnten nicht gelöscht werden. Bitte starte die App neu oder installiere sie erneut.</string>
 </resources>

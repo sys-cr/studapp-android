@@ -1,4 +1,4 @@
-# Entwickler-Handbuch – Stud.App Android
+# Entwickler-Handbuch: Stud.App Android
 
 **Deutsch** · [English](#english)
 
@@ -8,10 +8,10 @@ Kotlin, Jetpack Compose, Gradle-Multi-Modul. Dieses Handbuch beschreibt die
 Architektur, den Modul-Schnitt und die täglichen Befehle. Der Beitragsprozess
 steht in [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
-Die App spricht **ausschließlich** mit der Stud.IP-Instanz der jeweiligen
-Hochschule: mit der **JSON:API** über **OAuth 2.0 (Authorization Code + PKCE,
-S256)**. Alles Standortspezifische – OAuth-Client, Endpunkte, Branding, Links und
-die verfügbaren Funktionen – liefert das Stud.IP-Plugin **`app-connect`** über
+Die App spricht mit der Stud.IP-Instanz der jeweiligen Hochschule und, sofern der
+Standort eine Mensa konfiguriert, für den Speiseplan mit OpenMensa. Stud.IP erreicht
+sie über die **JSON:API** mit **OAuth 2.0 (Authorization Code + PKCE, S256)**. Alles
+Standortspezifische (OAuth-Client, Endpunkte, Branding, Links und die verfügbaren Funktionen) liefert das Stud.IP-Plugin **`app-connect`** über
 seine Discovery-Route `GET /jsonapi.php/v1/app-connect/discovery`. Es gibt keinen
 zentralen Server, kein Konto, kein Tracking und keine In-App-Käufe. Nutzdaten
 bleiben auf dem Gerät (Room, verschlüsselter Token-Speicher).
@@ -20,18 +20,23 @@ bleiben auf dem Gerät (Room, verschlüsselter Token-Speicher).
 
 ## Architektur-Überblick
 
-Die Schichtordnung kennt **keine Zyklen**; ein Pfeil bedeutet „hängt ab von":
+Die Schichtordnung kennt **keine Zyklen**; eine eingerückte Schicht wird von der darüber benutzt:
 
 ```
 App / Feature  (Compose-Einstieg, Navigation, Screens, Dependency Injection)
       └── UI         (Komponenten, Theme, Design-Tokens)
-            └── Domain (:core – Domain-Typen, Feature-Schlüssel, Rollen,
+            └── Domain (:core: Domain-Typen, Feature-Schlüssel, Rollen,
                         Repository-Verträge)
-                  └── Data (:data:* – Netzwerk, JSON:API-Client, Auth,
-                            Persistenz, Sync, Mensa)
-                        └── Infrastruktur (Ktor/OkHttp, Room, AppAuth,
-                            Keystore-versiegelte Preferences, WorkManager)
+
+App            (setzt die Data-Schicht hinter die Verträge)
+      └── Data       (:data:*: Netzwerk, JSON:API-Client, Auth, Persistenz,
+                      Sync, Mensa; erfüllt die Verträge)
+            ├── Domain (:core)
+            └── Infrastruktur (Ktor/OkHttp, Room, AppAuth,
+                               Keystore-versiegelte Preferences, WorkManager)
 ```
+
+`:core` hängt von keinem anderen Modul ab.
 
 Die Modul-Isolation wird **zur Compile-Zeit erzwungen**: Ein Feature-Modul kann
 kein anderes Feature-Modul importieren, weil die Gradle-Abhängigkeit fehlt.
@@ -49,6 +54,7 @@ kein anderes Feature-Modul importieren, weil die Gradle-Abhängigkeit fehlt.
 | `:data:persistence` | Room-Datenbank, DAOs, Entities, Repository-Implementierungen. |
 | `:data:sync` | Sync-Koordination, einschließlich der Blubber-Sync-Engine. |
 | `:data:mensa` | Mensaplan aus OpenMensa, sofern der Standort eine Mensa konfiguriert. |
+| `:data:testing` | Gemeinsames Testmaterial (scheiternder Server, Fakes); nur für Tests. |
 | `:feature:login` | Verbinden-Bildschirm: QR-Scan, Adresseingabe, Bestätigung des Standorts, Kopplung und OAuth-Anmeldung. |
 | `:feature:courses` | Veranstaltungsliste, Detailseite, Werkzeuge für Lehrende. |
 | `:feature:files` | Dateibrowser, Download und Upload, Dokumentenscanner mit Texterkennung. |
@@ -147,9 +153,9 @@ Tippen einen `geo:`-Link.
 `StudApp2Application` ist die `Application`-Klasse und startet Koin;
 `MainActivity` hält den Compose-Baum. Ein Root-ViewModel entscheidet zwischen der
 Anmeldung (Standort-Auswahl + OAuth über den System-Browser) und der
-angemeldeten `MainShell`. Die Shell hat fünf Tabs – Aktuelles, Termine, Dateien,
-Nachrichten, Veranstaltungen – mit Einstellungen (Profilkarte, die Seiten
-Erscheinungsbild, Mitteilungen & Aktualisierung, Privatsphäre und Sprache,
+angemeldeten `MainShell`. Die Shell hat fünf Tabs (Aktuelles, Termine, Dateien,
+Nachrichten, Veranstaltungen) mit Einstellungen (Profilkarte, die Seiten
+Erscheinungsbild, Mitteilungen & Aktualisierung, Privatsphäre und App-Sprache,
 Schnellzugriff) und Ankündigungen als Overlays. Veranstaltungsfarben sind die
 Stud.IP-Farbgruppen 0–8 in der Room-Tabelle `courses` (`colorGroup`,
 `colorChosen` für eine Wahl in der App, die spätere Syncs behalten); den Ton
@@ -187,8 +193,8 @@ vor einem erneuten Absenden, ob der Beitrag schon da ist.
 ### Hintergrund-Aktualisierung und Benachrichtigungen
 
 Die App nutzt WorkManager für eine periodische Hintergrund-Aktualisierung und
-zeigt **lokale Benachrichtigungen** für neue Nachrichten und Ankündigungen
-(`app/.../news`).
+zeigt **lokale Benachrichtigungen** für Neues in den Veranstaltungen und für einen
+erhaltenen Platz (`app/.../news`).
 
 Erinnerungen vor Terminen (`app/.../reminders`) sind ebenfalls lokal:
 `SessionReminderSync` folgt den gespeicherten Terminen und dem Schalter, plant
@@ -232,18 +238,18 @@ Die vollständige Anleitung zum Bauen aus dem Quellcode steht in
 ./gradlew :app:connectedDebugAndroidTest  # instrumentierte Tests (Emulator/Gerät)
 ./gradlew koverHtmlReportDebug        # Abdeckungsbericht je Modul (build/reports/kover/)
 ./gradlew koverVerifyDebug            # Abdeckungs-Ratsche (auch Teil von `check`)
-./scripts/check.sh                    # alle Prüfungen auf einmal, wie sie eine Änderung bestehen muss
+./scripts/check.sh                    # diese Prüfungen auf einmal, wie sie eine Änderung bestehen muss
 ```
 
 Dieselben Prüfungen laufen in der CI (`.github/workflows/ci.yml`), zusammen mit
-der SPDX-Kopfzeilen-Prüfung, der DCO-Prüfung und dem Secret-Scan. Instrumentierte Tests
+dem Release-Build (`:app:bundleRelease lintRelease`), der DCO-Prüfung und dem Secret-Scan. Instrumentierte Tests
 laufen nicht in der CI, sondern auf einem Emulator oder Gerät.
 
 ### Abdeckungs-Schwelle
 
 Die Schwelle ist eine Ratsche: Sie hält den Stand, der beim Einführen gemessen
 wurde, und schlägt fehl, sobald eine Änderung darunter fällt. Verbessert sich
-ein Modul, wird die Zahl angehoben – gesenkt wird sie nie, damit eine Änderung
+ein Modul, wird die Zahl angehoben; gesenkt wird sie nie, damit eine Änderung
 durchgeht.
 
 - **Abdeckung** (Kover, Debug-Unit-Tests): Mindestabdeckung der Zeilen und
@@ -274,12 +280,13 @@ durchgeht.
 ## Projekt-Konventionen
 
 - State-Holder-Muster (`ViewModel` + `StateFlow`); `Dispatchers.IO` nur in der
-  Data-Schicht.
-- Material 3; die Markenfarbe ist Standard, dynamische Farben sind optional.
-- Keine fest verdrahteten sichtbaren Texte – alle Strings liegen in
+  Data-Schicht und dort, wo die Oberfläche selbst Dateien liest oder schreibt (Scan, Export,
+  Lizenztexte, Bildspeicher).
+- Material 3; Farben kommen aus dem Farbschema der App, dynamische Farben sind abgeschaltet.
+- Keine fest verdrahteten sichtbaren Texte: Alle Strings liegen in
   `res/values*/strings.xml` (Deutsch und Englisch) und werden über
   `stringResource(...)` gelesen.
-- Keine Secrets im Git – Tokens liegen AES-GCM-versiegelt in Preferences
+- Keine Secrets im Git: Tokens liegen AES-GCM-versiegelt in Preferences
   (Schlüssel im Android-Keystore); Signaturmaterial bleibt in CI-Secrets oder einer nicht
   getrackten `keystore.properties`.
 - Jede Kotlin-Quelldatei beginnt mit `SPDX-License-Identifier: GPL-3.0-or-later`,
@@ -342,10 +349,11 @@ against 6.2). Kotlin, Jetpack Compose, Gradle multi-module. This guide covers
 the architecture, the module layout and the day-to-day commands. The
 contribution process is described in [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
-The app talks **only** to the Stud.IP instance of each university: the
+The app talks to the Stud.IP instance of each university and, where the site configures a
+canteen, to OpenMensa for the menu. It reaches Stud.IP through the
 **JSON:API** over **OAuth 2.0 (authorization code + PKCE, S256)**. Everything
-site-specific – OAuth client, endpoints, branding, links and the set of
-available features – comes from the Stud.IP plugin **`app-connect`** through its
+site-specific (OAuth client, endpoints, branding, links and the set of
+available features) comes from the Stud.IP plugin **`app-connect`** through its
 discovery route `GET /jsonapi.php/v1/app-connect/discovery`. There is no central
 server, no account, no tracking and no in-app purchase. User data stays on the
 device (Room, encrypted token storage).
@@ -354,18 +362,23 @@ device (Room, encrypted token storage).
 
 ### Architecture overview
 
-The layering has **no cycles**; an arrow means "depends on":
+The layering has **no cycles**; the layer above uses the one indented below it:
 
 ```
 App / Feature  (Compose entry, navigation, screens, dependency injection)
       └── UI         (components, theme, design tokens)
-            └── Domain (:core – domain types, feature keys, role resolution,
+            └── Domain (:core: domain types, feature keys, role resolution,
                         repository contracts)
-                  └── Data (:data:* – network, JSON:API client, auth,
-                            persistence, sync, canteen)
-                        └── Infrastructure (Ktor/OkHttp, Room, AppAuth,
-                            Keystore-sealed preferences, WorkManager)
+
+App            (puts the data layer behind the contracts)
+      └── Data       (:data:*: network, JSON:API client, auth, persistence,
+                      sync, canteen; fulfils the contracts)
+            ├── Domain (:core)
+            └── Infrastructure (Ktor/OkHttp, Room, AppAuth,
+                                Keystore-sealed preferences, WorkManager)
 ```
+
+`:core` depends on no other module.
 
 Module isolation is **enforced at compile time**: a feature module cannot import
 another feature module because the Gradle dependency does not exist.
@@ -383,6 +396,7 @@ another feature module because the Gradle dependency does not exist.
 | `:data:persistence` | Room database, DAOs, entities, repository implementations. |
 | `:data:sync` | Sync coordination, including the Blubber sync engine. |
 | `:data:mensa` | Canteen menu from OpenMensa, if the site configures a canteen. |
+| `:data:testing` | Shared test material (failing server, fakes); for tests only. |
 | `:feature:login` | Connect screen: QR scan, address entry, site confirmation, pairing and the OAuth sign-in flow. |
 | `:feature:courses` | Course list, course detail, lecturer tools. |
 | `:feature:files` | File browser, download and upload, document scanner with text recognition. |
@@ -476,9 +490,9 @@ the free-text room. The map entry opens a `geo:` link on tap only.
 `StudApp2Application` is the `Application` class and starts Koin; `MainActivity`
 hosts the Compose tree. A root view model decides between the sign-in flow (site
 picker + OAuth via the system browser) and the authenticated `MainShell`. The
-shell is a five-tab layout (Latest, Events, Files, Messages, Courses) with
+shell is a five-tab layout (Latest, Schedule, Files, Messages, Courses) with
 settings (profile card, the pages Appearance, Notifications & refresh, Privacy
-and Language, quick access) and announcements shown as overlays. Course
+and App language, quick access) and announcements shown as overlays. Course
 colours are Stud.IP colour groups 0–8 in the Room table `courses`
 (`colorGroup`, `colorChosen` for a choice made in the app, which later syncs
 keep); the active scheme supplies the tone.
@@ -513,10 +527,10 @@ and is missing when it is anonymous. No name is stored for an anonymous posting.
 connection breaks after sending, the service checks whether the posting has arrived before
 it sends it again.
 
-### Background refresh and notifications
+#### Background refresh and notifications
 
 The app uses WorkManager for a periodic background refresh and posts **local
-notifications** for new messages and announcements (`app/.../news`).
+notifications** for news in the courses and for a place obtained (`app/.../news`).
 
 Reminders before sessions (`app/.../reminders`) are local too:
 `SessionReminderSync` follows the stored sessions and the switch, plans with
@@ -559,11 +573,11 @@ build-from-source walkthrough.
 ./gradlew :app:connectedDebugAndroidTest  # instrumented tests (emulator/device)
 ./gradlew koverHtmlReportDebug        # coverage report per module (build/reports/kover/)
 ./gradlew koverVerifyDebug            # coverage ratchet (also part of `check`)
-./scripts/check.sh                    # every gate at once, as a change must pass it
+./scripts/check.sh                    # these gates at once, as a change must pass them
 ```
 
-The same checks run in CI (`.github/workflows/ci.yml`) together with the SPDX
-header check, the DCO sign-off check and the secret scan. Instrumented
+The same checks run in CI (`.github/workflows/ci.yml`) together with the
+release build (`:app:bundleRelease lintRelease`), the DCO sign-off check and the secret scan. Instrumented
 tests do not run in CI but on an emulator or device.
 
 #### Coverage gate
@@ -600,11 +614,12 @@ never lower one to make a change pass.
 ### Project conventions
 
 - State-holder pattern (`ViewModel` + `StateFlow`); `Dispatchers.IO` only in the
-  data layer.
-- Material 3; the brand colour is the default, dynamic colour is opt-in.
-- No hard-coded user-facing strings – all strings live in `res/values*/strings.xml`
+  data layer and where the UI itself reads or writes files (scan, export, licence texts,
+  image cache).
+- Material 3; colours come from the app's colour scheme, dynamic colour is switched off.
+- No hard-coded user-facing strings: all strings live in `res/values*/strings.xml`
   (German and English) and are read via `stringResource(...)`.
-- No secrets in git – tokens live AES-GCM-sealed in preferences (key in the Android Keystore);
+- No secrets in git: tokens live AES-GCM-sealed in preferences (key in the Android Keystore);
   signing material stays in CI secrets or an untracked `keystore.properties`.
 - Every Kotlin source starts with `SPDX-License-Identifier: GPL-3.0-or-later`,
   the copyright line and, directly below it,

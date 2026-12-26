@@ -4,7 +4,7 @@
 
 Der Dateibrowser, Download und Upload und der Dokumentenscanner mit der Texterkennung auf dem Gerät.
 
-Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab – `:app` setzt sie zusammen. Einstieg: `FilesScreen`.
+Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab; `:app` setzt sie zusammen. Einstieg: `FilesScreen`.
 
 **Hängt ab von** `:core`, `:ui` · **Tests** `./gradlew :feature:files:test`
 

@@ -322,7 +322,7 @@ class DataStoreAppPreferences(
      * home-widget layout, the activity-poll cursor, the favourite canteen, an
      * unfinished private chat and the language read from the Stud.IP profile.
      *
-     * Device-level choices – theme, colour scheme, accessibility mode, device search, sync and
+     * Device-level choices – theme, colour scheme, accessibility mode, sync and
      * notification toggles – are deliberately kept. They are not data of the
      * account being removed, and resetting them would silently undo an
      * accessibility setting on every sign-out.

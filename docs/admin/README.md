@@ -1,4 +1,4 @@
-# Hinweise für Betreiber – Stud.App Android
+# Hinweise für Betreiber: Stud.App Android
 
 **Deutsch** · [English](#english)
 
@@ -18,8 +18,10 @@ Standortspezifische stellt das Stud.IP-Plugin **`app-connect`** bereit:
   der Instanz (Name, Endpunkte, Branding, Links),
 - die Feature-Registry: welche Bereiche die App an diesem Standort anzeigt.
 
-Die App spricht danach **ausschließlich** mit der Stud.IP-Instanz der Hochschule
-(JSON:API über OAuth 2.0). Nutzdaten bleiben auf dem Gerät.
+Die App spricht danach mit der Stud.IP-Instanz der Hochschule (JSON:API über
+OAuth 2.0). Einzige Ausnahme: Ist in `app-connect` eine Mensa eingerichtet, lädt sie den
+Speiseplan von OpenMensa (`openmensa.org`), das dabei die IP-Adresse und die Kennung der Mensa
+erhält. Nutzdaten bleiben auf dem Gerät.
 
 ## Installation und Konfiguration
 
@@ -95,8 +97,10 @@ site-specific is provided by the Stud.IP plugin **`app-connect`**:
   instance (name, endpoints, branding, links),
 - the feature registry: which areas the app shows at this site.
 
-After that the app talks **only** to the university's Stud.IP instance
-(JSON:API over OAuth 2.0). User data stays on the device.
+After that the app talks to the university's Stud.IP instance (JSON:API over OAuth
+2.0). The one exception: if a canteen is set up in `app-connect`, the app loads the menu from
+OpenMensa (`openmensa.org`), which receives the IP address and the canteen's identifier. User
+data stays on the device.
 
 ### Installation and configuration
 

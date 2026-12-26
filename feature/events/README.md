@@ -4,7 +4,7 @@
 
 Die Terminliste, der Stundenplan, das Termindetail, der Kalender-Export und das Kalender-Abo.
 
-Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab – `:app` setzt sie zusammen. Einstieg: `EventsScreen`.
+Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab; `:app` setzt sie zusammen. Einstieg: `EventsScreen`.
 
 **Hängt ab von** `:core`, `:ui` · **Tests** `./gradlew :feature:events:test`
 

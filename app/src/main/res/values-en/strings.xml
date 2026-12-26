@@ -19,7 +19,7 @@
     <string name="courses_help_body">Mine shows the courses you are enrolled in per semester. Directory searches your university full course catalogue and opens details in Stud.IP. After you sign up there, the app looks once a day whether your place has arrived and tells you.</string>
     <string name="courses_help_body_mine_only">Here you see the courses you are enrolled in per semester.</string>
     <string name="course_detail_help_title">Course detail</string>
-    <string name="course_detail_help_body">The head in the course colour shows the type, lecturers and semester; “Description” opens the course text. Below follow the next session, the schedule plan (tap to see every session) and tiles for lecturers, participants (for lecturers), files and announcements, plus the forum, and the chat and Courseware when the course offers them. The menu rearranges or hides the cards under “Manage cards …” – for this course or for all of them – pins the course to “Latest”, changes its colour or, for lecturers, writes an announcement or group mail; “Open in Stud.IP” takes you to the course’s web page.</string>
+    <string name="course_detail_help_body">The head in the course colour shows the type, lecturers and semester; “Description” opens the course text. Below follow the next session, the schedule plan (tap to see every session) and tiles for lecturers, participants (for lecturers), files and announcements, plus the forum, and the chat and Courseware when the course offers them. The menu rearranges or hides the cards under “Arrange cards …” (for this course or for all of them), pins the course to “Latest”, changes its colour or, for lecturers, writes an announcement or group mail; “Open in Stud.IP” takes you to the course’s web page.</string>
     <string name="profile_help_title">Profile &amp; Settings</string>
     <string name="profile_help_body">Your profile card at the top shows the name, university, role and e-mail address from Stud.IP. Below follow the pages for appearance, notifications, privacy and language and the quick access. Under “Legal &amp; data” you can export your data as PDF or JSON or wipe all local app data at any time.</string>
     <string name="home_edit_done">Done</string>
@@ -305,7 +305,7 @@
     <string name="connect_already_connected_message">The app is already connected to a university. To connect another one, sign out in Settings first.</string>
     <string name="connect_already_connected_ok">OK</string>
     <string name="store_recovery_title">Local data can\'t be read</string>
-    <string name="store_recovery_message">The data stored on this device is damaged. Delete the local data and sign in again – your data will then be loaded from your institution again.</string>
+    <string name="store_recovery_message">The data stored on this device is damaged. Delete the local data and sign in again. Your data will then be loaded from your institution again.</string>
     <string name="store_recovery_action">Delete local data and sign in again</string>
     <string name="store_recovery_failed">The local data could not be deleted. Please restart or reinstall the app.</string>
 </resources>

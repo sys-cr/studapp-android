@@ -4,7 +4,7 @@
 
 Die Ankündigungsliste und das Ankündigungsdetail.
 
-Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab – `:app` setzt sie zusammen. Einstieg: `AnnouncementsScreen`.
+Bildschirme und ViewModels. Was sie zeigen, kommt über die Repository-Verträge in `:core`; nichts hier öffnet einen Socket oder eine Datenbank. Feature-Module hängen nicht voneinander ab; `:app` setzt sie zusammen. Einstieg: `AnnouncementsScreen`.
 
 **Hängt ab von** `:core`, `:ui` · **Tests** `./gradlew :feature:announcements:test`
 

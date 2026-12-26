@@ -101,7 +101,7 @@ die Nennung zutrifft.
 ## Sicherheit
 
 Schwachstellen bitte vertraulich melden, wie in [`SECURITY.md`](SECURITY.md)
-beschrieben – nicht in öffentlichen Issues.
+beschrieben, nicht in öffentlichen Issues.
 
 ## English
 

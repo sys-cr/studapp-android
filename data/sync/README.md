@@ -4,7 +4,7 @@
 
 Die Abstimmung zwischen Server und lokalem Speicher: der erste Abgleich nach dem Anmelden und die Blubber-Sync-Engine mit ihrem Ausgang.
 
-Entscheidet, wann etwas geholt oder gesendet wird – nicht, wie es geholt wird oder wo es liegt.
+Entscheidet, wann etwas geholt oder gesendet wird, nicht, wie es geholt wird oder wo es liegt.
 
 **Hängt ab von** `:core`, `:data:jsonapi`, `:data:persistence` · **Tests** `./gradlew :data:sync:test`
 

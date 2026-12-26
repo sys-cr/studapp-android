@@ -118,6 +118,11 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - Die Terminliste zeigt alle kommenden Termine, den nächsten zuerst.
 - Ausgeblendete Personen haben in den Einstellungen eine eigene Seite.
 
+### Entfernt
+
+- Der Schalter für die Einträge in der Gerätesuche. Die App legt dort nichts mehr
+  ab und löscht, was frühere Fassungen angelegt haben.
+
 ### Behoben
 
 - Die Mensa-Karte auf dem Startbildschirm folgt einem Wechsel der
@@ -336,6 +341,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 - TalkBack nennt bei Nachrichten auch die Zeit, beim Entfernen von
   Empfänger:innen den Namen und beim langen Tippen im Chat, was es öffnet. Die
   Kreuze an den Namen sind leichter zu treffen.
+- Einstellungen › Privatsphäre nennt beide Zwecke der Kamera, und die Hilfe zur
+  Kursseite verwendet die Namen, die im Menü stehen.
 
 ## [1.0.3] – 2026-11-08
 
@@ -451,7 +458,7 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Sitzung, danach folgen der Ablaufplan und Kacheln für Lehrende,
   Teilnehmende (für Lehrende), Dateien und Ankündigungen.
 - Anmelden geht über Stud.IP, und die App verfolgt die Anmeldung: Warteliste
-  und Losverfahren können Tage dauern – sie meldet sich, wenn der Platz da
+  und Losverfahren können Tage dauern; sie meldet sich, wenn der Platz da
   ist.
 - Die Courseware einer Veranstaltung lesen: Eine Karte auf der Kursseite
   (wenn der Standort `courseware` meldet) öffnet die Lerneinheiten, das
@@ -473,11 +480,11 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Abmelden auf dem Gerät.
 - Die Farben der Veranstaltungen folgen der Farbgruppe aus Stud.IP; Gruppe 0
   ist eine eigene Farbe. Eine Veranstaltung kann auf diesem Gerät jeden der
-  neun Töne des Schemas annehmen – über das Menü der Kursseite oder durch
+  neun Töne des Schemas annehmen, über das Menü der Kursseite oder durch
   langes Tippen in der Veranstaltungsliste oder im Stundenplan.
 - Termine als Liste und als Wochenplan eines Semesters, mit Thema und Raum;
   über das Menü lässt sich der Plan als PDF sichern oder drucken.
-- Kalender-Abo: Die App übergibt deine Termine an den Kalender des Geräts –
+- Kalender-Abo: Die App übergibt deine Termine an den Kalender des Geräts;
   den persönlichen Schlüssel holt sie beim Standort ab, wenn dessen
   app-connect das anbietet. Das Abo läuft nach dem Abmelden weiter, und der
   Schlüssel lässt sich zurücksetzen.
@@ -505,8 +512,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Links der Hochschule, wenn ihr app-connect sie meldet.
 - Ein Widget für den Startbildschirm mit der nächsten Sitzung.
 - Aktualisierung im Hintergrund mit Mitteilungen über Neues: Die Mitteilung
-  nennt die Veranstaltungen – eine beim Namen, zwei oder drei als Aufzählung,
-  mehr als Anzahl. Die Namen kommen aus dem Veranstaltungsspeicher des
+  nennt die Veranstaltungen (eine beim Namen, zwei oder drei als Aufzählung,
+  mehr als Anzahl). Die Namen kommen aus dem Veranstaltungsspeicher des
   Geräts, nie aus den Einträgen selbst; auf dem gesperrten Bildschirm stehen
   nur die Zahlen.
 - Die Einstellungen sind in Seiten gegliedert (Erscheinungsbild, Mitteilungen
@@ -520,9 +527,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Gerätesuche und der Stand der Berechtigungen für Mitteilungen und Kamera.
 - Die Sprache der App: wie das Gerät, Deutsch, Englisch oder wie im
   Stud.IP-Profil.
-- Datenexport als JSON und als PDF mit Deckblatt – Erstellungsdatum,
+- Datenexport als JSON und als PDF mit Deckblatt (Erstellungsdatum,
   Hochschule, die Zahl der Einträge je Abschnitt und das, was nicht im Export
-  steht und warum –, dann die Abschnitte Profil, Veranstaltungen, Nachrichten,
+  steht und warum), dann die Abschnitte Profil, Veranstaltungen, Nachrichten,
   geöffnete Dateien, Chats und App-Einstellungen, gefolgt von dem, was nur die
   Android-App speichert, mit Seitenzahlen „x / y“. Er zeigt nur, was auch der
   JSON-Export enthält; lange Texte bleiben im JSON. Dazu „Alle lokalen Daten
@@ -656,6 +663,11 @@ project follows [Semantic Versioning](https://semver.org/).
   and does not store them on the device.
 - The event list shows all upcoming events, the next one first.
 - Hidden people have a page of their own in the settings.
+
+#### Removed
+
+- The switch for the entries in the device search. The app no longer puts anything
+  there and deletes what earlier versions stored.
 
 #### Fixed
 
@@ -862,6 +874,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - TalkBack also reads the time of messages, the name when removing a recipient,
   and what a long press in the chat opens. The crosses next to the names are
   easier to hit.
+- Settings › Privacy names both uses of the camera, and the help for the course
+  page uses the names shown in the menu.
 
 ### [1.0.3] – 2026-11-08
 
@@ -969,7 +983,7 @@ project follows [Semantic Versioning](https://semver.org/).
   followed by the schedule plan and tiles for lecturers, participants (for
   lecturers), files and announcements.
 - Enrolling goes through Stud.IP, and the app follows the enrolment: a waiting
-  list or a draw can take days – it tells you when the place comes through.
+  list or a draw can take days; it tells you when the place comes through.
 - Read the Courseware of a course: a card on the course page (when the site
   reports `courseware`) opens the learning units, the table of contents and
   the pages with text, pictures, links, documents, audio and video. Locked
@@ -991,7 +1005,7 @@ project follows [Semantic Versioning](https://semver.org/).
   timetable.
 - Course dates as a list and as a semester's weekly plan, with topic and room;
   the menu saves or prints the plan as a PDF.
-- Calendar subscription: the app hands your dates to the device's calendar –
+- Calendar subscription: the app hands your dates to the device's calendar;
   it fetches the personal key from the site where its app-connect offers that.
   The subscription continues after sign-out, and the key can be reset.
 - Cancelled sessions carry a "Cancelled" mark in lists and the session detail
@@ -1018,8 +1032,8 @@ project follows [Semantic Versioning](https://semver.org/).
   university's links, where its app-connect announces them.
 - A home screen widget with the next session.
 - Background refresh with notifications about what is new: the notification
-  names the courses – one course by its name, two or three as a list, more as
-  a count. The names come from the course cache on the device, never the items
+  names the courses (one course by its name, two or three as a list, more as
+  a count). The names come from the course cache on the device, never the items
   themselves; a locked screen shows only the counts.
 - The settings are organised into pages (Appearance, Notifications & refresh,
   Privacy, Language) below the profile card and quick access.
@@ -1031,9 +1045,9 @@ project follows [Semantic Versioning](https://semver.org/).
   state of the notification and camera permissions.
 - The app's language: like the device, German, English or as in your Stud.IP
   profile.
-- A data export as JSON and as a PDF with a cover page – creation date,
+- A data export as JSON and as a PDF with a cover page (creation date,
   university, the number of entries per section and what is not in the export
-  and why –, then the sections profile, courses, messages, opened files, chats
+  and why), then the sections profile, courses, messages, opened files, chats
   and app settings, followed by what only the Android app stores, with page
   numbers "x / y". It shows only what the JSON export holds; long texts stay
   in the JSON. Plus "Delete all local data".
