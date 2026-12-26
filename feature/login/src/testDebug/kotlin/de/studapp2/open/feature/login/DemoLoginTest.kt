@@ -11,7 +11,6 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class DemoLoginTest {
@@ -39,6 +38,5 @@ class DemoLoginTest {
         assertEquals("campus", saved?.orgId)
         assertEquals("https://studip.example.org/jsonapi.php/v1", saved?.jsonApiBaseUrl)
         assertEquals(42L, saved?.loggedInAt)
-        assertNull(saved?.subClaim)
     }
 }

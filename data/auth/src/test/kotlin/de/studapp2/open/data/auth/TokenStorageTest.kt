@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 
@@ -93,8 +94,7 @@ class TokenStorageTest {
     @Test
     fun `tokens, config and device id round-trip through a new process`() = runTest {
         val storage = storage()
-        storage.saveTokens(ORG, "access", "refresh", 4_102_444_800_000)
-        storage.saveOAuthConfig(ORG, TOKEN_URL, CLIENT_ID)
+        storage.saveSignIn(ORG, SIGN_IN)
         val deviceId = storage.deviceId(ORG)
 
         val next = storage()
@@ -105,7 +105,51 @@ class TokenStorageTest {
         assertTrue(next.hasValidAccessToken(ORG))
         assertEquals(TOKEN_URL, next.getTokenUrl(ORG))
         assertEquals(CLIENT_ID, next.getClientId(ORG))
+        assertEquals(REVOCATION_URL, next.getRevocationUrl(ORG))
+        assertEquals("key-1", next.deviceKey(ORG))
         assertEquals(deviceId, next.deviceId(ORG))
+    }
+
+    @Test
+    fun `a sign-in is one write, so the app cannot be quit half-way through it`() = runTest {
+        storage().saveSignIn(ORG, SIGN_IN)
+
+        assertEquals(1, raw(tokenPrefsName(ORG)).commits)
+    }
+
+    @Test
+    fun `a sign-in the disk does not take fails and leaves nothing behind`() = runTest {
+        val storage = storage()
+        raw(tokenPrefsName(ORG)).writable = false
+
+        assertThrows<IOException> { storage.saveSignIn(ORG, SIGN_IN) }
+
+        assertNull(storage.getAccessToken(ORG))
+        assertNull(storage().getAccessToken(ORG))
+    }
+
+    @Test
+    fun `refreshed tokens stay in use while the disk does not take them, with their key`() = runTest {
+        val storage = storage()
+        storage.saveSignIn(ORG, SIGN_IN)
+        raw(tokenPrefsName(ORG)).writable = false
+
+        storage.saveTokens(ORG, "access-2", "refresh-2", null, newDeviceKey = "key-2")
+
+        assertEquals("refresh-2", storage.getRefreshToken(ORG))
+        assertEquals("key-2", storage.deviceKey(ORG))
+    }
+
+    @Test
+    fun `tokens the disk does not let go of are deleted with their file`() = runTest {
+        val storage = storage()
+        storage.saveSignIn(ORG, SIGN_IN)
+        raw(tokenPrefsName(ORG)).writable = false
+
+        storage.clearTokens(ORG)
+
+        assertFalse(tokenPrefsName(ORG) in files)
+        assertNull(storage.getAccessToken(ORG))
     }
 
     @Test
@@ -217,6 +261,16 @@ class TokenStorageTest {
         const val OTHER_ORG = "localhost:8032"
         const val TOKEN_URL = "https://studip.example.org/token"
         const val CLIENT_ID = "7"
+        const val REVOCATION_URL = "https://studip.example.org/revoke"
         const val DEVICE_ID = "0f8b2c1e-2a3b-4c5d-8e9f-0a1b2c3d4e5f"
+        val SIGN_IN = StoredSignIn(
+            accessToken = "access",
+            refreshToken = "refresh",
+            accessExpiresAtMs = 4_102_444_800_000,
+            tokenUrl = TOKEN_URL,
+            clientId = CLIENT_ID,
+            revocationUrl = REVOCATION_URL,
+            deviceKey = "key-1",
+        )
     }
 }

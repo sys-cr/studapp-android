@@ -21,7 +21,6 @@ suspend fun SessionStateRepository.enterDemoSession(
     save(
         SessionState(
             orgId = org.id,
-            subClaim = null,
             loggedInAt = nowEpochSeconds,
             lastForegroundAt = nowEpochSeconds,
             jsonApiBaseUrl = org.jsonApiBaseUrl,

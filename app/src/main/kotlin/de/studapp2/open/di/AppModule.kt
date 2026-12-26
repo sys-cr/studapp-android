@@ -63,7 +63,6 @@ import de.studapp2.open.data.auth.DataStoreSessionRepository
 import de.studapp2.open.data.auth.EncryptedIcalKeyStore
 import de.studapp2.open.data.auth.IcalKeyStore
 import de.studapp2.open.data.auth.TokenStorage
-import de.studapp2.open.data.auth.clearAccountScopedPreferences
 import de.studapp2.open.data.auth.clearConfirmedDisclaimers
 import de.studapp2.open.data.jsonapi.ActivityStreamClient
 import de.studapp2.open.data.jsonapi.CoursewareClient
@@ -193,9 +192,7 @@ val appModule = module {
     single<IcalKeyStore> {
         EncryptedIcalKeyStore(androidContext())
     }
-    single<AppPreferences> {
-        DataStoreAppPreferences(androidContext(), get())
-    }
+    single { DataStoreAppPreferences(androidContext(), get()) } bind AppPreferences::class
     single<BlubberDraftRepository> {
         DataStoreBlubberDraftRepository(androidContext(), beforeSave = get<SessionWork>()::enlistCurrent)
     }
@@ -449,13 +446,11 @@ val appModule = module {
     // ── Teardown ─────────────────────────────────────────────────────────────
     // One instance behind sign-out and the privacy erase action.
     single {
-        val icalKeyStore = get<IcalKeyStore>()
+        val preferences = get<DataStoreAppPreferences>()
         SessionTeardown(
             database = get(),
             authService = get(),
-            clearAccountPreferences = {
-                clearAccountScopedPreferences(androidContext(), icalKeyStore)
-            },
+            clearAccountPreferences = preferences::clearAccountScoped,
             forgetConfirmedNotices = { clearConfirmedDisclaimers(androidContext()) },
             // The widget draws from Room and the session; once both are empty it
             // only needs to be told to draw again, or the previous account's

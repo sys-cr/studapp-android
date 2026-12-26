@@ -74,4 +74,18 @@ class IcalKeyMigrationTest {
         reopened.clear()
         assertEquals(emptyMap<String, Any>(), file.entries)
     }
+
+    @Test
+    fun `iCal keys the disk does not let go of are deleted with their file`() {
+        val file = InMemoryPreferences()
+        val ops = SecureStoreOps(raw = { file }, cipher = FakeCipher(), readLegacy = { emptyMap() }, log = {})
+        val deleted = mutableListOf<String>()
+        val store = EncryptedIcalKeyStore(deleted::add) { name, onReset -> openSecurePreferences(name, onReset, ops) }
+        store.put("org1", "abcd1234")
+        file.writable = false
+
+        store.clear()
+
+        assertEquals(listOf(EncryptedIcalKeyStore.FILE_NAME), deleted)
+    }
 }

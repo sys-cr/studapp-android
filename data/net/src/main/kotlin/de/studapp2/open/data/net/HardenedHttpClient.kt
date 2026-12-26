@@ -105,8 +105,5 @@ internal class TlsFloorSocketFactory(
     internal companion object {
         /** TLS 1.3 (preferred) and TLS 1.2 (minimum). */
         val ALLOWED_PROTOCOLS: Set<String> = setOf("TLSv1.3", "TLSv1.2")
-
-        /** Never negotiated. */
-        val LEGACY_PROTOCOLS: Set<String> = setOf("SSLv2", "SSLv3", "TLSv1", "TLSv1.1")
     }
 }

@@ -337,8 +337,6 @@ class PrivacyViewModel(
         put("apiUrl", session.jsonApiBaseUrl)
         put("signedInAt", formatStamp(session.loggedInAt))
         put("lastForegroundAt", formatStamp(session.lastForegroundAt))
-        session.lastBackgroundedAt?.let { put("lastBackgroundedAt", formatStamp(it)) }
-        session.subClaim?.let { put("accountSubject", it) }
     }
 
     /** The unfinished new chat: its text and the people it is meant for. */

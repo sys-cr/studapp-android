@@ -6,6 +6,7 @@ package de.studapp2.open.data.auth.attestation
 
 import android.util.Log
 import de.studapp2.open.core.domain.OrganizationAttestation
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
@@ -71,6 +72,8 @@ class DeviceAttestor(
         return try {
             val challenge = fetchChallenge(attestation.challengeUrl)
             decode(challenge)?.let { attest(orgId, challenge, it) } ?: AttestationFields.NONE
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IOException) {
             skipped(e)
         } catch (e: GeneralSecurityException) {
@@ -163,14 +166,14 @@ class DeviceAttestor(
     }
 
     /**
-     * The tokens that came with [key] are stored: from now on it is the one the
-     * site knows, and the one before goes. `null` when they came without a key.
+     * Runs [store], which writes the tokens that came with [key] together with
+     * its name: from then on it is the one the site knows, and the one before
+     * goes. `null` when they came without a key.
      */
-    suspend fun keep(orgId: String, key: String?) {
+    suspend fun keep(orgId: String, key: String?, store: suspend () -> Unit) {
         val replaced = known.deviceKey(orgId)
-        if (replaced == key) return
-        known.saveDeviceKey(orgId, key)
-        replaced?.let(keys::delete)
+        store()
+        if (replaced != null && replaced != key) keys.delete(replaced)
     }
 
     /** The request that carried [fields] is over: a key attested in them goes unless it was kept. */

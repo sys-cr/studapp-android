@@ -22,7 +22,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -134,7 +133,7 @@ class PairingTest {
         val thrown = assertThrows<AccessRefusedException> { service.redeemPairingCode(ORG, CODE) }
 
         assertEquals(AccessRefusal.BLOCKED, thrown.refusal)
-        coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { storage.saveSignIn(any(), any()) }
         unmockkStatic(Log::class)
     }
 
@@ -165,8 +164,9 @@ class PairingTest {
         assertEquals("v1", service.redeemPairingCode(ORG, CODE))
 
         assertEquals(listOf(listOf(ORG.oauth2TokenUrl, "7", CODE, device)), calls)
-        coVerify { storage.saveTokens(ORG.id, "a", "r", 42L) }
-        verify { storage.saveOAuthConfig(ORG.id, ORG.oauth2TokenUrl, "7") }
+        coVerify {
+            storage.saveSignIn(ORG.id, StoredSignIn("a", "r", 42L, ORG.oauth2TokenUrl, "7", null, deviceKey = null))
+        }
     }
 
     @Test
@@ -187,7 +187,7 @@ class PairingTest {
 
         assertEquals(PairingFailure.CodeRejected, thrown.failure)
         assertFalse(thrown.message.orEmpty().contains(CODE))
-        coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { storage.saveSignIn(any(), any()) }
         assertTrue(service.deviceIdentity(ORG).deviceId == device.deviceId)
         unmockkStatic(Log::class)
     }
@@ -199,13 +199,17 @@ class PairingTest {
         every { Log.w(any<String>(), any<String>()) } returns 0
         val keys = FakeDeviceKeyProvider()
         val known = InMemoryKnownDeviceKeys()
+        val storage = mockk<TokenStorage>(relaxed = true)
+        coEvery { storage.saveSignIn(any(), any()) } coAnswers {
+            known.saveDeviceKey(firstArg(), secondArg<StoredSignIn>().deviceKey)
+        }
         val lateAnswer = CompletableDeferred<PairingResult>()
         val answers = ArrayDeque<suspend () -> PairingResult>()
         answers += { lateAnswer.await() }
         answers += { PairingResult.Success("a", "r", null) }
         val service = AuthService(
             context = mockk<Context>(relaxed = true),
-            tokenStorage = mockk<TokenStorage>(relaxed = true),
+            tokenStorage = storage,
             refreshCall = { _, _, _, _ -> RefreshResult.Transient },
             pairingCall = { _, _, _, _, _ -> answers.removeFirst()() },
             deviceName = { "Pixel 8" },

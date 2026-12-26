@@ -40,10 +40,8 @@ class DataStoreSessionRepository(private val context: Context) : SessionStateRep
 
     private object Keys {
         val orgId = stringPreferencesKey("org_id")
-        val subClaim = stringPreferencesKey("sub_claim")
         val loggedInAt = longPreferencesKey("logged_in_at")
         val lastForegroundAt = longPreferencesKey("last_foreground_at")
-        val lastBackgroundedAt = longPreferencesKey("last_backgrounded_at")
         val jsonApiBaseUrl = stringPreferencesKey("json_api_base_url")
         val orgDisplayName = stringPreferencesKey("org_display_name")
     }
@@ -59,10 +57,8 @@ class DataStoreSessionRepository(private val context: Context) : SessionStateRep
         val orgId = prefs[Keys.orgId] ?: return null
         return SessionState(
             orgId = orgId,
-            subClaim = prefs[Keys.subClaim],
             loggedInAt = prefs[Keys.loggedInAt] ?: 0L,
             lastForegroundAt = prefs[Keys.lastForegroundAt] ?: 0L,
-            lastBackgroundedAt = prefs[Keys.lastBackgroundedAt],
             jsonApiBaseUrl = prefs[Keys.jsonApiBaseUrl] ?: "",
             orgDisplayName = prefs[Keys.orgDisplayName] ?: "",
         )
@@ -76,10 +72,8 @@ class DataStoreSessionRepository(private val context: Context) : SessionStateRep
         context.sessionDataStore.edit { prefs ->
             prefs -= damagedKey
             prefs[Keys.orgId] = session.orgId
-            session.subClaim?.let { prefs[Keys.subClaim] = it }
             prefs[Keys.loggedInAt] = session.loggedInAt
             prefs[Keys.lastForegroundAt] = session.lastForegroundAt
-            session.lastBackgroundedAt?.let { prefs[Keys.lastBackgroundedAt] = it }
             prefs[Keys.jsonApiBaseUrl] = session.jsonApiBaseUrl
             prefs[Keys.orgDisplayName] = session.orgDisplayName
         }

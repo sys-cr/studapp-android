@@ -48,7 +48,6 @@ class RootViewModelTest {
 
     private val session = SessionState(
         orgId = "studip.example.org",
-        subClaim = null,
         loggedInAt = 1_000L,
         lastForegroundAt = 1_000L,
         jsonApiBaseUrl = "https://studip.example.org/jsonapi.php/v1",

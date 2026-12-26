@@ -34,7 +34,6 @@ class NewsNotificationWorkerTest {
     private val sessions = mockk<SessionStateRepository> {
         coEvery { currentSession() } returns SessionState(
             orgId = "studip.example.org",
-            subClaim = null,
             loggedInAt = 1L,
             lastForegroundAt = 1L,
             jsonApiBaseUrl = "https://studip.example.org/jsonapi.php/v1",
