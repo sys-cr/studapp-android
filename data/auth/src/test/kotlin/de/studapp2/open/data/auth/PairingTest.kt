@@ -12,6 +12,10 @@ import de.studapp2.open.core.connect.DeviceIdentity
 import de.studapp2.open.core.connect.PairingException
 import de.studapp2.open.core.connect.PairingFailure
 import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.OrganizationAttestation
+import de.studapp2.open.data.auth.attestation.DeviceAttestor
+import de.studapp2.open.data.auth.attestation.FakeDeviceKeyProvider
+import de.studapp2.open.data.auth.attestation.InMemoryKnownDeviceKeys
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -19,6 +23,9 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -182,6 +189,40 @@ class PairingTest {
         assertFalse(thrown.message.orEmpty().contains(CODE))
         coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
         assertTrue(service.deviceIdentity(ORG).deviceId == device.deviceId)
+        unmockkStatic(Log::class)
+    }
+
+    /** A pairing given up on, whose refusal arrives after a second one connected the site. */
+    @Test
+    fun `an older pairing refused late does not take the key of the newer one`() = runTest {
+        mockkStatic(Log::class)
+        every { Log.w(any<String>(), any<String>()) } returns 0
+        val keys = FakeDeviceKeyProvider()
+        val known = InMemoryKnownDeviceKeys()
+        val lateAnswer = CompletableDeferred<PairingResult>()
+        val answers = ArrayDeque<suspend () -> PairingResult>()
+        answers += { lateAnswer.await() }
+        answers += { PairingResult.Success("a", "r", null) }
+        val service = AuthService(
+            context = mockk<Context>(relaxed = true),
+            tokenStorage = mockk<TokenStorage>(relaxed = true),
+            refreshCall = { _, _, _, _ -> RefreshResult.Transient },
+            pairingCall = { _, _, _, _, _ -> answers.removeFirst()() },
+            deviceName = { "Pixel 8" },
+            attestor = DeviceAttestor(keys, known, { "q2xsZW5nZQ" }),
+        )
+        val site = ORG.copy(
+            attestation = OrganizationAttestation(OrganizationAttestation.ENFORCE, "https://studip.example.org/c"),
+        )
+
+        val older = launch { runCatching { service.redeemPairingCode(site, CODE) } }
+        runCurrent()
+        service.redeemPairingCode(site, CODE)
+        lateAnswer.complete(PairingResult.Failure(PairingFailure.CodeRejected))
+        older.join()
+
+        assertEquals(1, keys.aliases(site.id).size)
+        assertEquals(keys.aliases(site.id).single(), known.deviceKey(site.id))
         unmockkStatic(Log::class)
     }
 

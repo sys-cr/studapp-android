@@ -142,6 +142,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   eines neuen Chats, und ein zweiter Versuch legt keinen zweiten Chat an. Ein
   neuer Chat beginnt mit einem leeren Formular.
 - Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
+- Scheitert ein neuer Verbindungsversuch, bleibt der Echtheitsnachweis der
+  bestehenden Verbindung erhalten, auch wenn zwei Versuche sich überschneiden.
 - Eine abgebrochene, abgelehnte oder ersetzte Anmeldung endet auch beim Server,
   wo das Stud.IP das anbietet, auch wenn du die App mittendrin beendet hast.
 - Das Abmelden gelingt auch, während die App gerade ihre Anmeldung erneuert, und
@@ -522,6 +524,8 @@ project follows [Semantic Versioning](https://semver.org/).
   second try does not create a second chat. A new chat starts with an empty
   form.
 - An interrupted renewal of the sign-in no longer signs you out.
+- When a new attempt to connect fails, the authenticity check of the existing
+  connection stays intact, even when two attempts overlap.
 - A cancelled, refused or replaced sign-in also ends at the server, where the
   Stud.IP offers that, even if you quit the app half-way.
 - Signing out also works while the app is renewing its sign-in, and then ends

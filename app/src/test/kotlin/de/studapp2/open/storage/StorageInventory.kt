@@ -95,7 +95,8 @@ internal object StorageInventory {
             ),
         ),
         StorageLocation(
-            name = "shared_prefs/studapp_tokens_<org> (OAuth tokens, device id; values sealed by a Keystore key)",
+            name = "shared_prefs/studapp_tokens_<org> (OAuth tokens, device id, name of the device key; values " +
+                "sealed by a Keystore key)",
             retention = Retention.WIPED,
             reason = "credentials",
             declaredAt = listOf(
@@ -109,7 +110,7 @@ internal object StorageInventory {
             ),
         ),
         StorageLocation(
-            name = "AndroidKeyStore studapp_attest_<hash of org> (the device key a site attested, app check)",
+            name = "AndroidKeyStore studapp_attest_<hash of org>_<uuid> (the device keys a site attested, app check)",
             retention = Retention.WIPED,
             reason = "device credential bound to the connection",
             declaredAt = listOf(Declaration("$AUTH/attestation/DeviceKeyProvider.kt", StorageApi.ATTESTED_KEY)),
