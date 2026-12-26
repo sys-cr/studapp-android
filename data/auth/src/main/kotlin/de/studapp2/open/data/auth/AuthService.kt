@@ -25,7 +25,10 @@ import de.studapp2.open.data.auth.attestation.DeviceAttestor
 import de.studapp2.open.data.net.openTransportConnection
 import de.studapp2.open.data.net.platformPermitsCleartext
 import de.studapp2.open.data.net.tlsFloorSocketFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -59,7 +62,7 @@ private const val REVOKE_TIMEOUT_MS = 5_000L
  * Public client, PKCE S256 enforced.
  * Tokens stored exclusively in Keystore-sealed preferences ([TokenStorage]).
  * Logout clears all stored tokens locally; where the site's discovery names a
- * revocation endpoint, [revokeRefreshToken] tells the site first.
+ * revocation endpoint, [revoke] then tells the site.
  * Each organisation has an isolated token store.
  */
 class AuthService internal constructor(
@@ -100,6 +103,10 @@ class AuthService internal constructor(
 
     // Mutex prevents parallel token-refresh races
     private val refreshMutex = Mutex()
+
+    // The refresh last started, under [refreshMutex]. It outlives a caller that
+    // goes away, so the next one waits for it.
+    private var runningRefresh: Job? = null
 
     // Orders token writes against sign-out. Separate from [refreshMutex] on
     // purpose: that one is held across the refresh request (up to 45 s), and a
@@ -290,7 +297,7 @@ class AuthService internal constructor(
             }
             Log.d(TAG, "authorize done: tokens received for org=$orgId")
 
-            keepSignIn(orgId, org, tokens.refreshToken) {
+            keep(tokens.refreshToken) {
                 tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
                 // Persist OAuth config so background refreshes work without the directory.
                 tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId, org?.oauth2RevocationUrl)
@@ -304,28 +311,55 @@ class AuthService internal constructor(
      * off half-way would leave a sign-in on the server that nobody knows. Tokens
      * nobody waits for any more are dropped and revoked.
      */
-    private suspend fun <T> finishingSignIn(orgId: String, org: Organization?, signIn: suspend () -> T): T {
-        val result = withContext(NonCancellable) { signIn() }
-        if (!currentCoroutineContext().isActive) {
-            if (org != null) discardSession(org) else withContext(NonCancellable) { clearSession(orgId) }
-            currentCoroutineContext().ensureActive()
+    private suspend fun <T> finishingSignIn(
+        orgId: String,
+        org: Organization?,
+        signIn: suspend SignIn.() -> T,
+    ): T {
+        val context = currentCoroutineContext()
+        val attempt = SignIn(orgId, org, isWanted = { context.isActive })
+        val result = withContext(NonCancellable) { attempt.signIn() }
+        if (!context.isActive) {
+            withContext(NonCancellable) { attempt.discard() }
+            context.ensureActive()
         }
         return result
     }
 
     /**
-     * Stores a new sign-in through [save] and revokes the refresh token it does
-     * not keep: [newToken] when storing fails, otherwise the one it replaces.
+     * One sign-in under way. [isWanted] turns false when its caller goes away;
+     * from then on it leaves a session alone that began in the meantime.
      */
-    private suspend fun keepSignIn(orgId: String, org: Organization?, newToken: String?, save: suspend () -> Unit) {
-        var replaced: String? = null
-        suspendCatching {
-            storeNewSession {
-                replaced = tokenStorage.getRefreshToken(orgId)
-                save()
-            }
-        }.onFailure { revoke(org, newToken) }.getOrThrow()
-        if (replaced != newToken) revoke(org, replaced)
+    private inner class SignIn(
+        private val orgId: String,
+        private val org: Organization?,
+        private val isWanted: () -> Boolean,
+    ) {
+        private var generation = sessionGeneration
+
+        /**
+         * Stores the sign-in through [save] and revokes the refresh token that is
+         * not kept: [newToken] when storing fails or a later sign-in has taken its
+         * place, otherwise the one it replaces.
+         */
+        suspend fun keep(newToken: String?, save: suspend () -> Unit) {
+            val unused = suspendCatching {
+                storeMutex.withLock {
+                    if (generation != sessionGeneration && !isWanted()) return@withLock newToken
+                    val replaced = tokenStorage.getRefreshToken(orgId)
+                    startSession(save)
+                    generation = sessionGeneration
+                    replaced.takeIf { it != newToken }
+                }
+            }.onFailure { revoke(org, newToken) }.getOrThrow()
+            revoke(org, unused)
+        }
+
+        /** Drops and revokes the tokens, unless another sign-in or a sign-out came after them. */
+        suspend fun discard() {
+            val ended = storeMutex.withLock { if (generation == sessionGeneration) endSession(orgId) else null }
+            revoke(ended)
+        }
     }
 
     /**
@@ -351,7 +385,7 @@ class AuthService internal constructor(
     override suspend fun redeemPairingCode(org: Organization, code: String): String? =
         finishingSignIn(org.id, org) { redeem(org, code) }
 
-    private suspend fun redeem(org: Organization, code: String): String? {
+    private suspend fun SignIn.redeem(org: Organization, code: String): String? {
         val device = deviceIdentity(org)
         val proof = attestor?.attestationFields(org.id, org.attestation) ?: AttestationFields.NONE
         var paired = false
@@ -364,7 +398,7 @@ class AuthService internal constructor(
         }
         return when (result) {
             is PairingResult.Success -> {
-                keepSignIn(org.id, org, result.refreshToken) {
+                keep(result.refreshToken) {
                     tokenStorage.saveTokens(org.id, result.accessToken, result.refreshToken, result.expiresAtMs)
                     tokenStorage.saveOAuthConfig(
                         org.id,
@@ -391,8 +425,8 @@ class AuthService internal constructor(
         DeviceIdentity(deviceId = tokenStorage.deviceId(org.id), name = deviceName())
 
     override suspend fun discardSession(org: Organization) = withContext(NonCancellable) {
-        revokeRefreshToken(org)
-        clearSession(org.id)
+        revoke(clearSession(org.id))
+        Unit
     }
 
     /**
@@ -400,14 +434,15 @@ class AuthService internal constructor(
      * generation. Not cancellable once it runs: tokens without their OAuth
      * config could never be refreshed.
      */
-    internal suspend fun storeNewSession(save: suspend () -> Unit) = storeMutex.withLock {
-        withContext(NonCancellable) {
-            sessionGeneration++
-            save()
-            freshSignIn.clear()
-            // An end signalled for the previous session must not end this one.
-            sessionEnds.discardAll()
-        }
+    internal suspend fun storeNewSession(save: suspend () -> Unit) = storeMutex.withLock { startSession(save) }
+
+    /** Call under [storeMutex]. */
+    private suspend fun startSession(save: suspend () -> Unit) = withContext(NonCancellable) {
+        sessionGeneration++
+        save()
+        freshSignIn.clear()
+        // An end signalled for the previous session must not end this one.
+        sessionEnds.discardAll()
     }
 
     /**
@@ -419,23 +454,29 @@ class AuthService internal constructor(
             return tokenStorage.getAccessToken(orgId)
         }
 
-        return refreshMutex.withLock {
+        return refreshing {
             // Re-check inside lock in case another coroutine already refreshed.
             if (tokenStorage.hasValidAccessToken(orgId)) {
                 tokenStorage.getAccessToken(orgId)
             } else {
-                val refresh = tokenStorage.getRefreshToken(orgId) ?: return@withLock null
+                val refresh = tokenStorage.getRefreshToken(orgId) ?: return@refreshing null
                 refreshToken(orgId, tokenUrl, clientId, refresh)
             }
         }
     }
 
+    /** One refresh at a time; [block] also waits for one whose caller went away. */
+    private suspend fun refreshing(block: suspend () -> String?): String? = refreshMutex.withLock {
+        runningRefresh?.join()
+        block()
+    }
+
     /**
-     * Clears all tokens for [orgId] from local storage (no server-side revocation).
-     * Must be called on logout before clearing Room DB. Ends the session
-     * generation, so a refresh still in flight cannot write its tokens back.
+     * Clears all tokens for [orgId] from local storage and returns what [revoke]
+     * needs to end them on the server as well. Ends the session generation, so
+     * a refresh still in flight cannot write its tokens back.
      */
-    suspend fun clearSession(orgId: String) = storeMutex.withLock { endSession(orgId) }
+    suspend fun clearSession(orgId: String): EndedSession? = storeMutex.withLock { endSession(orgId) }
 
     /**
      * Drops and revokes the tokens of a sign-in the app was quit in before its
@@ -445,37 +486,45 @@ class AuthService internal constructor(
     suspend fun discardUnfinishedSignIns() = withContext(NonCancellable) {
         val leftovers = storeMutex.withLock {
             if (sessionGeneration != 0L) return@withLock emptyList()
-            tokenStorage.signedInOrgIds().map { orgId ->
-                Leftover(
-                    revocationUrl = tokenStorage.getRevocationUrl(orgId),
-                    clientId = tokenStorage.getClientId(orgId),
-                    refreshToken = tokenStorage.getRefreshToken(orgId),
-                ).also { endSession(orgId) }
-            }
+            tokenStorage.signedInOrgIds().map { endSession(it) }
         }
-        leftovers.forEach { revoke(it.revocationUrl, it.clientId, it.refreshToken) }
+        leftovers.forEach { revoke(it) }
     }
 
-    private class Leftover(val revocationUrl: String?, val clientId: String?, val refreshToken: String?)
-
     /** Call under [storeMutex]. */
-    private suspend fun endSession(orgId: String) {
+    private suspend fun endSession(orgId: String): EndedSession? {
         sessionGeneration++
+        // Tokens that cannot be read cannot be revoked; they are deleted all the same.
+        val ended = suspendCatching {
+            EndedSession(
+                orgId = orgId,
+                revocationUrl = tokenStorage.getRevocationUrl(orgId),
+                clientId = tokenStorage.getClientId(orgId),
+                refreshToken = tokenStorage.getRefreshToken(orgId),
+            )
+        }.getOrNull()
         freshSignIn.require()
         tokenStorage.clearTokens(orgId)
         // Connecting again attests a new key; none outlives the connection.
         attestor?.forget(orgId)
         sessionEnds.discardAll()
+        return ended
     }
 
     /**
-     * Best effort before a sign-out: revokes the stored refresh token at the
-     * site's RFC 7009 endpoint, when its discovery names one, so the grant ends
-     * on the server too. Bounded by [REVOKE_TIMEOUT_MS]; an error, a refusal or
-     * no answer changes nothing – the local deletion follows either way.
-     * Returns whether the site confirmed it.
+     * Best effort after a sign-out: revokes the refresh token at the site's
+     * RFC 7009 endpoint, when its discovery names one, so the grant ends on the
+     * server too. Bounded by [REVOKE_TIMEOUT_MS]; an error, a refusal or no
+     * answer changes nothing. Returns whether the site confirmed it.
      */
-    suspend fun revokeRefreshToken(org: Organization): Boolean = revoke(org, tokenStorage.getRefreshToken(org.id))
+    suspend fun revoke(session: EndedSession?): Boolean {
+        session ?: return false
+        val url = session.revocationUrl ?: storedOrganization(session.orgId)?.oauth2RevocationUrl
+        return revoke(url, session.clientId, session.refreshToken)
+    }
+
+    private suspend fun storedOrganization(orgId: String): Organization? =
+        suspendCatching { organizationOf(orgId) }.getOrNull()
 
     private suspend fun revoke(org: Organization?, token: String?): Boolean =
         revoke(org?.oauth2RevocationUrl, org?.oauth2ClientId, token)
@@ -487,12 +536,19 @@ class AuthService internal constructor(
         } == true
     }
 
-    /** Logout fallback: deletes the token stores of every org on the device. */
-    suspend fun clearAllSessions() = storeMutex.withLock {
+    /**
+     * Deletes the tokens of [orgId] and of every other org on the device; null
+     * when the session does not say which one is signed in. Returns the ended
+     * sessions for [revoke].
+     */
+    suspend fun clearAllSessions(orgId: String? = null): List<EndedSession> = storeMutex.withLock {
         sessionGeneration++
         freshSignIn.require()
+        val stored = suspendCatching { tokenStorage.signedInOrgIds() }.getOrDefault(emptyList())
+        val ended = (stored + listOfNotNull(orgId)).distinct().mapNotNull { endSession(it) }
         tokenStorage.clearAll()
         sessionEnds.discardAll()
+        ended
     }
 
     /**
@@ -554,15 +610,15 @@ class AuthService internal constructor(
         // access token once they get the lock and use it instead of rotating
         // the refresh token again for each of them.
         val rejected = tokenStorage.getAccessToken(orgId)
-        return refreshMutex.withLock {
+        return refreshing {
             val current = tokenStorage.getAccessToken(orgId)
             if (current != null && current != rejected && tokenStorage.hasValidAccessToken(orgId)) {
-                return@withLock current
+                return@refreshing current
             }
             val refresh = tokenStorage.getRefreshToken(orgId)
             if (refresh == null) {
                 sessionEnds.expired.raise(orgId)
-                return@withLock null
+                return@refreshing null
             }
             refreshToken(orgId, tokenUrl, clientId, refresh)
         }
@@ -601,18 +657,36 @@ class AuthService internal constructor(
      * Exchanges [refreshToken] and stores the answer. A caller that goes away
      * does not interrupt it: the site rotates the refresh token with the
      * request, so an answer that is not stored leaves only a dead token behind.
-     * The timeouts of [TlsConnectionBuilder] bound how long that takes.
+     * Nor does the caller wait for it then, so a sign-out can stop the caller at
+     * once. The timeouts of [TlsConnectionBuilder] bound how long it takes.
      */
     private suspend fun refreshToken(
         orgId: String,
         tokenUrl: String,
         clientId: String,
         refreshToken: String,
-    ): String? = withContext(NonCancellable) {
-        val generation = storeMutex.withLock { sessionGeneration }
+    ): String? {
+        val outliving = CoroutineScope(currentCoroutineContext() + Job())
+        val refresh = outliving.async { exchangeRefreshToken(orgId, tokenUrl, clientId, refreshToken) }
+        runningRefresh = refresh
+        return refresh.await()
+    }
+
+    private suspend fun exchangeRefreshToken(
+        orgId: String,
+        tokenUrl: String,
+        clientId: String,
+        refreshToken: String,
+    ): String? {
+        val generation = storeMutex.withLock {
+            // Signed out since the token was read.
+            if (tokenStorage.getRefreshToken(orgId) != refreshToken) return null
+            sessionGeneration
+        }
         // The site's proof of the device: a signature with its key, or a key
         // added under `observe`.
-        val org = suspendCatching { organizationOf(orgId) }.getOrNull()
+        val org = storedOrganization(orgId)
+        val revocationUrl = tokenStorage.getRevocationUrl(orgId) ?: org?.oauth2RevocationUrl
         val proof = attestor?.refreshFields(orgId, clientId, refreshToken, org?.attestation) ?: AttestationFields.NONE
         val result = refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
         if (result !is RefreshResult.Success) attestor?.rejected(proof, orgId)
@@ -629,8 +703,8 @@ class AuthService internal constructor(
             applyRefresh(orgId, refreshToken, result)
         }
         // The sign-out only knew the token this answer replaced.
-        if (outdated && result is RefreshResult.Success) revoke(org, result.refreshToken)
-        accessToken
+        if (outdated && result is RefreshResult.Success) revoke(revocationUrl, clientId, result.refreshToken)
+        return accessToken
     }
 
     /** Stores the answer to a refresh of the current session, or ends the session it refused. */
@@ -656,6 +730,14 @@ class AuthService internal constructor(
             RefreshResult.Transient -> null
         }
 }
+
+/** What is left of a signed-out session: enough to revoke it at the site. */
+class EndedSession internal constructor(
+    internal val orgId: String,
+    internal val revocationUrl: String?,
+    internal val clientId: String?,
+    internal val refreshToken: String?,
+)
 
 /** The pairing grant request, replaceable in tests; [extra] are the fields of the app's attestation. */
 internal typealias PairingCall = suspend (

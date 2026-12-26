@@ -29,8 +29,8 @@ import java.io.File
  *     waited for, so nothing still underway writes rows back after the wipe;
  *  1. tokens next – once they are gone nothing can pull fresh data back into
  *     the stores that are about to be cleared; where the site names a
- *     revocation endpoint, the refresh token is revoked there first, best
- *     effort and bounded in time;
+ *     revocation endpoint, the deleted refresh token is then revoked there,
+ *     best effort and bounded in time;
  *  2. database and preferences – the derived copies of the same personal
  *     data (the database includes the delta-sync stamps, so the next sign-in
  *     starts with a full fetch), and the planned session reminders, which
@@ -62,14 +62,13 @@ class SessionTeardown(
     private val memoryCaches: SessionMemoryCaches,
     private val sessionRepository: SessionStateRepository,
     private val clearDeviceTraces: suspend () -> Unit = {},
-    private val revokeTokens: suspend (orgId: String) -> Unit = {},
     private val sessionWork: SessionWork = SessionWork(),
     private val logWarning: (String) -> Unit = { Log.w(TAG, it) },
 ) {
 
     /**
      * Runs the full teardown for [orgId] (null when the session could not be
-     * read – the token step then falls back to clearing every org). Returns the
+     * read; the token step clears every org either way). Returns the
      * names of the steps that failed; empty means a clean wipe.
      *
      * [eraseAll] is the privacy action: it also forgets which operator notices
@@ -94,15 +93,10 @@ class SessionTeardown(
         }
         try {
             step(STEP_TOKENS) {
-                // Best effort: the local deletion below happens whatever the
-                // site answers, so a failed revocation is no failed step.
-                orgId?.let { id ->
-                    runCatching { revokeTokens(id) }.onFailure { if (it is CancellationException) throw it }
-                }
-                orgId?.let { authService.clearSession(it) }
-                // Belt and braces: every org's token store on the device goes
-                // too, so a failed session read never leaves recoverable ones.
-                authService.clearAllSessions()
+                // Those of every org on the device: a failed session read never
+                // leaves recoverable ones. Telling the site is best effort, a
+                // failed revocation is no failed step.
+                authService.clearAllSessions(orgId).forEach { authService.revoke(it) }
             }
             step(STEP_DATABASE) { database.clearAllTablesOffMain() }
             step(STEP_REMINDERS) { deviceSurfaces.clearReminders() }

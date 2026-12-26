@@ -27,13 +27,16 @@ class TokenRevocationTest {
 
     private val storage = mockk<TokenStorage>(relaxed = true) {
         every { getRefreshToken(ORG) } returns "refresh-1"
+        every { getRevocationUrl(ORG) } returns REVOKE
+        every { getClientId(ORG) } returns "7"
     }
     private val calls = mutableListOf<Triple<String, String, String>>()
 
     private fun service(
         pairing: PairingCall = { _, _, _, _, _ -> error("no pairing expected") },
         refresh: RefreshCall = { _, _, _, _ -> RefreshResult.Transient },
-        revoke: suspend (String, String, String) -> Boolean,
+        organization: Organization? = organization(REVOKE),
+        revoke: suspend (String, String, String) -> Boolean = { _, _, _ -> true },
     ) = AuthService(
         context = mockk<Context>(relaxed = true),
         tokenStorage = storage,
@@ -43,7 +46,7 @@ class TokenRevocationTest {
         },
         pairingCall = pairing,
         deviceName = { "Phone" },
-        organizationOf = { organization(REVOKE) },
+        organizationOf = { organization },
         refreshCall = refresh,
     )
 
@@ -61,16 +64,29 @@ class TokenRevocationTest {
         oauth2RevocationUrl = revocationUrl,
     )
 
+    private suspend fun AuthService.signOut(): Boolean = revoke(clearSession(ORG))
+
     @Test
-    fun `the refresh token goes to the announced endpoint`() = runTest {
-        assertTrue(service { _, _, _ -> true }.revokeRefreshToken(organization(REVOKE)))
+    fun `the refresh token goes to the endpoint stored with it`() = runTest {
+        assertTrue(service(organization = null).signOut())
+
+        assertEquals(listOf(Triple(REVOKE, "7", "refresh-1")), calls)
+    }
+
+    @Test
+    fun `tokens stored without an endpoint go to the one of the site`() = runTest {
+        every { storage.getRevocationUrl(ORG) } returns null
+
+        assertTrue(service().signOut())
 
         assertEquals(listOf(Triple(REVOKE, "7", "refresh-1")), calls)
     }
 
     @Test
     fun `without an endpoint nothing is sent`() = runTest {
-        assertFalse(service { _, _, _ -> true }.revokeRefreshToken(organization(null)))
+        every { storage.getRevocationUrl(ORG) } returns null
+
+        assertFalse(service(organization = organization(null)).signOut())
 
         assertTrue(calls.isEmpty())
     }
@@ -79,17 +95,62 @@ class TokenRevocationTest {
     fun `without a stored refresh token nothing is sent`() = runTest {
         every { storage.getRefreshToken(ORG) } returns null
 
-        assertFalse(service { _, _, _ -> true }.revokeRefreshToken(organization(REVOKE)))
+        assertFalse(service().signOut())
 
         assertTrue(calls.isEmpty())
     }
 
     @Test
     fun `a refusal, an error or a silent site only report false`() = runTest {
-        assertFalse(service { _, _, _ -> false }.revokeRefreshToken(organization(REVOKE)))
-        assertFalse(service { _, _, _ -> throw IOException("offline") }.revokeRefreshToken(organization(REVOKE)))
+        assertFalse(service { _, _, _ -> false }.signOut())
+        assertFalse(service { _, _, _ -> throw IOException("offline") }.signOut())
         // Bounded: a site that never answers does not hold the sign-out up.
-        assertFalse(service { _, _, _ -> awaitCancellation() }.revokeRefreshToken(organization(REVOKE)))
+        assertFalse(service { _, _, _ -> awaitCancellation() }.signOut())
+    }
+
+    @Test
+    fun `signing out everywhere returns the session of every site`() = runTest {
+        coEvery { storage.signedInOrgIds() } returns listOf(ORG)
+        val service = service()
+
+        service.clearAllSessions(ORG).forEach { service.revoke(it) }
+
+        assertEquals(listOf(Triple(REVOKE, "7", "refresh-1")), calls)
+        coVerify { storage.clearAll() }
+    }
+
+    @Test
+    fun `tokens that cannot be read are deleted all the same`() = runTest {
+        every { storage.getRefreshToken(ORG) } throws IllegalStateException("keystore")
+
+        assertFalse(service().signOut())
+
+        coVerify { storage.clearTokens(ORG) }
+    }
+
+    @Test
+    fun `an abandoned pairing leaves a later one alone`() = runTest {
+        var stored: String? = null
+        every { storage.getRefreshToken(ORG) } answers { stored }
+        coEvery { storage.saveTokens(ORG, any(), any(), any()) } answers { stored = thirdArg() }
+        coEvery { storage.clearTokens(ORG) } answers { stored = null }
+        val sent = CompletableDeferred<Unit>()
+        val firstAnswer = CompletableDeferred<PairingResult>()
+        val service = service(pairing = { _, _, code, _, _ ->
+            if (code == "second") return@service PairingResult.Success("access-3", "refresh-3", null, null)
+            sent.complete(Unit)
+            firstAnswer.await()
+        })
+
+        val first = launch { service.redeemPairingCode(organization(REVOKE), "first") }
+        sent.await()
+        first.cancel()
+        service.redeemPairingCode(organization(REVOKE), "second")
+        firstAnswer.complete(PAIRED)
+        first.join()
+
+        assertEquals("refresh-3", stored)
+        assertEquals(listOf("refresh-2"), calls.map { it.third })
     }
 
     @Test
@@ -164,8 +225,6 @@ class TokenRevocationTest {
     @Test
     fun `tokens of a sign-in the app was quit in are deleted and revoked`() = runTest {
         coEvery { storage.signedInOrgIds() } returns listOf(ORG)
-        every { storage.getRevocationUrl(ORG) } returns REVOKE
-        every { storage.getClientId(ORG) } returns "7"
 
         service { _, _, _ -> true }.discardUnfinishedSignIns()
 

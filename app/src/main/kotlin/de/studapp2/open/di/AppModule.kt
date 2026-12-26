@@ -466,11 +466,6 @@ val appModule = module {
                 // Download notifications carry file names of the old account.
                 NotificationManagerCompat.from(androidContext()).cancelAll()
             },
-            // RFC 7009 at the site's endpoint, where its discovery names one.
-            revokeTokens = { orgId ->
-                get<OrganizationRepository>().getOrganizationById(orgId)
-                    ?.let { get<AuthService>().revokeRefreshToken(it) }
-            },
             sessionWork = get(),
         )
     }
