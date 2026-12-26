@@ -152,8 +152,6 @@
     <string name="export_pdf_exclusion_file_contents_reason">Geöffnete Dateien liegen bis zur Abmeldung im Cache der App. Ihr Inhalt wird hier nicht dupliziert, nur dass und wann eine Datei geöffnet wurde.</string>
     <string name="export_pdf_exclusion_downloads_label">Gespeicherte Downloads</string>
     <string name="export_pdf_exclusion_downloads_reason">Dateien im Download-Ordner des Geräts gehören dir, nicht der App. Sie werden hier nicht aufgeführt und bei der Abmeldung nicht entfernt.</string>
-    <string name="export_pdf_exclusion_search_index_label">Suchindex des Geräts</string>
-    <string name="export_pdf_exclusion_search_index_reason">Enthält Kopien der Veranstaltungs-, Ankündigungs- und Dateiangaben aus diesem Export, ist von außerhalb der App nicht durchsuchbar und wird bei der Abmeldung gelöscht.</string>
     <string name="export_pdf_exclusion_chat_pictures_label">Bilder aus Chats</string>
     <string name="export_pdf_exclusion_chat_pictures_reason">Angezeigte Bilder liegen bis zur Abmeldung in einem Bild-Cache. Sie gehören zu den Chats in diesem Export und werden hier nicht kopiert.</string>
     <string name="export_pdf_empty_title">Keine Einträge.</string>
@@ -215,6 +213,7 @@
     <string name="export_pdf_row_description">Beschreibung</string>
     <string name="export_pdf_row_status">Status</string>
     <string name="export_pdf_row_channel">Kanal</string>
+    <string name="export_pdf_row_people">Personen</string>
     <string name="export_pdf_row_hidden_at">Ausgeblendet am</string>
     <string name="export_pdf_row_enrolled_at">Angemeldet am</string>
     <string name="export_pdf_row_last_checked">Zuletzt nachgesehen</string>
@@ -229,6 +228,7 @@
     <string name="export_pdf_value_none">–</string>
     <string name="export_pdf_value_no_subject">(ohne Betreff)</string>
     <string name="export_pdf_value_no_title">(ohne Titel)</string>
+    <string name="export_pdf_value_chat_draft">Entwurf eines neuen Chats</string>
     <string name="export_pdf_value_content_not_stored">nicht gespeichert (nur in Stud.IP)</string>
     <string name="export_pdf_value_folder">Ordner</string>
     <string name="export_pdf_value_file">Datei</string>

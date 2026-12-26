@@ -92,6 +92,19 @@ class DataExportPdfTest {
     }
 
     @Test
+    fun `the draft of a new chat stands with the unsent messages`() {
+        val json = """{"chatDraft":{"text":"Treffen wir uns?","people":[{"id":"u2","title":"Lena Testfeld"}]}}"""
+
+        val card = document(json).sections.single { it.title == "Noch nicht gesendete Chat-Nachrichten" }.cards.single()
+
+        assertEquals("Treffen wir uns?", card.title)
+        assertEquals(
+            listOf("Status" to "Entwurf eines neuen Chats", "Personen" to "Lena Testfeld"),
+            card.rows.map { it.label to it.value },
+        )
+    }
+
+    @Test
     fun `an empty export still has every section and only the creation fact`() {
         val doc = document("{}")
 

@@ -18,8 +18,10 @@ import de.studapp2.open.core.domain.ScheduleSlot
 import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.domain.ThemePreference
 import de.studapp2.open.core.domain.UserProfile
+import de.studapp2.open.core.domain.blubber.BlubberChatPerson
 import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
 import de.studapp2.open.core.domain.blubber.BlubberOutboxState
+import de.studapp2.open.core.domain.blubber.BlubberPrivateChatDraft
 import de.studapp2.open.core.domain.forum.ForumDiscussion
 import de.studapp2.open.core.domain.forum.ForumPosting
 import de.studapp2.open.core.domain.forum.ForumReaction
@@ -37,6 +39,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -80,6 +83,12 @@ class PrivacyExportTest {
         blubberCommentRepository = mockk(relaxed = true),
         blubberOutboxRepository = mockk(relaxed = true) {
             coEvery { all(ORG) } returns listOf(unsent())
+        },
+        blubberDraftRepository = mockk(relaxed = true) {
+            coEvery { load(ORG) } returns BlubberPrivateChatDraft(
+                participants = listOf(BlubberChatPerson("u2", "Lena Testfeld")),
+                message = "Treffen wir uns?",
+            )
         },
         forumDiscussionRepository = mockk(relaxed = true) {
             coEvery { all(ORG) } returns listOf(thread())
@@ -152,6 +161,10 @@ class PrivacyExportTest {
         assertEquals("1970-01-01T00:01:40Z", json.first("messages")["receivedAt"]?.jsonPrimitive?.content)
         assertEquals("true", json.first("messages")["read"]?.jsonPrimitive?.content)
         assertEquals("Mein eigener Text", json.first("unsentChatMessages")["title"]?.jsonPrimitive?.content)
+        val draft = json.obj("chatDraft")
+        assertEquals("Treffen wir uns?", draft["text"]?.jsonPrimitive?.content)
+        assertEquals("Lena Testfeld", draft.first("people")["title"]?.jsonPrimitive?.content)
+        assertTrue(json.getValue("notIncluded").jsonArray.none { "search index" in it.jsonPrimitive.content })
         assertEquals("Person X", json.first("hiddenPeople")["title"]?.jsonPrimitive?.content)
         assertEquals("https://uni.example/jsonapi.php/v1", json.obj("session")["apiUrl"]?.jsonPrimitive?.content)
         val enrolment = json.first("pendingEnrolments")

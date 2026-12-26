@@ -10,8 +10,8 @@
                 metadata. All of it is personal data and all of it is
                 re-syncable from Stud.IP, so carrying it to another device buys
                 nothing and leaks plenty.
-    file        DataStore (session, preferences, ETags) and the on-device
-                search index, which mirrors the same cached content.
+    file        DataStore (session, preferences, ETags, the draft of a new
+                chat).
 -->
 <data-extraction-rules>
     <cloud-backup>
