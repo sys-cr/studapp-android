@@ -199,6 +199,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Veranstaltungslisten der einzelnen Semester erhalten.
 - Deine persönlichen Dateien zeigen Unterordner nur noch in ihrem Ordner, nicht
   zusätzlich auf der obersten Ebene.
+- Wartet eine Blubber-Nachricht auf einen neuen Versuch, warten auch die
+  späteren desselben Chats. Sie kommen in der Reihenfolge an, in der du sie
+  geschrieben hast.
 
 ## [1.0.3] – 2026-11-08
 
@@ -597,6 +600,8 @@ project follows [Semantic Versioning](https://semver.org/).
   individual semesters stay.
 - Your personal files show subfolders only inside their folder, no longer on the
   top level as well.
+- While a Blubber message waits for another try, the later ones of the same chat
+  wait too. They arrive in the order you wrote them.
 
 ### [1.0.3] – 2026-11-08
 

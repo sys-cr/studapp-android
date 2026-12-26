@@ -68,6 +68,27 @@ class BlubberOutboxPolicyTest {
     }
 
     @Test
+    fun `a message waiting for its retry holds back the later ones of its channel only`() {
+        val items = listOf(
+            outboxItem("a", createdAt = START, state = BlubberOutboxState.Pending(START + 100)),
+            outboxItem("b", createdAt = START + 1),
+            outboxItem("c", createdAt = START + 2, threadId = "t2"),
+        )
+        assertEquals("c", BlubberOutboxPolicy.nextToSend(items, now = START + 10)?.id)
+        assertNull(BlubberOutboxPolicy.nextToSend(items.take(2), now = START + 10))
+        assertEquals("a", BlubberOutboxPolicy.nextToSend(items, now = START + 100)?.id)
+    }
+
+    @Test
+    fun `a rejected message holds nothing back`() {
+        val items = listOf(
+            outboxItem("a", createdAt = START, state = BlubberOutboxState.Failed(422)),
+            outboxItem("b", createdAt = START + 1),
+        )
+        assertEquals("b", BlubberOutboxPolicy.nextToSend(items, now = START + 10)?.id)
+    }
+
+    @Test
     fun `the oldest due message goes first`() {
         val items = listOf(outboxItem("late", createdAt = START + 100), outboxItem("early", createdAt = START))
         assertEquals("early", BlubberOutboxPolicy.nextToSend(items, now = START + 200)?.id)

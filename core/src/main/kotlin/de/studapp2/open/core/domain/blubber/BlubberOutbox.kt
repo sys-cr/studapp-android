@@ -132,18 +132,19 @@ object BlubberOutboxPolicy {
         .filter { it.state == BlubberOutboxState.Sending }
         .map { it.copy(attempt = it.attempt + 1, state = BlubberOutboxState.Pending(now)) }
 
-    /** The oldest due item whose channel has nothing in flight. */
-    fun nextToSend(items: List<BlubberOutboxItem>, now: Long): BlubberOutboxItem? {
-        val busyThreads = items.filter { it.state == BlubberOutboxState.Sending }.mapTo(mutableSetOf()) { it.threadId }
-        return items
-            .filter { item ->
-                val state = item.state
-                state is BlubberOutboxState.Pending &&
-                    state.nextAttemptAt <= now &&
-                    item.threadId !in busyThreads
-            }
-            .minByOrNull { it.createdAt }
-    }
+    /**
+     * The oldest due item among the first of each channel. One in flight or
+     * waiting for its retry holds back the later ones of its channel, so
+     * messages arrive in the order they were written.
+     */
+    fun nextToSend(items: List<BlubberOutboxItem>, now: Long): BlubberOutboxItem? = items
+        .sortedBy { it.createdAt }
+        .filter { it.state is BlubberOutboxState.Pending || it.state == BlubberOutboxState.Sending }
+        .distinctBy { it.threadId }
+        .firstOrNull { it.isDue(now) }
+
+    private fun BlubberOutboxItem.isDue(now: Long): Boolean =
+        (state as? BlubberOutboxState.Pending)?.let { it.nextAttemptAt <= now } == true
 
     /**
      * A comment the server already holds for this item, if any: same author,
