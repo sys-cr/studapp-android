@@ -6,10 +6,12 @@ package de.studapp2.open.data.auth
 
 import android.content.Context
 import androidx.datastore.core.DataMigration
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -35,6 +37,8 @@ import kotlinx.serialization.json.Json
 
 private val Context.appPrefsDataStore by preferencesDataStore(
     name = "studapp_app_prefs",
+    // A damaged file costs the settings, not the start of the app.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
     produceMigrations = { listOf(RetiredPreferencesCleanup) },
 )
 

@@ -5,17 +5,32 @@
 package de.studapp2.open.data.auth
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.repository.SessionStateRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import java.io.IOException
 
-private val Context.sessionDataStore by preferencesDataStore(name = "studapp_session")
+/** Stands in for a session that was lost with its file, until the rest of it is wiped. */
+private val damagedKey = booleanPreferencesKey("damaged")
+
+private val Context.sessionDataStore by preferencesDataStore(
+    name = "studapp_session",
+    corruptionHandler = ReplaceFileCorruptionHandler { preferencesOf(damagedKey to true) },
+)
+
+private const val READ_RETRY_MS = 1_000L
 
 /**
  * DataStore-backed [SessionStateRepository]. The session record contains no
@@ -33,9 +48,16 @@ class DataStoreSessionRepository(private val context: Context) : SessionStateRep
         val orgDisplayName = stringPreferencesKey("org_display_name")
     }
 
-    override fun observeSession(): Flow<SessionState?> = context.sessionDataStore.data.map { prefs ->
-        val orgId = prefs[Keys.orgId] ?: return@map null
-        SessionState(
+    override fun observeSession(): Flow<SessionState?> = context.sessionDataStore.data
+        .retryWhen { cause, _ ->
+            delay(READ_RETRY_MS)
+            cause is IOException
+        }
+        .map(::sessionOf)
+
+    private fun sessionOf(prefs: Preferences): SessionState? {
+        val orgId = prefs[Keys.orgId] ?: return null
+        return SessionState(
             orgId = orgId,
             subClaim = prefs[Keys.subClaim],
             loggedInAt = prefs[Keys.loggedInAt] ?: 0L,
@@ -46,10 +68,13 @@ class DataStoreSessionRepository(private val context: Context) : SessionStateRep
         )
     }
 
-    override suspend fun currentSession(): SessionState? = observeSession().first()
+    override suspend fun currentSession(): SessionState? = sessionOf(context.sessionDataStore.data.first())
+
+    override suspend fun wasDamaged(): Boolean = context.sessionDataStore.data.first()[damagedKey] == true
 
     override suspend fun save(session: SessionState) {
         context.sessionDataStore.edit { prefs ->
+            prefs -= damagedKey
             prefs[Keys.orgId] = session.orgId
             session.subClaim?.let { prefs[Keys.subClaim] = it }
             prefs[Keys.loggedInAt] = session.loggedInAt

@@ -146,6 +146,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   wo das Stud.IP das anbietet, auch wenn du die App mittendrin beendet hast.
 - Das Abmelden gelingt auch, während die App gerade ihre Anmeldung erneuert, und
   beendet dann die neue Anmeldung ebenfalls beim Server.
+- Ist die gespeicherte Anmeldung beschädigt, startet die App abgemeldet und
+  löscht die Daten auf dem Gerät, statt bei jedem Start abzustürzen.
 - Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
   Courseware bleiben erhalten, wenn du das Gerät drehst.
 - Konnten Termine, Nachrichten, Dateien, Ankündigungen oder Chats nicht
@@ -515,6 +517,8 @@ project follows [Semantic Versioning](https://semver.org/).
   Stud.IP offers that, even if you quit the app half-way.
 - Signing out also works while the app is renewing its sign-in, and then ends
   the new sign-in at the server as well.
+- When the stored sign-in is damaged, the app starts signed out and deletes the
+  data on the device instead of crashing at every start.
 - Drafts of messages and announcements and the place in events and Courseware
   are kept when you rotate the device.
 - When events, messages, files, announcements or chats could not be loaded,
