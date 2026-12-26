@@ -130,17 +130,17 @@ private val bucketVectors: Map<FileTypeBucket, ImageVector> = mapOf(
 internal fun FileTypeBucket.vector(): ImageVector? = bucketVectors[this]
 
 /**
- * Visual style of [StudAppFileTypeIcon]: list-row tile, widget tile, large
- * cover tile, or the list-row look filling the size its modifier gives
- * (inline in text, where the size follows the font).
+ * Visual style of [StudAppFileTypeIcon]: list-row tile, large cover tile,
+ * or the list-row look filling the size its modifier gives (inline in text,
+ * where the size follows the font).
  */
-enum class FileTypeIconStyle { LIST_ROW, WIDGET_TILE, COVER_LARGE, INLINE }
+enum class FileTypeIconStyle { LIST_ROW, COVER_LARGE, INLINE }
 
 /**
  * MIME-type-based file icon – single source of truth, mirroring the SwiftUI
  * `StudAppFileTypeIcon`. PDFs use the authentic Stud.IP `bib-pdf` glyph; other
  * buckets use Material vectors (the Android idiom equivalent of the iOS SF-Symbol
- * fallbacks). Three styles match iOS: list-row tile, widget tile, cover-large.
+ * fallbacks). Two styles match iOS: list-row tile and cover-large.
  */
 @Composable
 fun StudAppFileTypeIcon(
@@ -169,15 +169,6 @@ fun StudAppFileTypeIcon(
             8.dp,
             colors.accentSoft,
             colors.accentOnSoft,
-            vector,
-        )
-        FileTypeIconStyle.WIDGET_TILE -> Tile(
-            modifier,
-            28.dp,
-            16.dp,
-            6.dp,
-            colors.accent,
-            Color.White,
             vector,
         )
         FileTypeIconStyle.COVER_LARGE -> Tile(

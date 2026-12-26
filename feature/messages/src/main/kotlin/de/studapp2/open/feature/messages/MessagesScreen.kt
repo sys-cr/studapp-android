@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Message
 import de.studapp2.open.ui.components.StudAppBulkProgressOverlay
@@ -125,9 +126,14 @@ fun MessagesContent(
         onSelectionModeChange = { selectionMode = it },
     )
 
+    // Only for large batches, matching iOS.
+    val shownProgress = bulkProgress?.takeIf { it.total >= BULK_PROGRESS_THRESHOLD }
+
     StudAppPageBackground(modifier = modifier) {
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize()) {
+            // Under the overlay the page is out of reach for touch and screen readers alike.
+            val covered = if (shownProgress != null) Modifier.clearAndSetSemantics {} else Modifier
+            Column(covered.fillMaxSize()) {
                 MessagesHeader(actions = actions, state = state, chrome = chrome)
                 MessagesSearch(state = state, query = query, onQueryChange = { query = it })
                 MessagesRefreshSection(
@@ -143,8 +149,7 @@ fun MessagesContent(
                     MessagesEditBar(chrome = chrome, actions = actions)
                 }
             }
-            // Bulk mark-as-read overlay – only for large batches, matching iOS.
-            bulkProgress?.takeIf { it.total >= BULK_PROGRESS_THRESHOLD }?.let { progress ->
+            shownProgress?.let { progress ->
                 StudAppBulkProgressOverlay(
                     title = pluralStringResource(
                         R.plurals.messages_bulk_progress,

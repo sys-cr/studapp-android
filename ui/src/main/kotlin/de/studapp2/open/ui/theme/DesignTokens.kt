@@ -45,9 +45,6 @@ object Spacing {
 
     /** 32 dp. */
     val xxl = 32.dp
-
-    /** 48 dp. */
-    val xxxl = 48.dp
 }
 
 // ── Corner radii ─────────────────────────────────────────────────────────────
@@ -65,9 +62,6 @@ object Radius {
 
     /** Sheets, floating overlays and dropdown menus. */
     val sheet = 18.dp
-
-    /** Large modal surfaces. */
-    val modal = 24.dp
 }
 
 // ── Hit targets ──────────────────────────────────────────────────────────────

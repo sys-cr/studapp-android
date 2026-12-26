@@ -57,6 +57,9 @@ fun StudAppPrimaryButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.accent,
             contentColor = Color.White,
+            // A button at work is not a button out of use: it keeps its colours.
+            disabledContainerColor = if (isLoading) colors.accent else Color.Unspecified,
+            disabledContentColor = if (isLoading) Color.White else Color.Unspecified,
         ),
     ) {
         if (isLoading) {

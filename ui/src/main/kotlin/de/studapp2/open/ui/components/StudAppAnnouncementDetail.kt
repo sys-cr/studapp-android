@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.studapp2.open.core.domain.Announcement
 import de.studapp2.open.core.domain.StudIpBody
@@ -131,8 +130,6 @@ private fun HeroCard(title: String, published: Long) {
             text = title,
             style = MaterialTheme.typography.headlineMedium,
             color = colors.onBackground,
-            maxLines = HERO_TITLE_LINES,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() },
         )
         Text(
@@ -142,8 +139,6 @@ private fun HeroCard(title: String, published: Long) {
         )
     }
 }
-
-private const val HERO_TITLE_LINES = 4
 
 /**
  * The body as rich text, 17 sp like the iOS HTML view. No merged label on
@@ -192,7 +187,7 @@ private fun ExpiryCard(expire: Long) {
     } else {
         stringResource(R.string.ui_announcement_visible_until, date)
     }
-    val hint = stringResource(R.string.ui_announcement_visible_until_hint)
+    val hint = if (expired) null else stringResource(R.string.ui_announcement_visible_until_hint)
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier
@@ -201,7 +196,7 @@ private fun ExpiryCard(expire: Long) {
             .background(tint.copy(alpha = 0.10f))
             .border(BorderStroke(0.5.dp, tint.copy(alpha = 0.30f)), shape)
             .padding(horizontal = Spacing.m, vertical = Spacing.m)
-            .clearAndSetSemantics { contentDescription = "$headline. $hint" },
+            .clearAndSetSemantics { contentDescription = listOfNotNull(headline, hint).joinToString(". ") },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
@@ -218,11 +213,13 @@ private fun ExpiryCard(expire: Long) {
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onBackground,
             )
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
-            )
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }

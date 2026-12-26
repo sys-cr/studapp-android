@@ -37,11 +37,11 @@ import de.studapp2.open.ui.theme.studAppColors
 
 /**
  * Compact top bar of the tab roots, as on iOS: the title centred in 17 sp
- * bold, an optional leading view (the profile picture, the brand mark) and
+ * bold, an optional leading view (the profile picture) and
  * the actions on the trailing edge. At least 48 dp high; large fonts let it
- * grow. Sits over a StudAppPageBackground so the wash shimmers behind it.
+ * grow.
  *
- * @param leading when non-null, shown on the leading edge instead of the brand mark.
+ * @param leading when non-null, shown on the leading edge.
  * @param onSettings when non-null, a settings gear is shown on the trailing edge
  *   (mirrors the iOS per-tab action menu's "Einstellungen" entry).
  * @param titleWeight bold for a main view; a sub-view (iOS `.sub`, such as a
@@ -51,7 +51,6 @@ import de.studapp2.open.ui.theme.studAppColors
 fun StudAppMainNavBar(
     title: String,
     modifier: Modifier = Modifier,
-    showBrandMark: Boolean = false,
     onSettings: (() -> Unit)? = null,
     leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
@@ -64,12 +63,7 @@ fun StudAppMainNavBar(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = HitTarget.minimum)
                 .padding(horizontal = Spacing.s, vertical = Spacing.xs),
-            leading = {
-                when {
-                    leading != null -> leading()
-                    showBrandMark -> StudAppBrandMark(sizeDp = 32, modifier = Modifier.padding(start = Spacing.s))
-                }
-            },
+            leading = { leading?.invoke() },
             title = {
                 Text(
                     text = title,

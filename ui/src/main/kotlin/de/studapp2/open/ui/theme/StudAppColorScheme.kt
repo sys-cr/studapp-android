@@ -140,9 +140,13 @@ data class StudAppColorScheme(
             return texts.all { it.contrastRatio(wash) >= 4.6 }
         }
 
-        /** Nine tones in the family of [base]: neighbouring hues at varied depth. */
+        /**
+         * Nine tones in the family of [base]: neighbouring hues at varied depth.
+         * Black, white and grey have no hue to vary; they take the tones of "graphite".
+         */
         internal fun tones(base: Rgb): List<Int> {
             val (hue, saturation, brightness) = base.hsb()
+            if (saturation < NEUTRAL_SATURATION) return NEUTRAL_TONES
             return TONE_STEPS.map { (offset, saturationScale, brightnessScale) ->
                 Rgb.fromHsb(
                     hue + offset,
@@ -163,6 +167,13 @@ data class StudAppColorScheme(
             .map { base.mixed(colour, it).quantised }
             .firstOrNull { foreground.contrastRatio(it) >= 4.5 }
             ?: base
+
+        /** Below this saturation a colour reads as grey. */
+        private const val NEUTRAL_SATURATION = 0.1
+
+        /** The course tones of "graphite", nine greys that can be told apart. */
+        private val NEUTRAL_TONES =
+            listOf(0x4A5260, 0x6B7280, 0x374151, 0x8A94A6, 0x556070, 0x2F3A48, 0x7D8796, 0x5E6B7C, 0x9AA3B2)
 
         // ── Built-in schemes ─────────────────────────────────────────────────
 
@@ -193,7 +204,7 @@ data class StudAppColorScheme(
                 0x3F4652,
                 0xC3C9D4,
                 listOf(0x2B3038, 0x6B7280, 0xC3C9D4),
-                listOf(0x4A5260, 0x6B7280, 0x374151, 0x8A94A6, 0x556070, 0x2F3A48, 0x7D8796, 0x5E6B7C, 0x9AA3B2),
+                NEUTRAL_TONES,
             ),
             derived(
                 "lagoon",

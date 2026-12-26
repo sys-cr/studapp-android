@@ -94,7 +94,8 @@ private fun BlubberImageTile(image: BlubberImageSource, labels: BlubberImageLabe
             .border(1.dp, colors.onBackground.copy(alpha = HAIRLINE_ALPHA), shape)
             .clickable(enabled = image.isOpenable, onClick = onOpen)
             .clearAndSetSemantics {
-                contentDescription = labels.image
+                contentDescription =
+                    if (image.isOpenable && !image.isLoadable) "${labels.image}. ${labels.external}" else labels.image
                 if (!image.isOpenable) return@clearAndSetSemantics
                 role = Role.Button
                 onClick(label = labels.open) {

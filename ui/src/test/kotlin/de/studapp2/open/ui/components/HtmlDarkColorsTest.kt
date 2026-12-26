@@ -4,6 +4,7 @@
 
 package de.studapp2.open.ui.components
 
+import de.studapp2.open.ui.theme.Rgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -64,5 +65,16 @@ class HtmlDarkColorsTest {
         assertTrue(flipped.relativeLuminance > navy.relativeLuminance)
         assertTrue(flipped.b > flipped.r)
         assertEquals(Rgb(1.0, 1.0, 1.0), Rgb(0.0, 0.0, 0.0).withInvertedLightness())
+    }
+
+    @Test
+    fun markupQuotedInTextStays() {
+        val shown = "<pre>&lt;p style=\"color:#000080\"&gt; style=\"</pre>"
+        assertEquals(
+            shown + "<p style=\"color:#ffffff\">a</p>",
+            HtmlDarkColors.adapted(shown + "<p style=\"color:#000000\">a</p>"),
+        )
+        val alt = "<img alt=\"a style=\" src=\"x\">"
+        assertEquals(alt, HtmlDarkColors.adapted(alt))
     }
 }

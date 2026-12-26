@@ -15,11 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.studAppColors
@@ -80,7 +80,9 @@ private fun MonogramSquare(
             text = text,
             color = studAppColors().onCourseTone(backgroundColor),
             fontWeight = FontWeight.Bold,
-            fontSize = size.fontSize.sp,
+            // The square does not grow with the font scale, so neither do its letters.
+            fontSize = with(LocalDensity.current) { size.fontSize.toSp() },
+            maxLines = 1,
         )
     }
 }
@@ -90,18 +92,12 @@ private fun MonogramSquare(
  *
  * @property dimension Edge length of the square.
  * @property corner Corner radius.
- * @property fontSize Initials font size in sp.
+ * @property fontSize Initials size; it fits the square, whatever the font scale.
  */
-enum class StudAppCourseAvatarSize(val dimension: Dp, val corner: Dp, val fontSize: Int) {
-    /** 32 dp square. */
-    Small(32.dp, 8.dp, 13),
-
+enum class StudAppCourseAvatarSize(val dimension: Dp, val corner: Dp, val fontSize: Dp) {
     /** 40 dp square; the default size in list rows. */
-    ListRow(40.dp, Radius.button, 16),
+    ListRow(40.dp, Radius.button, 16.dp),
 
     /** 44 dp square. */
-    Medium(44.dp, Radius.button, 17),
-
-    /** 56 dp square. */
-    Large(56.dp, Radius.card, 22),
+    Medium(44.dp, Radius.button, 17.dp),
 }
