@@ -38,12 +38,14 @@ class CoursewareImageLoader(
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
 
-    /** A picture already decoded for [fileId], without loading. */
-    fun cached(fileId: String): Bitmap? = memory.get(fileId)
+    /** A picture already decoded for [fileId] at [maxWidthPx], without loading. */
+    fun cached(fileId: String, maxWidthPx: Int): Bitmap? = memory.get(key(fileId, maxWidthPx))
+
+    private fun key(fileId: String, maxWidthPx: Int) = "$fileId@$maxWidthPx"
 
     /** The picture [fileId] at most [maxWidthPx] wide, or null when it cannot be shown. */
     suspend fun load(fileId: String, maxWidthPx: Int): Bitmap? {
-        memory.get(fileId)?.let { return it }
+        cached(fileId, maxWidthPx)?.let { return it }
         return permits.withPermit {
             val info = (repository.file(fileId) as? CoursewareResult.Fresh)?.value ?: return@withPermit null
             val image = info.mimeType?.startsWith("image/") != false
@@ -64,7 +66,8 @@ class CoursewareImageLoader(
                 orgId = "",
             )
             if (!files.downloadContent(file) { buffer }) return@withPermit null
-            withContext(Dispatchers.Default) { decode(buffer.bytes(), maxWidthPx) }?.also { memory.put(fileId, it) }
+            withContext(Dispatchers.Default) { decode(buffer.bytes(), maxWidthPx) }
+                ?.also { memory.put(key(fileId, maxWidthPx), it) }
         }
     }
 
@@ -93,13 +96,32 @@ class CoursewareImageLoader(
     }
 }
 
-/** Decodes [bytes] subsampled so the width is not far above [maxWidthPx]. */
+/** Decodes [bytes] subsampled to what [sampleSize] allows; null when they are no picture or memory does not suffice. */
 internal fun decodeSampled(bytes: ByteArray, maxWidthPx: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (bounds.outWidth / (sample * 2) >= maxWidthPx.coerceAtLeast(1)) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxWidthPx)
+    }
+    return try {
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    } catch (_: OutOfMemoryError) {
+        // Many pictures at once can still exceed what is left; the placeholder shows instead.
+        null
+    }
 }
+
+/**
+ * How far to subsample a picture: its width not far above [maxWidthPx], and
+ * never more than [MAX_PIXELS] in total, however tall it is.
+ */
+internal fun sampleSize(width: Int, height: Int, maxWidthPx: Int): Int {
+    fun tooLarge(sample: Int) = (width / sample).toLong() * (height / sample) > MAX_PIXELS
+    var sample = 1
+    while (width / (sample * 2) >= maxWidthPx.coerceAtLeast(1) || tooLarge(sample)) sample *= 2
+    return sample
+}
+
+/** Most pixels one decoded picture has: 24 MB in memory. */
+internal const val MAX_PIXELS = 6L * 1_024 * 1_024

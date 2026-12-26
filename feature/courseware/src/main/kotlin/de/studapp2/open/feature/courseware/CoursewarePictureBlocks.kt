@@ -95,16 +95,20 @@ import de.studapp2.open.ui.theme.studAppColors
 
 // ── Picture from the file store ─────────────────────────────────────────────
 
-/** A picture of the instance, filling its frame once loaded. */
+/**
+ * A picture of the instance, filling its frame once loaded. [columns] is how
+ * many share the width of the screen, so none is decoded larger than it shows.
+ */
 @Composable
 internal fun FilePicture(
     fileId: String,
     handlers: BlockHandlers,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
+    columns: Int = 1,
 ) {
-    val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
-    var picture by remember(fileId) { mutableStateOf<Bitmap?>(handlers.images?.cached(fileId)) }
+    val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() } / columns
+    var picture by remember(fileId) { mutableStateOf<Bitmap?>(handlers.images?.cached(fileId, widthPx)) }
     var failed by remember(fileId) { mutableStateOf(handlers.images == null) }
     LaunchedEffect(fileId, handlers.images) {
         val loader = handlers.images ?: return@LaunchedEffect
@@ -193,7 +197,7 @@ private const val CHART_ALPHA = 0.6f
 internal fun GalleryBlock(block: CoursewareBlock.Gallery, handlers: BlockHandlers) {
     if (block.grid) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            block.pictures.chunked(GRID_COLUMNS).forEach { row ->
+            block.pictures.take(MAX_GRID_PICTURES).chunked(GRID_COLUMNS).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     row.forEach { picture ->
                         Column(Modifier.weight(1f)) {
@@ -207,6 +211,7 @@ internal fun GalleryBlock(block: CoursewareBlock.Gallery, handlers: BlockHandler
                                     .clickable(onClickLabel = picture.name) { openPicture(picture, handlers) }
                                     .semantics { contentDescription = pictureLabel(picture) },
                                 ContentScale.Crop,
+                                columns = GRID_COLUMNS,
                             )
                             GalleryCaption(block, picture)
                         }
@@ -214,6 +219,7 @@ internal fun GalleryBlock(block: CoursewareBlock.Gallery, handlers: BlockHandler
                     repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            if (block.pictures.size > MAX_GRID_PICTURES) TruncatedNote(handlers.openWeb)
         }
     } else {
         GalleryCarousel(block, handlers)
@@ -316,6 +322,9 @@ private fun openPicture(picture: GalleryPicture, handlers: BlockHandlers) =
     handlers.openFile(picture.id, CoursewareFileKind.Document)
 
 private const val GRID_COLUMNS = 3
+
+/** Most pictures a grid shows, as they are all in memory at once; the web has the rest. */
+private const val MAX_GRID_PICTURES = 60
 
 // ── Dialog cards ────────────────────────────────────────────────────────────
 
