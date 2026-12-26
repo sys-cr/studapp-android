@@ -19,7 +19,8 @@ import java.time.format.DateTimeFormatter
  * the author's name: the institution can look the item up itself, and nothing
  * personal is copied into a mailbox just because someone reported it. An
  * institution that publishes no support address gets its reports through the
- * app's own support ([AppAttribution.SUPPORT_EMAIL]), with the same draft.
+ * app's own support ([AppAttribution.SUPPORT_EMAIL]); that draft also names the
+ * institution, since the support cannot tell it from the ids.
  */
 object ContentReport {
 
@@ -52,16 +53,26 @@ object ContentReport {
     }
 
     /**
-     * Where a report goes: the institution's support address when it is a
+     * Who receives a report.
+     *
+     * @property siteWithoutAddress Name and host of the institution when the
+     *   report goes to the app's support instead of it.
+     */
+    data class Recipient(val address: String, val siteWithoutAddress: String? = null)
+
+    /**
+     * Where a report from [organization] goes: its support address when it is a
      * plain one (see [SupportEmailSanitizer]), otherwise the app's support.
      */
-    fun recipient(institutionAddress: String?): String =
-        SupportEmailSanitizer.sanitized(institutionAddress) ?: AppAttribution.SUPPORT_EMAIL
+    fun recipient(organization: Organization?): Recipient {
+        val address = SupportEmailSanitizer.sanitized(organization?.supportEmail)
+        if (address != null) return Recipient(address)
+        return Recipient(AppAttribution.SUPPORT_EMAIL, organization?.let { "${it.displayName} (${it.host})" })
+    }
 
     /**
      * The `mailto:` URI, or null when [address] is not a plain address (see
-     * [SupportEmailSanitizer]) – then there is nobody to report to and the
-     * action stays hidden.
+     * [SupportEmailSanitizer]).
      */
     fun mailtoUri(address: String?, subject: String, body: String): String? {
         val recipient = SupportEmailSanitizer.sanitized(address) ?: return null

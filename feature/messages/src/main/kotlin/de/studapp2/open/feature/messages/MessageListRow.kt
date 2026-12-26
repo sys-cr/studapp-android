@@ -49,6 +49,7 @@ import de.studapp2.open.ui.components.StudAppSelectionToggle
 import de.studapp2.open.ui.components.WidgetCard
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.components.htmlToPlainText
+import de.studapp2.open.ui.components.relativeTimeText
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
@@ -145,6 +146,8 @@ private fun MessageRow(
     val status = stringResource(if (asRead) R.string.message_read else R.string.message_unread)
     val openLabel = stringResource(UiR.string.ui_a11y_open_message)
     val sender = msg.senderName?.takeIf { !sentByMe && it.isNotBlank() }
+    val subject = msg.subject.ifBlank { stringResource(R.string.message_no_subject) }
+    val time = relativeTimeText(msg.mkdate)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -154,9 +157,9 @@ private fun MessageRow(
                 role = Role.Button,
                 onClick = onClick,
             )
-            // One element for screen readers: subject and sender, then read or unread.
+            // One element for screen readers: subject, sender and time, then read or unread.
             .clearAndSetSemantics {
-                contentDescription = listOfNotNull(msg.subject, sender).joinToString(", ")
+                contentDescription = listOfNotNull(subject, sender, time).joinToString(", ")
                 stateDescription = status
                 if (selection != null) selected = isSelected
             },

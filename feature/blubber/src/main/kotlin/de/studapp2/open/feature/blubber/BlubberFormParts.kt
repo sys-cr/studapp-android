@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -158,17 +160,19 @@ internal fun BlubberChosenChips(names: List<String>, removeLabel: String, onRemo
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         names.forEachIndexed { index, name ->
-            Row(
-                modifier = Modifier
+            val removable = if (onRemove == null) {
+                Modifier
+            } else {
+                // The touch target is higher than the capsule.
+                Modifier
+                    .heightIn(min = HitTarget.minimum)
                     .clip(CircleShape)
-                    .background(colors.accentSoft)
-                    .then(
-                        if (onRemove == null) {
-                            Modifier
-                        } else {
-                            Modifier.clickable(onClickLabel = removeLabel, role = Role.Button) { onRemove(index) }
-                        },
-                    )
+                    .clickable(onClickLabel = removeLabel, role = Role.Button) { onRemove(index) }
+                    .wrapContentHeight()
+            }
+            Row(
+                modifier = removable
+                    .background(colors.accentSoft, CircleShape)
                     .padding(horizontal = Spacing.s, vertical = Spacing.xxs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

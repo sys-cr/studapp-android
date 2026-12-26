@@ -27,7 +27,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -115,7 +114,7 @@ fun MessagesContent(
     initialSelectionMode: Boolean = false,
     initialQuery: String = "",
 ) {
-    var query by remember { mutableStateOf(initialQuery) }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     var selectionMode by rememberSaveable { mutableStateOf(initialSelectionMode) }
     val selected = rememberSelectedIds()
     val chrome = MessagesChrome(
@@ -316,9 +315,12 @@ private fun MessagesEditBar(chrome: MessagesChrome, actions: MessagesActions) {
         leadingTitle = stringResource(R.string.messages_select_done),
         leadingEnabled = true,
         onLeading = chrome::exitSelection,
-        primaryTitle = stringResource(
-            if (nothingSelected) R.string.messages_bulk_mark_all_unread else R.string.messages_bulk_mark_selected,
-        ),
+        // The count also covers picked messages the filter or search hides just now.
+        primaryTitle = if (nothingSelected) {
+            stringResource(R.string.messages_bulk_mark_all_unread)
+        } else {
+            stringResource(R.string.messages_bulk_mark_selected, chrome.selected.size)
+        },
         primaryEnabled = !nothingSelected || chrome.unread > 0,
         onPrimary = {
             if (nothingSelected) actions.onMarkAllRead() else actions.onMarkSelectedRead(chrome.selected.toList())

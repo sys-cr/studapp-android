@@ -31,8 +31,11 @@ import de.studapp2.open.data.sync.blubber.BlubberSyncOutcome
 import de.studapp2.open.data.sync.blubber.BlubberSyncService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -51,7 +54,7 @@ import kotlinx.coroutines.launch
  * @property sendFailed Whether the last message could not be queued; its text stays in the draft.
  * @property currentUserId Who is reading, so own messages can be told apart; empty while unknown.
  * @property mediaHost The institution's own host; pictures from anywhere else are not fetched.
- * @property reportAddress Where reports go: the institution's validated
+ * @property reportTo Where reports go: the institution's validated
  *   support address, else the app's support (see [ContentReport.recipient]);
  *   null until the channel has opened.
  */
@@ -67,7 +70,7 @@ data class BlubberChannelUiState(
     val sendFailed: Boolean = false,
     val currentUserId: String = "",
     val mediaHost: String = "",
-    val reportAddress: String? = null,
+    val reportTo: ContentReport.Recipient? = null,
 )
 
 /**
@@ -108,6 +111,13 @@ class BlubberChannelViewModel(
 
     /** The own message being edited; the input carries its text. */
     val editingComment = _editingComment.asStateFlow()
+
+    /** The new message alone, without the text of an edit. */
+    val newMessage: Flow<String> = combine(_draft, _editingComment) { text, editing -> text.takeIf { editing == null } }
+        .filterNotNull()
+
+    // The new message that waits while another one is edited.
+    private var draftBesideEdit = ""
 
     private val _searchResults = MutableStateFlow<List<BlubberComment>?>(null)
 
@@ -161,7 +171,7 @@ class BlubberChannelViewModel(
                 it.copy(
                     isFollowed = stored?.isFollowed == true,
                     mediaHost = organization?.primaryHost.orEmpty(),
-                    reportAddress = ContentReport.recipient(organization?.supportEmail),
+                    reportTo = ContentReport.recipient(organization),
                 )
             }
             refreshRows()
@@ -260,7 +270,7 @@ class BlubberChannelViewModel(
         _state.update { it.copy(editFailed = !applied) }
         if (!applied) return
         _editingComment.value = null
-        clearDraft(ifStill = text)
+        clearDraft(ifStill = text, next = draftBesideEdit)
         refreshRows()
     }
 
@@ -281,8 +291,8 @@ class BlubberChannelViewModel(
     }
 
     /** Keeps whatever the user typed while the send was in flight. */
-    private fun clearDraft(ifStill: String) {
-        if (_draft.value.trim() == ifStill) _draft.value = ""
+    private fun clearDraft(ifStill: String, next: String = "") {
+        if (_draft.value.trim() == ifStill) _draft.value = next
     }
 
     /** The user has seen that queueing failed. */
@@ -313,6 +323,7 @@ class BlubberChannelViewModel(
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MILLIS)
             _searchResults.value = syncService.searchComments(threadId, orgId, query)
+                .filter { it.authorId !in hiddenAuthorIds }
         }
     }
 
@@ -345,14 +356,15 @@ class BlubberChannelViewModel(
 
     /** Starts editing one of the user's own messages. */
     fun beginEdit(comment: BlubberComment) {
+        if (_editingComment.value == null) draftBesideEdit = _draft.value
         _editingComment.value = comment
         _draft.value = comment.contentRaw
     }
 
-    /** Stops editing without changing anything. */
+    /** Stops editing without changing anything; what was typed before comes back. */
     fun cancelEdit() {
         _editingComment.value = null
-        _draft.value = ""
+        _draft.value = draftBesideEdit
     }
 
     /** Deletes one of the user's own messages. */
@@ -426,7 +438,8 @@ class BlubberChannelViewModel(
                 consecutiveFailures = 0
                 hasSynced = true
                 resolveReader()
-                _state.update { it.copy(loadFailed = false) }
+                _state.update { it.copy(loadFailed = false, isUnavailable = false) }
+                if (_thread.value == null) learnThread()
             }
             is BlubberSyncOutcome.Failed -> {
                 consecutiveFailures++
@@ -438,6 +451,14 @@ class BlubberChannelViewModel(
             }
         }
         refreshRows()
+    }
+
+    /** Reads the channel from the server's list; it is not stored yet when a link opened it before the list was. */
+    private suspend fun learnThread() {
+        if (syncService.syncList(orgId, full = true) !is BlubberSyncOutcome.Synced) return
+        val stored = stores.threads.find(threadId, orgId) ?: return
+        _thread.value = stored
+        _state.update { it.copy(isFollowed = stored.isFollowed) }
     }
 
     private suspend fun refreshRows() {

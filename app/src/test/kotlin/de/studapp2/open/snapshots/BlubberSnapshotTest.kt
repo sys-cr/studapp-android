@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import de.studapp2.open.core.domain.ContentReport
 import de.studapp2.open.core.domain.blubber.BlubberComment
 import de.studapp2.open.core.domain.blubber.BlubberContextType
 import de.studapp2.open.core.domain.blubber.BlubberOutboxItem
@@ -69,7 +70,7 @@ class BlubberSnapshotTest {
                 hasLoadedOnce = true,
                 currentUserId = ME,
                 mediaHost = HOST,
-                reportAddress = "support@studip.example.org",
+                reportTo = ContentReport.Recipient("support@studip.example.org"),
             ),
         )
     }

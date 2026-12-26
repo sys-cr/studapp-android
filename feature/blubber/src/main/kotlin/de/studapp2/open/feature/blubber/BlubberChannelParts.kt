@@ -147,7 +147,13 @@ internal fun BlubberCommentBubble(
     val menuItems = bubbleMenuItems(comment, context, callbacks) {
         copyPlainText(appContext, htmlToPlainText(comment.bodyHtml))
     }
-    Box(Modifier.combinedClickable(onClick = {}, onLongClick = { menuOpen = true })) {
+    Box(
+        Modifier.combinedClickable(
+            onClick = {},
+            onLongClickLabel = stringResource(R.string.blubber_bubble_menu),
+            onLongClick = { menuOpen = true },
+        ),
+    ) {
         BlubberMessageBubble(
             authorName = comment.authorName,
             timestampText = timeText(comment.mkdate),

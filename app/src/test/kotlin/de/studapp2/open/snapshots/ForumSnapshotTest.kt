@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import de.studapp2.open.ForumHomeWidget
 import de.studapp2.open.ForumOverviewCardHost
+import de.studapp2.open.core.domain.ContentReport
 import de.studapp2.open.core.domain.forum.ForumDiscussion
 import de.studapp2.open.core.domain.forum.ForumPosting
 import de.studapp2.open.core.domain.forum.ForumQuote
@@ -129,7 +130,7 @@ class ForumSnapshotTest {
                 canReply = true,
                 content = ForumThreadContent.Postings(postings(), empty = null),
                 quote = ForumQuote("p1", "Kim Beispiel", "Hat jemand Aufgabe 2b verstanden?"),
-                reportAddress = "support@uni.example",
+                reportTo = ContentReport.Recipient("support@uni.example"),
             ),
             draft = "Danke, das hat geholfen!",
             actions = ForumThreadActions(),

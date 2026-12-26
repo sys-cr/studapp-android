@@ -79,7 +79,7 @@ class ForumThreadViewModelTest {
 
         assertEquals(listOf(false, true), items().map { it.isOwn })
         assertEquals(listOf(true, false), items().map { it.canHide })
-        assertEquals(AppAttribution.SUPPORT_EMAIL, viewModel.state.value.reportAddress)
+        assertEquals(AppAttribution.SUPPORT_EMAIL, viewModel.state.value.reportTo?.address)
         assertTrue(viewModel.state.value.canReply)
         viewModel.hideAuthor(items().last().posting)
         coVerify(exactly = 0) { hiddenAuthors.hide(any()) }
@@ -285,7 +285,7 @@ class ForumThreadViewModelTest {
             every { supportEmail } returns "hilfe@uni.example"
         }
         viewModel.load()
-        assertEquals("hilfe@uni.example", viewModel.state.value.reportAddress)
+        assertEquals("hilfe@uni.example", viewModel.state.value.reportTo?.address)
     }
 
     @Test

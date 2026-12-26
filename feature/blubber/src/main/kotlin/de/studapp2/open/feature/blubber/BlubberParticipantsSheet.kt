@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +68,7 @@ internal fun BlubberParticipantsSheet(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val candidates by viewModel.candidates.collectAsStateWithLifecycle()
     var searchText by rememberSaveable { mutableStateOf("") }
-    var confirmLeave by remember { mutableStateOf(false) }
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(threadId) { viewModel.load() }
     LaunchedEffect(state.left) { if (state.left) onLeft() }
@@ -91,6 +90,14 @@ internal fun BlubberParticipantsSheet(
                 modifier = Modifier.padding(horizontal = Spacing.s),
             )
             BlubberFormSection(header = stringResource(R.string.blubber_participants_header)) {
+                if (state.loadFailed && state.people.isEmpty()) {
+                    StudAppListRow(
+                        title = stringResource(R.string.blubber_participants_load_failed),
+                        subtitle = stringResource(R.string.blubber_retry),
+                        isNavigable = false,
+                        onClick = viewModel::load,
+                    )
+                }
                 state.people.forEachIndexed { index, person ->
                     if (index > 0) BlubberFormDivider()
                     StudAppListRow(

@@ -71,6 +71,7 @@
     <string name="blubber_bubble_failed">Not sent</string>
     <string name="blubber_bubble_retry">Send again</string>
     <string name="blubber_bubble_discard">Discard</string>
+    <string name="blubber_bubble_menu">More actions</string>
     <string name="blubber_bubble_copy">Copy text</string>
     <string name="blubber_bubble_edit">Edit</string>
     <string name="blubber_bubble_delete">Delete</string>
@@ -98,6 +99,7 @@
     <string name="blubber_participants_leave_confirm">Leave</string>
     <string name="blubber_participants_leave_footer">You cannot remove other people; Stud.IP does not allow it.</string>
     <string name="blubber_participants_failed">That did not work</string>
+    <string name="blubber_participants_load_failed">Participants could not be loaded</string>
 
 
     <plurals name="blubber_unread_a11y">

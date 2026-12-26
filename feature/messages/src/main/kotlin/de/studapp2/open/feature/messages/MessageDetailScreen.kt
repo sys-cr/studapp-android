@@ -36,12 +36,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -64,8 +64,8 @@ import de.studapp2.open.ui.components.StudAppPageBackground
 import de.studapp2.open.ui.components.StudAppRelativeTimestamp
 import de.studapp2.open.ui.components.StudAppRichText
 import de.studapp2.open.ui.components.bottomBarInset
+import de.studapp2.open.ui.components.contentReporter
 import de.studapp2.open.ui.components.htmlToPlainText
-import de.studapp2.open.ui.components.launchContentReport
 import de.studapp2.open.ui.theme.Spacing
 import de.studapp2.open.ui.theme.studAppColors
 
@@ -93,9 +93,10 @@ fun MessageDetailScreen(
     modifier: Modifier = Modifier,
     onCompose: ((ComposePrefill) -> Unit)? = null,
 ) {
-    val message by viewModel.messageFlow(messageId).collectAsStateWithLifecycle(initialValue = null)
-    val reportAddress by viewModel.reportAddress.collectAsStateWithLifecycle()
-    var confirmHide by remember(messageId) { mutableStateOf(false) }
+    val message by remember(viewModel, messageId) { viewModel.messageFlow(messageId) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val reportTo by viewModel.reportTo.collectAsStateWithLifecycle()
+    var confirmHide by rememberSaveable(messageId) { mutableStateOf(false) }
     var body by remember(messageId) { mutableStateOf<MessageBodyState>(MessageBodyState.Loading) }
     LaunchedEffect(messageId) { viewModel.markRead(messageId) }
     var attempt by remember(messageId) { mutableIntStateOf(0) }
@@ -104,7 +105,7 @@ fun MessageDetailScreen(
         body = viewModel.fetchBody(messageId)?.let { MessageBodyState.Loaded(it) } ?: MessageBodyState.Failed
     }
 
-    val context = LocalContext.current
+    val report = contentReporter(reportTo)
     val shown = message
     if (confirmHide && shown != null) {
         StudAppHidePersonDialog(
@@ -125,25 +126,26 @@ fun MessageDetailScreen(
         body = body,
         actions = MessageDetailActions(
             onBack = onBack,
-            onReply = onCompose?.let { compose -> { m -> compose(ComposePrefill.reply(m)) } },
+            onReply = replyAction(moderate, onCompose),
             onForward = forwardAction(body, onCompose),
             onRetryBody = { attempt++ },
-            onReport = reportAction(moderate, reportAddress) { address, m ->
-                val item = ContentReport.Item(ContentReport.Kind.MESSAGE, m.id, null, m.mkdate)
-                launchContentReport(context = context, address = address, item = item)
-            },
+            onReport = reportAction(moderate && reportTo != null, report),
             onHideSender = if (moderate) ({ _ -> confirmHide = true }) else null,
         ),
         modifier = modifier,
     )
 }
 
-/** "Report" only for someone else's message and with a known report address. */
-private fun reportAction(
-    moderate: Boolean,
-    address: String?,
-    report: (String, Message) -> Unit,
-): ((Message) -> Unit)? = if (moderate && address != null) ({ m -> report(address, m) }) else null
+/** "Reply" only to someone else's message; the user's own would come back to them. */
+private fun replyAction(fromSomeoneElse: Boolean, onCompose: ((ComposePrefill) -> Unit)?): ((Message) -> Unit)? {
+    if (onCompose == null || !fromSomeoneElse) return null
+    return { message -> onCompose(ComposePrefill.reply(message)) }
+}
+
+private fun reportAction(possible: Boolean, report: (ContentReport.Item) -> Unit): ((Message) -> Unit)? {
+    if (!possible) return null
+    return { message -> report(ContentReport.Item(ContentReport.Kind.MESSAGE, message.id, null, message.mkdate)) }
+}
 
 /** "Forward" only once the text is there: a forward without it would send an empty message. */
 private fun forwardAction(body: MessageBodyState, onCompose: ((ComposePrefill) -> Unit)?): ((Message) -> Unit)? {

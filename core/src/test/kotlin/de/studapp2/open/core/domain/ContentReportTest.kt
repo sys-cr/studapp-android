@@ -68,19 +68,38 @@ class ContentReportTest {
     }
 
     @Test
-    fun `without a usable institution address reports go to the app's support`() {
-        assertEquals("support@uni.example", ContentReport.recipient("support@uni.example"))
-        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient(null))
-        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient("  "))
+    fun `without a usable institution address reports go to the app's support, which learns the site`() {
+        val fallback = ContentReport.Recipient(AppAttribution.SUPPORT_EMAIL, "Uni Muster (studip.uni.example)")
+
+        assertEquals(ContentReport.Recipient("support@uni.example"), recipientFor("support@uni.example"))
+        assertEquals(fallback, recipientFor(null))
+        assertEquals(fallback, recipientFor("  "))
         // An address that tries to add header fields is not used, and not passed on either.
-        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient("support@uni.example?bcc=x@evil.example"))
-        assertEquals(AppAttribution.SUPPORT_EMAIL, ContentReport.recipient("a@uni.example\nBcc: x@evil.example"))
+        assertEquals(fallback, recipientFor("support@uni.example?bcc=x@evil.example"))
+        assertEquals(fallback, recipientFor("a@uni.example\nBcc: x@evil.example"))
+        assertEquals(ContentReport.Recipient(AppAttribution.SUPPORT_EMAIL), ContentReport.recipient(null))
     }
+
+    private fun recipientFor(supportEmail: String?) = ContentReport.recipient(
+        Organization(
+            id = "studip.uni.example",
+            displayName = "Uni Muster",
+            shortTitle = "Muster",
+            host = "studip.uni.example",
+            oauth2AuthorizeUrl = "",
+            oauth2TokenUrl = "",
+            oauth2ClientId = "",
+            oauth2RedirectUri = "",
+            iconUrl = null,
+            webHomeUrl = null,
+            supportEmail = supportEmail,
+        ),
+    )
 
     @Test
     fun `the fallback draft carries only the reference, no content and no names`() {
         val reference = ContentReport.reference(ContentReport.Item(ContentReport.Kind.MESSAGE, "m1", null, 0))
-        val uri = ContentReport.mailtoUri(ContentReport.recipient(null), "Meldung", reference)
+        val uri = ContentReport.mailtoUri(ContentReport.recipient(null).address, "Meldung", reference)
 
         assertEquals(
             "mailto:support@studapp2.de?subject=Meldung" +

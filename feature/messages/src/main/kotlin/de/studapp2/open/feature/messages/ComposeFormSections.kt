@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -152,32 +153,28 @@ private fun SuggestionRow(user: UserProfile, onClick: () -> Unit) {
     }
 }
 
-/** Capsule with the name and a remove cross (the cross keeps a full touch target). */
+/** Capsule with the name and a remove cross; the cross's touch target reaches beyond the capsule. */
 @Composable
 private fun RecipientChip(user: UserProfile, onRemove: () -> Unit) {
     val colors = studAppColors()
-    Row(
-        modifier = Modifier
-            .background(colors.accent.copy(alpha = CHIP_ALPHA), CircleShape)
-            .padding(start = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            user.fullName,
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        val removeLabel = stringResource(R.string.compose_recipient_clear)
-        Box(
+    val removeLabel = stringResource(R.string.compose_recipient_clear, user.fullName)
+    Box(contentAlignment = Alignment.CenterEnd) {
+        Row(
             modifier = Modifier
-                .size(CHIP_REMOVE_TARGET)
-                .clickable(role = Role.Button, onClick = onRemove)
-                .semantics { contentDescription = removeLabel },
-            contentAlignment = Alignment.Center,
+                .heightIn(min = CHIP_HEIGHT)
+                .background(colors.accent.copy(alpha = CHIP_ALPHA), CircleShape)
+                .padding(horizontal = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
+            Text(
+                user.fullName,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
             Icon(
                 Icons.Filled.Close,
                 contentDescription = null,
@@ -185,14 +182,20 @@ private fun RecipientChip(user: UserProfile, onRemove: () -> Unit) {
                 modifier = Modifier.size(14.dp),
             )
         }
+        Box(
+            Modifier
+                .size(HitTarget.minimum)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onRemove)
+                .semantics { contentDescription = removeLabel },
+        )
     }
 }
 
 /** Brand tint of a recipient chip (iOS: brand at 10 %). */
 private const val CHIP_ALPHA = 0.10f
 
-/** Touch target of the chip's remove cross; the chip stays compact around it. */
-private val CHIP_REMOVE_TARGET = 36.dp
+private val CHIP_HEIGHT = 36.dp
 
 /** "Betreff": one line, placeholder "Worum geht es?". */
 @Composable

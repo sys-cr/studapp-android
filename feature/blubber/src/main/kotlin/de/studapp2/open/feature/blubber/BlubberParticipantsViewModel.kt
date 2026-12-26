@@ -23,12 +23,14 @@ import kotlinx.coroutines.launch
  *
  * @property people Everyone in the chat, by name.
  * @property currentUserId Who is reading, so their own entry is marked; empty while unknown, and then nobody can leave.
+ * @property loadFailed Whether the participants could not be read.
  * @property failed Whether the last change was refused.
  * @property left Whether the user has left the chat.
  */
 data class BlubberParticipantsUiState(
     val people: List<UserProfile> = emptyList(),
     val currentUserId: String = "",
+    val loadFailed: Boolean = false,
     val failed: Boolean = false,
     val left: Boolean = false,
 )
@@ -60,7 +62,7 @@ class BlubberParticipantsViewModel(
             val me = userRepository.readerId(orgId).orEmpty()
             val people = suspendCatching { conversationService.participants(threadId, orgId) }
                 .getOrNull()
-            _state.update { it.copy(people = people ?: it.people, currentUserId = me) }
+            _state.update { it.copy(people = people ?: it.people, currentUserId = me, loadFailed = people == null) }
         }
     }
 
