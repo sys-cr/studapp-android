@@ -16,7 +16,7 @@
     <string name="settings_switch_org">Hochschule wechseln</string>
     <string name="settings_logout">Abmelden</string>
     <string name="settings_switch_org_dialog_title">Hochschule wechseln?</string>
-    <string name="settings_switch_org_dialog_body">Du kehrst zur Auswahl der Hochschule zurück und wirst von der aktuellen Hochschule abgemeldet.</string>
+    <string name="settings_switch_org_dialog_body">Du kehrst zur Auswahl der Hochschule zurück und wirst von der aktuellen Hochschule abgemeldet. Alle lokalen Daten dieser Hochschule werden gelöscht.</string>
     <string name="settings_switch_org_dialog_confirm">Wechseln</string>
     <string name="settings_logout_dialog_title">Abmelden?</string>
     <string name="settings_logout_dialog_body">Du wirst abgemeldet und alle lokalen Daten dieser Hochschule werden gelöscht.</string>

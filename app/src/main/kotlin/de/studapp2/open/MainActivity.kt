@@ -153,7 +153,7 @@ private fun TeardownOutcomeDialog(outcome: TeardownOutcome, onDismiss: () -> Uni
         text = {
             Text(
                 if (failed) {
-                    stringResource(R.string.teardown_incomplete_body, outcome.failedSteps.joinToString(", "))
+                    stringResource(R.string.teardown_incomplete_body)
                 } else {
                     stringResource(R.string.teardown_done_body)
                 },
@@ -162,6 +162,11 @@ private fun TeardownOutcomeDialog(outcome: TeardownOutcome, onDismiss: () -> Uni
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.teardown_ok)) } },
     )
 }
+
+/** What to add to the reason when a step of the wipe failed. Which one is in the log; the names mean nothing here. */
+@Composable
+private fun incompleteNote(outcome: TeardownOutcome): String =
+    if (outcome.failedSteps.isEmpty()) "" else "\n\n" + stringResource(R.string.teardown_incomplete_body)
 
 /** Session ends the site caused by refusing the app; each has its own message. */
 private val ACCESS_REFUSALS = setOf(
@@ -182,12 +187,7 @@ private fun DeviceRemovedDialog(outcome: TeardownOutcome, onDismiss: () -> Unit)
         title = { Text(stringResource(R.string.device_removed_title)) },
         text = {
             val body = stringResource(R.string.device_removed_body, outcome.siteId.orEmpty())
-            val incomplete = if (outcome.failedSteps.isEmpty()) {
-                ""
-            } else {
-                "\n\n" + stringResource(R.string.teardown_incomplete_body, outcome.failedSteps.joinToString(", "))
-            }
-            Text(body + incomplete)
+            Text(body + incompleteNote(outcome))
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.teardown_ok)) } },
     )
@@ -212,12 +212,7 @@ private fun AccessRefusedDialog(outcome: TeardownOutcome, onDismiss: () -> Unit)
         title = { Text(stringResource(title)) },
         text = {
             val body = stringResource(bodyRes, outcome.siteId.orEmpty())
-            val incomplete = if (outcome.failedSteps.isEmpty()) {
-                ""
-            } else {
-                "\n\n" + stringResource(R.string.teardown_incomplete_body, outcome.failedSteps.joinToString(", "))
-            }
-            Text(body + incomplete)
+            Text(body + incompleteNote(outcome))
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.teardown_ok)) } },
     )

@@ -72,6 +72,7 @@ import de.studapp2.open.core.domain.MensaProvider
 import de.studapp2.open.core.domain.MensaProviderKind
 import de.studapp2.open.core.domain.mensa.Meal
 import de.studapp2.open.core.repository.AppPreferences
+import de.studapp2.open.core.util.suspendCatching
 import de.studapp2.open.ui.components.SectionHeadingGap
 import de.studapp2.open.ui.components.StudAppRimSurface
 import de.studapp2.open.ui.components.StudAppSectionHeading
@@ -141,12 +142,17 @@ private fun MensaCarousel(canteenIds: List<Int>, orgId: String, onOpenUrl: (Stri
 
     val currentCanteenId = canteenIds.getOrNull(pagerState.currentPage) ?: canteenIds.first()
 
+    val isFavorite = favorite == currentCanteenId
     MensaTile(
         data = MensaTileData(canteenIds, names, menus, staleSince, today),
         pagerState = pagerState,
-        isFavorite = favorite == currentCanteenId,
+        isFavorite = isFavorite,
         actions = MensaTileActions(
-            onToggleFavorite = { scope.launch { prefs.setFavoriteMensaId(orgId, currentCanteenId) } },
+            onToggleFavorite = {
+                scope.launch {
+                    suspendCatching { prefs.setFavoriteMensaId(orgId, currentCanteenId.takeUnless { isFavorite }) }
+                }
+            },
             onShowWeek = {
                 mensa.startWeek()
                 showWeek = true
@@ -271,7 +277,9 @@ private fun MensaHeader(
         IconButton(onClick = onToggleFavorite) {
             Icon(
                 if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                contentDescription = stringResource(R.string.home_mensa_favorite),
+                contentDescription = stringResource(
+                    if (isFavorite) R.string.home_mensa_favorite_remove else R.string.home_mensa_favorite,
+                ),
                 tint = if (isFavorite) colors.warning else colors.onSurfaceVariant,
             )
         }

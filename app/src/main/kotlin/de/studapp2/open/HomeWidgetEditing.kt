@@ -87,6 +87,7 @@ internal fun HomeWidgetAddSheet(
     config: List<HomeWidgetSetting>,
     mensaAvailable: Boolean,
     forumAvailable: Boolean,
+    blubberAvailable: Boolean,
     onPersist: (List<HomeWidgetSetting>) -> Unit,
     onBlubberRemoved: () -> Unit,
     onDismiss: () -> Unit,
@@ -110,7 +111,8 @@ internal fun HomeWidgetAddSheet(
             arrangement.none { it.key == WIDGET_BLUBBER && it.visible }
         if (removesBlubber) unconfirmed = arrangement else onPersist(arrangement)
     }
-    val offered = DEFAULT_HOME_WIDGETS.homeWidgetCatalog(mensaAvailable, forumAvailable).map { it.key }
+    val offered = DEFAULT_HOME_WIDGETS.homeWidgetCatalog(mensaAvailable, forumAvailable, blubberAvailable)
+        .map { it.key }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         Column(
             Modifier

@@ -104,7 +104,7 @@ class InMemoryAppPreferences(
     }
 
     override fun favoriteMensaId(orgId: String): Flow<Int?> = flowOf(null)
-    override suspend fun setFavoriteMensaId(orgId: String, canteenId: Int) = Unit
+    override suspend fun setFavoriteMensaId(orgId: String, canteenId: Int?) = Unit
 
     override fun icalKey(orgId: String): Flow<String?> = flowOf(null)
     override suspend fun setIcalKey(orgId: String, key: String) = Unit

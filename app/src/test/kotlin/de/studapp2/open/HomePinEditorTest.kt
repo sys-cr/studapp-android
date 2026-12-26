@@ -14,6 +14,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -112,6 +113,36 @@ class HomePinEditorTest {
         assertEquals(listOf("lecture"), vm.pinCandidates.value.courses.map { it.id })
         assertEquals(listOf("goneCourse"), pins.value)
         collector.cancel()
+    }
+
+    @Test
+    fun `two switches in quick succession both hold`() = runTest(dispatcher) {
+        val pins = MutableStateFlow(emptyList<String>())
+        val prefs = mockk<AppPreferences>(relaxed = true) {
+            every { pinnedCourseIds } returns pins
+            coEvery { setPinnedCourseIds(any()) } coAnswers {
+                delay(10)
+                pins.value = firstArg()
+            }
+        }
+        val vm = HomeViewModel(
+            orgId = ORG,
+            eventRepository = mockk(relaxed = true),
+            announcementRepository = mockk(relaxed = true),
+            courseRepository = mockk(relaxed = true),
+            semesterRepository = mockk(relaxed = true),
+            appPreferences = prefs,
+            messageRepository = mockk(relaxed = true),
+            fileRepository = mockk(relaxed = true),
+            userRepository = mockk(relaxed = true),
+            organizationRepository = mockk(relaxed = true),
+        )
+
+        vm.pin("a")
+        vm.pin("b")
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "b"), pins.value)
     }
 
     @Test

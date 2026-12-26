@@ -39,13 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.text.HtmlCompat
 import de.studapp2.open.core.domain.Announcement
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.Event
 import de.studapp2.open.core.domain.FileRef
 import de.studapp2.open.core.domain.Message
-import de.studapp2.open.core.domain.StudIpBody
 import de.studapp2.open.core.domain.splitNextSession
 import de.studapp2.open.ui.components.LocalNowMillis
 import de.studapp2.open.ui.components.StudAppBlock
@@ -107,12 +105,10 @@ internal fun MessagesHomeWidget(
         val openLabel = stringResource(UiR.string.ui_a11y_open)
         Column {
             messages.forEachIndexed { index, message ->
-                val preview = remember(message.body) { message.body.plainPreview() }
                 DotRow(
                     title = message.subject,
                     titleLines = 1,
                     epochSeconds = message.mkdate,
-                    detail = preview.takeIf { it.isNotEmpty() },
                     modifier = Modifier
                         .heightIn(min = HitTarget.minimum)
                         .clickable(onClickLabel = openLabel, role = Role.Button) { onOpenMessage(message.id) }
@@ -351,18 +347,6 @@ private fun HomeFileTile(mimeType: String) {
         Icon(glyph, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
     }
 }
-
-/** The message body as one line of plain text for the preview. */
-private fun String.plainPreview(): String {
-    val text = if (StudIpBody.isHtml(this)) {
-        HtmlCompat.fromHtml(this, HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
-    } else {
-        this
-    }
-    return text.replace(WHITESPACE, " ").trim()
-}
-
-private val WHITESPACE = Regex("\\s+")
 
 /** iOS caption size. */
 private val CAPTION = 12.sp

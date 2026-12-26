@@ -7,6 +7,7 @@ package de.studapp2.open.snapshots
 import android.app.Application
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import de.studapp2.open.HelpOverviewScreen
+import de.studapp2.open.siteWithFeatures
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +22,6 @@ class HelpOverviewSnapshotTest {
 
     @Test
     fun helpOverview() = snapshotMatrix("help_overview") {
-        HelpOverviewScreen(onBack = {})
+        HelpOverviewScreen(siteWithFeatures("blubber"), onBack = {})
     }
 }

@@ -64,6 +64,7 @@
     <string name="home_mensa_no_plan">No menu for today</string>
     <string name="home_mensa_error">Menu unavailable</string>
     <string name="home_mensa_favorite">Set as favourite</string>
+    <string name="home_mensa_favorite_remove">Remove as favourite</string>
     <string name="home_mensa_price_students">Students</string>
     <string name="home_mensa_price_employees">Staff</string>
     <string name="home_mensa_price_pupils">Pupils</string>
@@ -257,8 +258,9 @@
     <string name="teardown_done_title">Local data deleted</string>
     <string name="teardown_done_body">All data of this university on this device has been deleted. Files saved to Downloads and your browser’s sign-in stay until you remove them yourself.</string>
     <string name="teardown_incomplete_title">Not everything was deleted</string>
-    <string name="teardown_incomplete_body">Some steps failed (%1$s). Parts of the session may still be on the device. Try again, or clear the app data in the system settings.</string>
+    <string name="teardown_incomplete_body">Some data could not be deleted. Parts of the session may still be on the device. Try again, or clear the app data in the system settings.</string>
     <string name="teardown_ok">OK</string>
+    <string name="browser_unavailable">No browser could be opened.</string>
     <string name="device_removed_title">Device was removed</string>
     <string name="device_removed_body">The connection to %1$s has ended: the device was removed in Stud.IP, or the sign-in was revoked or has run out. The data of this university on this device has been deleted. Connect the app again to continue.</string>
     <string name="access_blocked_title">Access blocked</string>

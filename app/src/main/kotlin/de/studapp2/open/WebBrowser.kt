@@ -9,6 +9,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Opens [url] in the user's system-default browser – whichever browser that is.
@@ -24,9 +31,14 @@ import android.net.Uri
  * The bearer/API token never leaves the Keystore and never touches the URL: this
  * carries over only whatever web session the browser itself already holds.
  *
- * @return true if a browser was launched.
+ * Without a browser, or with one the device's administrator blocks, a short
+ * message says so.
  */
-fun Context.openInDefaultBrowser(url: String): Boolean {
+fun Context.openInDefaultBrowser(url: String) {
+    if (!startBrowser(url)) Toast.makeText(this, R.string.browser_unavailable, Toast.LENGTH_LONG).show()
+}
+
+private fun Context.startBrowser(url: String): Boolean {
     val uri = Uri.parse(url)
     if (uri.scheme?.lowercase() !in setOf("http", "https")) return false
 
@@ -44,6 +56,28 @@ private fun Context.tryStart(intent: Intent): Boolean = try {
     true
 } catch (ignored: ActivityNotFoundException) {
     false
+} catch (ignored: SecurityException) {
+    false
+}
+
+/**
+ * Runs one task at a time for a screen: while one is under way, a further tap
+ * starts none. A one-time ticket for the website is requested once, and one
+ * tab opens.
+ */
+internal class SingleTask(private val scope: CoroutineScope) {
+    private var running: Job? = null
+
+    fun launch(task: suspend () -> Unit) {
+        if (running?.isActive == true) return
+        running = scope.launch { task() }
+    }
+}
+
+@Composable
+internal fun rememberSingleTask(): SingleTask {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { SingleTask(scope) }
 }
 
 /**

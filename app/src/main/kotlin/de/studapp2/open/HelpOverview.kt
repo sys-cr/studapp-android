@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import de.studapp2.open.core.domain.CourseCatalogueCapability
+import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.blubber.BlubberCapability
 import de.studapp2.open.feature.settings.SettingsNavBar
 import de.studapp2.open.ui.components.StudAppHelpSheet
 import de.studapp2.open.ui.components.StudAppIconTile
@@ -66,8 +70,11 @@ import de.studapp2.open.ui.R as UiR
 /** One in-app help topic: the same title and text its screen's help sheet shows. */
 private data class HelpTopic(val id: String, val title: Int, val body: Int, val icon: ImageVector)
 
-/** In the order a newcomer meets the screens, as on iOS. */
-private val HELP_TOPICS = listOf(
+/**
+ * In the order a newcomer meets the screens, as on iOS; only what the site
+ * offers, and with the text the screen itself shows there.
+ */
+private fun helpTopics(organization: Organization?): List<HelpTopic> = listOfNotNull(
     HelpTopic("home", R.string.home_help_title, R.string.home_help_body, Icons.Outlined.GridView),
     HelpTopic(
         "events",
@@ -82,7 +89,12 @@ private val HELP_TOPICS = listOf(
         MessagesR.string.messages_help_body,
         Icons.Outlined.Email,
     ),
-    HelpTopic("courses", R.string.courses_help_title, R.string.courses_help_body, Icons.Outlined.School),
+    HelpTopic(
+        "courses",
+        R.string.courses_help_title,
+        coursesHelpBody(CourseCatalogueCapability.isAvailable(organization)),
+        Icons.Outlined.School,
+    ),
     HelpTopic(
         "course_detail",
         R.string.course_detail_help_title,
@@ -95,17 +107,24 @@ private val HELP_TOPICS = listOf(
         AnnouncementsR.string.announcements_help_body,
         Icons.Outlined.Campaign,
     ),
-    HelpTopic("chat", BlubberR.string.blubber_help_title, BlubberR.string.blubber_help_body, Icons.Outlined.Forum),
+    HelpTopic("chat", BlubberR.string.blubber_help_title, BlubberR.string.blubber_help_body, Icons.Outlined.Forum)
+        .takeIf { organization != null && BlubberCapability.isEnabled(organization) },
     HelpTopic("profile", R.string.profile_help_title, R.string.profile_help_body, Icons.Outlined.AccountCircle),
 )
 
 /** The topics as (id, title, text) in the order the overview lists them; for tests. */
-internal fun helpTopicTexts(): List<Triple<String, Int, Int>> = HELP_TOPICS.map { Triple(it.id, it.title, it.body) }
+internal fun helpTopicTexts(organization: Organization?): List<Triple<String, Int, Int>> =
+    helpTopics(organization).map { Triple(it.id, it.title, it.body) }
+
+/** The help of the courses tab, with or without its directory. */
+internal fun coursesHelpBody(catalogueAvailable: Boolean): Int =
+    if (catalogueAvailable) R.string.courses_help_body else R.string.courses_help_body_mine_only
 
 /** Every in-app help topic in one list, reached from the settings' quick access. */
 @Composable
-internal fun HelpOverviewScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HelpOverviewScreen(organization: Organization?, onBack: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(onBack = onBack)
+    val topics = remember(organization) { helpTopics(organization) }
     val colors = studAppColors()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     StudAppPageBackground(modifier) {
@@ -114,7 +133,7 @@ internal fun HelpOverviewScreen(onBack: () -> Unit, modifier: Modifier = Modifie
             StudAppRimSurface(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m).fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs)) {
                     val openLabel = stringResource(UiR.string.ui_a11y_open)
-                    HELP_TOPICS.forEachIndexed { index, topic ->
+                    topics.forEachIndexed { index, topic ->
                         if (index > 0) {
                             HorizontalDivider(Modifier.padding(vertical = Spacing.xxs), 0.5.dp, colors.separator)
                         }
@@ -144,10 +163,10 @@ internal fun HelpOverviewScreen(onBack: () -> Unit, modifier: Modifier = Modifie
                     }
                 }
             }
-            Spacer(Modifier.width(Spacing.xl))
+            Spacer(Modifier.height(Spacing.xl))
         }
     }
-    HELP_TOPICS.firstOrNull { it.id == selected }?.let { topic ->
+    topics.firstOrNull { it.id == selected }?.let { topic ->
         StudAppHelpSheet(
             title = stringResource(topic.title),
             body = stringResource(topic.body),

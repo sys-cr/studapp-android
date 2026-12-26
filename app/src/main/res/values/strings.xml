@@ -68,6 +68,7 @@
     <string name="home_mensa_no_plan">Kein Speiseplan für heute</string>
     <string name="home_mensa_error">Speiseplan nicht verfügbar</string>
     <string name="home_mensa_favorite">Als Favorit festlegen</string>
+    <string name="home_mensa_favorite_remove">Favorit entfernen</string>
     <string name="home_mensa_price_students">Studis</string>
     <string name="home_mensa_price_employees">Bedienstete</string>
     <string name="home_mensa_price_pupils">Schüler</string>
@@ -261,8 +262,9 @@
     <string name="teardown_done_title">Lokale Daten gelöscht</string>
     <string name="teardown_done_body">Alle Daten dieser Hochschule auf diesem Gerät sind gelöscht. Gespeicherte Downloads im Ordner „Downloads“ und die Anmeldung im Browser bleiben, bis du sie selbst entfernst.</string>
     <string name="teardown_incomplete_title">Nicht alles gelöscht</string>
-    <string name="teardown_incomplete_body">Einige Schritte sind fehlgeschlagen (%1$s). Reste der Sitzung können noch auf dem Gerät sein. Versuche es erneut oder lösche die App-Daten in den Systemeinstellungen.</string>
+    <string name="teardown_incomplete_body">Einige Daten ließen sich nicht löschen. Reste der Sitzung können noch auf dem Gerät sein. Versuche es erneut oder lösche die App-Daten in den Systemeinstellungen.</string>
     <string name="teardown_ok">OK</string>
+    <string name="browser_unavailable">Es ließ sich kein Browser öffnen.</string>
     <string name="device_removed_title">Gerät wurde entfernt</string>
     <string name="device_removed_body">Die Verbindung zu %1$s wurde beendet: Das Gerät wurde in Stud.IP entfernt, oder die Anmeldung wurde widerrufen oder ist abgelaufen. Die Daten dieser Hochschule auf diesem Gerät sind gelöscht. Verbinde die App erneut, um weiterzumachen.</string>
     <string name="access_blocked_title">Zugang gesperrt</string>

@@ -9,6 +9,7 @@ import de.studapp2.open.core.domain.MENSA_FEATURE
 import de.studapp2.open.core.domain.MensaProvider
 import de.studapp2.open.core.domain.MensaProviderKind
 import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.blubber.BlubberCapability
 import de.studapp2.open.core.domain.enabledMensaProvider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -42,6 +43,7 @@ class HomeWidgetCatalogTest {
         config.homeWidgetCatalog(
             mensaAvailable = org.enabledMensaProvider != null,
             forumAvailable = isForumOverviewAvailable(org),
+            blubberAvailable = BlubberCapability.isEnabled(org),
         ).map { it.key }
 
     @Test
@@ -82,7 +84,13 @@ class HomeWidgetCatalogTest {
     @Test
     fun `other widgets are unaffected by the gate`() {
         val keys = catalogKeys(site(emptySet(), null))
-        assertEquals(DEFAULT_HOME_WIDGETS.map { it.key }.filter { it != "mensa" && it != "forum" }, keys)
+        assertEquals(DEFAULT_HOME_WIDGETS.map { it.key }.filter { it !in setOf("mensa", "forum", "blubber") }, keys)
+    }
+
+    @Test
+    fun `the chats are offered only where the site has Blubber`() {
+        assertFalse("blubber" in catalogKeys(site(setOf("courses"), null)))
+        assertTrue("blubber" in catalogKeys(site(setOf("blubber"), null)))
     }
 
     @Test

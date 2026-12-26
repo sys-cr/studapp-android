@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Aggregated home-cover state – the top items for each widget. */
 data class HomeUiState(
@@ -249,20 +251,24 @@ class HomeViewModel(
     }
 
     /** Pins a course (keeps insertion order, de-duplicates). */
-    fun pin(courseId: String) {
+    fun pin(courseId: String) = changePins { ids -> if (courseId in ids) ids else ids + courseId }
+
+    /** Removes a pinned course (lecturer quick-access edit mode). */
+    fun unpin(courseId: String) = changePins { ids -> ids - courseId }
+
+    /** One change after the other: each starts from the list the one before it stored. */
+    private fun changePins(change: (List<String>) -> List<String>) {
         viewModelScope.launch {
-            val ids = appPreferences.pinnedCourseIds.first()
-            if (courseId !in ids) appPreferences.setPinnedCourseIds(ids + courseId)
+            suspendCatching {
+                pinChanges.withLock {
+                    val ids = appPreferences.pinnedCourseIds.first()
+                    appPreferences.setPinnedCourseIds(change(ids))
+                }
+            }
         }
     }
 
-    /** Removes a pinned course (lecturer quick-access edit mode). */
-    fun unpin(courseId: String) {
-        viewModelScope.launch {
-            val ids = appPreferences.pinnedCourseIds.first()
-            appPreferences.setPinnedCourseIds(ids - courseId)
-        }
-    }
+    private val pinChanges = Mutex()
 
     /** Pull-to-refresh: re-pulls events, news and the inbox, and the files while there are none. */
     fun refresh() {
