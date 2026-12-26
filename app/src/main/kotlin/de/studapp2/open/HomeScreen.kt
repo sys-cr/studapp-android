@@ -43,9 +43,6 @@ import de.studapp2.open.core.domain.HomeWidgetSetting
 import de.studapp2.open.core.domain.SessionState
 import de.studapp2.open.core.domain.mergedWithDefaults
 import de.studapp2.open.core.repository.AppPreferences
-import de.studapp2.open.core.repository.BlubberCommentRepository
-import de.studapp2.open.core.repository.BlubberOutboxRepository
-import de.studapp2.open.core.repository.BlubberThreadRepository
 import de.studapp2.open.feature.courses.CourseQuickAction
 import de.studapp2.open.feature.forum.ForumThreadRef
 import de.studapp2.open.ui.components.StudAppAvatarButton
@@ -100,9 +97,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val persisted by prefs.homeWidgets.collectAsStateWithLifecycle(emptyList())
     val onOpenUrl: (String) -> Unit = { url -> context.openInDefaultBrowser(url) }
-    val blubberThreads: BlubberThreadRepository = org.koin.compose.koinInject()
-    val blubberComments: BlubberCommentRepository = org.koin.compose.koinInject()
-    val blubberOutbox: BlubberOutboxRepository = org.koin.compose.koinInject()
+    val blubberData: LocalBlubberData = org.koin.compose.koinInject()
 
     HomeContent(
         state = HomeContentState(
@@ -131,13 +126,7 @@ fun HomeScreen(
                 onOpenMessage = onOpenMessage,
                 onOpenEvent = onOpenEvent,
             ),
-            onBlubberRemoved = {
-                scope.launch {
-                    blubberOutbox.deleteAll(session.orgId)
-                    blubberComments.deleteAll(session.orgId)
-                    blubberThreads.deleteAll(session.orgId)
-                }
-            },
+            onBlubberRemoved = { scope.launch { blubberData.delete(session.orgId) } },
         ),
         modifier = modifier,
         mensaWidget = {

@@ -13,6 +13,7 @@ import de.studapp2.open.BuildConfig
 import de.studapp2.open.DATABASE_NAME
 import de.studapp2.open.DeviceSurfaces
 import de.studapp2.open.HomeViewModel
+import de.studapp2.open.LocalBlubberData
 import de.studapp2.open.LocalDataRepositories
 import de.studapp2.open.LocalStoreHealth
 import de.studapp2.open.MensaViewModel
@@ -364,6 +365,7 @@ val appModule = module {
         )
     }
     single { BlubberStores(threads = get(), comments = get(), outbox = get()) }
+    single { LocalBlubberData(outbox = get(), drafts = get(), comments = get(), threads = get()) }
     factory { (baseUrl: String, orgId: String) ->
         BlubberSyncService(
             client = get(parameters = { parametersOf(baseUrl, orgId) }),

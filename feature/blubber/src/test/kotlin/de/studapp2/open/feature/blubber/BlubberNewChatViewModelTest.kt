@@ -220,6 +220,20 @@ class BlubberNewChatViewModelTest {
     }
 
     @Test
+    fun `a draft removed with the Blubber tile does not come back into the form`() = runTest {
+        coEvery { conversations.unfinishedChat(ORG) } returns unfinished
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.onClosed()
+        coEvery { conversations.unfinishedChat(ORG) } returns null
+
+        viewModel.onOpened()
+        advanceUntilIdle()
+
+        assertEquals(BlubberNewChatUiState(), viewModel.state.value)
+    }
+
+    @Test
     fun `discarding a chat Stud IP has already asks first`() = runTest {
         coEvery { conversations.unfinishedChat(ORG) } returns unfinished
         val viewModel = viewModel()

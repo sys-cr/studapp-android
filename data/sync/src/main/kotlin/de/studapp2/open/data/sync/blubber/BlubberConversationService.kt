@@ -82,6 +82,8 @@ class BlubberConversationService(
         } catch (_: IOException) {
             // Offline: keep the progress so the next attempt resumes it.
             attempt.incomplete(null)
+        } catch (_: DraftRemovedException) {
+            attempt.incomplete(null)
         }
     }
 
@@ -91,21 +93,33 @@ class BlubberConversationService(
 
         /** Null when the channel could not be read back. */
         suspend fun run(): BlubberThread? {
+            draftRepository.save(orgId, draft)
             val threadId = draft.threadId ?: requestThread() ?: return null
             if (!draft.invited) {
                 invite(draft.participants.map { it.id }, threadId)
                 keep(draft.copy(invited = true))
             }
             if (!draft.sent) sendMessage(threadId)
-            val thread = storeThread(threadId, orgId)
-            if (thread != null) draftRepository.save(orgId, null)
+            val thread = fetchThread(threadId, orgId) ?: return null
+            stopIfRemoved()
+            threadRepository.upsertAll(listOf(thread))
+            draftRepository.save(orgId, null)
             return thread
         }
 
-        /** Notes a step before the next request, which the app may not outlive. */
+        /**
+         * Notes a step before the next request, which the app may not outlive.
+         * A draft removed meanwhile, with the Blubber tile, does not come back,
+         * and the attempt ends there: it neither sends nor stores anything more.
+         */
         private suspend fun keep(progress: BlubberPrivateChatDraft) {
             draft = progress
-            draftRepository.save(orgId, progress)
+            draftRepository.update(orgId, progress)
+            stopIfRemoved()
+        }
+
+        private suspend fun stopIfRemoved() {
+            if (draftRepository.load(orgId) == null) throw DraftRemovedException()
         }
 
         private suspend fun requestThread(): String? {
@@ -246,11 +260,8 @@ class BlubberConversationService(
     ) { resource -> resource.toBlubberComment(orgId, threadId) }
 
     /** Null when the channel was created but could not be read back. */
-    private suspend fun storeThread(threadId: String, orgId: String): BlubberThread? {
-        val thread = client.fetchOne("/blubber-threads/$threadId") { it.toBlubberThread(orgId) } ?: return null
-        threadRepository.upsertAll(listOf(thread))
-        return thread
-    }
+    private suspend fun fetchThread(threadId: String, orgId: String): BlubberThread? =
+        client.fetchOne("/blubber-threads/$threadId") { it.toBlubberThread(orgId) }
 
     private companion object {
         const val PAGE_SIZE = 100
@@ -261,6 +272,9 @@ class BlubberConversationService(
         val REFUSED = (400..499) - REQUEST_TIMEOUT
     }
 }
+
+/** Ends an attempt whose draft was removed while it ran. */
+private class DraftRemovedException : Exception()
 
 /** Whether no connection came about, so the request never went out. A timeout leaves that open. */
 private fun IOException.neverReachedServer(): Boolean = this is UnknownHostException ||

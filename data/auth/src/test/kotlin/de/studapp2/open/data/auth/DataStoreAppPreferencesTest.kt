@@ -60,6 +60,20 @@ class DataStoreAppPreferencesTest {
         assertNull(drafts.load("org"))
     }
 
+    @Test
+    fun `an update changes the unfinished chat but brings no removed one back`() = runTest {
+        val drafts = DataStoreBlubberDraftRepository(context)
+        val draft = BlubberPrivateChatDraft(participants = emptyList(), message = "Hallo")
+        drafts.save("update", draft)
+
+        drafts.update("update", draft.copy(threadId = "t1"))
+        assertEquals("t1", drafts.load("update")?.threadId)
+
+        drafts.save("update", null)
+        drafts.update("update", draft)
+        assertNull(drafts.load("update"))
+    }
+
     private companion object {
         // A Context that only hands out a private files directory, which is
         // all the preferences DataStore asks of it.
