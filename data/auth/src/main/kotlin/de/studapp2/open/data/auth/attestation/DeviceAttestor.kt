@@ -11,17 +11,27 @@ import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.ProviderException
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "DeviceAttestor"
 
 /**
- * Form fields of a proof, in order. [attested] says whether they carry a new
- * key; when the token endpoint does not accept the request, that key goes.
+ * Form fields of a proof, in order. [newKey] names the key they attest, if
+ * any; it counts only once the token endpoint accepted the request
+ * ([DeviceAttestor.keep]).
  */
-data class AttestationFields(val fields: List<Pair<String, String>>, val attested: Boolean) {
+data class AttestationFields(val fields: List<Pair<String, String>>, val newKey: String?) {
     companion object {
-        val NONE = AttestationFields(emptyList(), attested = false)
+        val NONE = AttestationFields(emptyList(), newKey = null)
     }
+}
+
+/** Remembers the name of the key each site knows the app by, together with the site's tokens. */
+interface KnownDeviceKeys {
+    fun deviceKey(orgId: String): String?
+
+    /** `null` forgets the name. */
+    suspend fun saveDeviceKey(orgId: String, alias: String?)
 }
 
 /**
@@ -37,48 +47,62 @@ data class AttestationFields(val fields: List<Pair<String, String>>, val atteste
  * A site without the block gets nothing. When the Keystore fails, the request
  * goes out without a proof and the site decides.
  *
+ * Every attestation makes a key of its own. The key the site knows stays in use
+ * until a sign-in with another one is stored, so neither a failed attempt nor
+ * two at once can take it away.
+ *
  * @param fetchChallenge the request to the site's challenge endpoint; returns the challenge text.
  */
 class DeviceAttestor(
     private val keys: DeviceKeyProvider,
+    private val known: KnownDeviceKeys,
     private val fetchChallenge: suspend (url: String) -> String,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** Keys of requests still under way; a sign-out meanwhile leaves them alone. */
+    private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** The attestation of a pairing or a code exchange. */
     suspend fun attestationFields(orgId: String, attestation: OrganizationAttestation?): AttestationFields {
         attestation ?: return AttestationFields.NONE
         return try {
-            attest(orgId, attestation)
+            val challenge = fetchChallenge(attestation.challengeUrl)
+            decode(challenge)?.let { attest(orgId, challenge, it) } ?: AttestationFields.NONE
         } catch (e: IOException) {
-            skipped(orgId, e)
+            skipped(e)
         } catch (e: GeneralSecurityException) {
-            skipped(orgId, e)
+            skipped(e)
         } catch (e: ProviderException) {
-            skipped(orgId, e)
+            skipped(e)
         } catch (e: IllegalStateException) {
-            skipped(orgId, e)
+            skipped(e)
         }
     }
 
-    private suspend fun attest(orgId: String, attestation: OrganizationAttestation): AttestationFields {
-        val challenge = fetchChallenge(attestation.challengeUrl)
-        val bytes = decode(challenge) ?: return AttestationFields.NONE
-        val chain = keys.createAttested(orgId, bytes)
-        if (chain.isEmpty()) return AttestationFields.NONE
+    /** Null when the Keystore gave no chain; a key that is of no use goes at once. */
+    private fun attest(orgId: String, challenge: String, bytes: ByteArray): AttestationFields? {
+        val alias = keys.newAlias(orgId)
+        pending += alias
+        var chain = emptyList<ByteArray>()
+        try {
+            chain = keys.createAttested(alias, bytes)
+        } finally {
+            if (chain.isEmpty()) drop(alias)
+        }
+        if (chain.isEmpty()) return null
         return AttestationFields(
             listOf(
                 "attestation_format" to FORMAT,
                 "attestation_challenge" to challenge,
                 "attestation" to chain.joinToString(".") { encode(it) },
             ),
-            attested = true,
+            newKey = alias,
         )
     }
 
-    /** No proof this time: no challenge, or the Keystore refused; a half-made key goes. */
-    private fun skipped(orgId: String, e: Exception): AttestationFields {
+    /** No proof this time: no challenge, or the Keystore refused. */
+    private fun skipped(e: Exception): AttestationFields {
         Log.i(TAG, "attestation skipped: ${e::class.simpleName}")
-        keys.delete(orgId)
         return AttestationFields.NONE
     }
 
@@ -90,9 +114,10 @@ class DeviceAttestor(
         attestation: OrganizationAttestation?,
     ): AttestationFields {
         attestation ?: return AttestationFields.NONE
-        if (keys.exists(orgId)) {
+        val key = known.deviceKey(orgId)
+        if (key != null) {
             val time = now() / MILLIS_PER_SECOND
-            val signature = runCatching { keys.sign(orgId, message(clientId, refreshToken, time)) }.getOrNull()
+            val signature = runCatching { keys.sign(key, message(clientId, refreshToken, time)) }.getOrNull()
             if (signature != null) {
                 return AttestationFields(
                     listOf(
@@ -100,22 +125,43 @@ class DeviceAttestor(
                         "device_proof_time" to time.toString(),
                         "device_proof" to encode(signature),
                     ),
-                    attested = false,
+                    newKey = null,
                 )
             }
             Log.i(TAG, "device key unusable, dropped")
-            keys.delete(orgId)
+            known.saveDeviceKey(orgId, null)
+            keys.delete(key)
         }
         return if (attestation.isObserve) attestationFields(orgId, attestation) else AttestationFields.NONE
     }
 
-    /** The token endpoint did not accept the request that carried [fields]: a key attested in them goes. */
-    fun rejected(fields: AttestationFields, orgId: String) {
-        if (fields.attested) keys.delete(orgId)
+    /**
+     * The tokens that came with [key] are stored: from now on it is the one the
+     * site knows, and the one before goes. `null` when they came without a key.
+     */
+    suspend fun keep(orgId: String, key: String?) {
+        val replaced = known.deviceKey(orgId)
+        if (replaced == key) return
+        known.saveDeviceKey(orgId, key)
+        replaced?.let(keys::delete)
     }
 
-    /** Forgets the site's key, at sign-out. */
-    fun forget(orgId: String) = keys.delete(orgId)
+    /** The request that carried [fields] is over: a key attested in them goes unless it was kept. */
+    fun settle(fields: AttestationFields, orgId: String) {
+        val key = fields.newKey ?: return
+        if (known.deviceKey(orgId) == key) pending -= key else drop(key)
+    }
+
+    /** Forgets the site's keys, at sign-out; also those an app quit half-way left behind. */
+    suspend fun forget(orgId: String) {
+        if (known.deviceKey(orgId) != null) known.saveDeviceKey(orgId, null)
+        keys.aliases(orgId).filterNot { it in pending }.forEach(keys::delete)
+    }
+
+    private fun drop(alias: String) {
+        keys.delete(alias)
+        pending -= alias
+    }
 
     companion object {
         const val FORMAT = "android-key"

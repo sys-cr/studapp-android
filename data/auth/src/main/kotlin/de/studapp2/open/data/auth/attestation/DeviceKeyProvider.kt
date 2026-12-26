@@ -12,31 +12,38 @@ import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.util.UUID
 
 /**
- * The device key a site knows the app by, one per site, created in the
- * Android Keystore with the site's challenge (Key Attestation). The private
- * key never leaves the Keystore; the site gets its certificate chain once
- * and a signature at every token refresh.
+ * The keys a site can know the app by, created in the Android Keystore with
+ * the site's challenge (Key Attestation). The private key never leaves the
+ * Keystore; the site gets its certificate chain once and a signature at every
+ * token refresh. Every key has a name of its own, so a new one never replaces
+ * the key the site still knows; [DeviceAttestor] decides which one counts.
  */
 interface DeviceKeyProvider {
-    /** Creates the site's key over [challenge] and returns its chain, the key's certificate first (DER). */
-    fun createAttested(orgId: String, challenge: ByteArray): List<ByteArray>
+    /** A name for a new key of the site. */
+    fun newAlias(orgId: String): String
 
-    /** Signs [message] with SHA256withECDSA; `null` when the site has no usable key. */
-    fun sign(orgId: String, message: ByteArray): ByteArray?
+    /** Creates the key [alias] over [challenge] and returns its chain, the key's certificate first (DER). */
+    fun createAttested(alias: String, challenge: ByteArray): List<ByteArray>
 
-    fun exists(orgId: String): Boolean
+    /** Signs [message] with SHA256withECDSA; `null` when there is no usable key [alias]. */
+    fun sign(alias: String, message: ByteArray): ByteArray?
 
-    fun delete(orgId: String)
+    /** The names of all keys of the site. */
+    fun aliases(orgId: String): List<String>
+
+    fun delete(alias: String)
 }
 
 /** [DeviceKeyProvider] on the Android Keystore: EC P-256, sign only, StrongBox not required. */
 class AndroidDeviceKeyProvider : DeviceKeyProvider {
     private val keyStore: KeyStore by lazy { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) } }
 
-    override fun createAttested(orgId: String, challenge: ByteArray): List<ByteArray> {
-        val alias = alias(orgId)
+    override fun newAlias(orgId: String): String = aliasPrefix(orgId) + "_" + UUID.randomUUID()
+
+    override fun createAttested(alias: String, challenge: ByteArray): List<ByteArray> {
         val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
@@ -49,8 +56,8 @@ class AndroidDeviceKeyProvider : DeviceKeyProvider {
         return keyStore.getCertificateChain(alias)?.map { it.encoded }.orEmpty()
     }
 
-    override fun sign(orgId: String, message: ByteArray): ByteArray? {
-        val key = keyStore.getKey(alias(orgId), null) as? PrivateKey ?: return null
+    override fun sign(alias: String, message: ByteArray): ByteArray? {
+        val key = keyStore.getKey(alias, null) as? PrivateKey ?: return null
         return Signature.getInstance("SHA256withECDSA").run {
             initSign(key)
             update(message)
@@ -58,12 +65,13 @@ class AndroidDeviceKeyProvider : DeviceKeyProvider {
         }
     }
 
-    override fun exists(orgId: String): Boolean =
-        runCatching { keyStore.containsAlias(alias(orgId)) }.getOrDefault(false)
+    override fun aliases(orgId: String): List<String> = runCatching {
+        keyStore.aliases().toList().filter { it.startsWith(aliasPrefix(orgId)) }
+    }.getOrDefault(emptyList())
 
     /** Best effort: a Keystore that cannot be opened holds no key to delete either. */
-    override fun delete(orgId: String) {
-        runCatching { if (keyStore.containsAlias(alias(orgId))) keyStore.deleteEntry(alias(orgId)) }
+    override fun delete(alias: String) {
+        runCatching { if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias) }
     }
 
     companion object {
@@ -71,8 +79,8 @@ class AndroidDeviceKeyProvider : DeviceKeyProvider {
         const val ALIAS_PREFIX = "studapp_attest_"
         private const val HASH_HEX_CHARS = 16
 
-        /** The Keystore alias of a site's key: no site id in the clear. */
-        fun alias(orgId: String): String {
+        /** What the aliases of a site's keys start with: no site id in the clear. */
+        fun aliasPrefix(orgId: String): String {
             val hash = MessageDigest.getInstance("SHA-256").digest(orgId.toByteArray(Charsets.UTF_8))
             return ALIAS_PREFIX + hash.joinToString("") { "%02x".format(it) }.take(HASH_HEX_CHARS)
         }

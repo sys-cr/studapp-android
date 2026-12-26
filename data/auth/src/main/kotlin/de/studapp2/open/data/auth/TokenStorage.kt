@@ -6,6 +6,7 @@ package de.studapp2.open.data.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import de.studapp2.open.data.auth.attestation.KnownDeviceKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -25,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
 class TokenStorage internal constructor(
     private val context: Context,
     private val openStore: (name: String, onReset: () -> Unit) -> SharedPreferences,
-) {
+) : KnownDeviceKeys {
     constructor(context: Context) : this(context, { name, onReset -> openSecurePreferences(context, name, onReset) })
 
     private val prefsCache = ConcurrentHashMap<String, SharedPreferences>()
@@ -99,6 +100,12 @@ class TokenStorage internal constructor(
         }
     }
 
+    override fun deviceKey(orgId: String): String? = prefs(orgId).getString(KEY_DEVICE_KEY, null)
+
+    override suspend fun saveDeviceKey(orgId: String, alias: String?): Unit = withContext(Dispatchers.IO) {
+        prefs(orgId).edit().putString(KEY_DEVICE_KEY, alias).commit()
+    }
+
     fun getTokenUrl(orgId: String): String? = prefs(orgId).getString(KEY_TOKEN_URL, null)
 
     fun getClientId(orgId: String): String? = prefs(orgId).getString(KEY_CLIENT_ID, null)
@@ -157,6 +164,7 @@ class TokenStorage internal constructor(
         private const val KEY_CLIENT_ID = "oauth_client_id"
         private const val KEY_REVOCATION_URL = "oauth_revocation_url"
         private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_DEVICE_KEY = "device_key"
     }
 }
 

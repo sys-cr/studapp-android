@@ -14,21 +14,22 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
-import java.security.KeyPairGenerator
 import java.security.MessageDigest
-import java.security.PrivateKey
 import java.security.Signature
-import java.security.spec.ECGenParameterSpec
 
 /** The app's proof for sites with the app check (app-connect contract `attestation.md`). */
 class DeviceAttestorTest {
     private val observe = OrganizationAttestation(OrganizationAttestation.OBSERVE, CHALLENGE_URL)
     private val enforce = OrganizationAttestation(OrganizationAttestation.ENFORCE, CHALLENGE_URL)
     private val keys = FakeDeviceKeyProvider()
+    private val known = InMemoryKnownDeviceKeys()
     private val fetched = mutableListOf<String>()
 
     @BeforeEach
@@ -46,7 +47,7 @@ class DeviceAttestorTest {
             CHALLENGE
         },
     ) =
-        DeviceAttestor(keys, fetch, now = { 1_766_491_200_123L })
+        DeviceAttestor(keys, known, fetch, now = { 1_766_491_200_123L })
 
     @Test
     fun `the refresh message matches the contract vector`() {
@@ -68,7 +69,7 @@ class DeviceAttestorTest {
     fun `an attestation is a new key over the challenge bytes, the chain joined by dots`() = runTest {
         val fields = attestor().attestationFields(ORG, enforce)
 
-        assertTrue(fields.attested)
+        assertEquals(keys.aliases(ORG).single(), fields.newKey)
         val names = fields.fields.map { it.first }
         assertEquals(listOf("attestation_format", "attestation_challenge", "attestation"), names)
         assertEquals("android-key", fields.fields[0].second)
@@ -85,81 +86,111 @@ class DeviceAttestorTest {
 
         keys.failCreate = true
         assertEquals(AttestationFields.NONE, attestor().attestationFields(ORG, enforce))
-        assertFalse(keys.exists(ORG))
+        assertTrue(keys.aliases(ORG).isEmpty())
     }
 
     @Test
     fun `a refresh is signed with the site's key`() = runTest {
-        attestor().attestationFields(ORG, enforce)
+        val key = connect()
 
         val fields = attestor().refreshFields(ORG, "7", "rt", enforce)
 
-        assertFalse(fields.attested)
+        assertNull(fields.newKey)
         assertEquals(listOf("device_proof_format", "device_proof_time", "device_proof"), fields.fields.map { it.first })
         assertEquals("1766491200", fields.fields[1].second)
         val signature = DeviceAttestor.decode(fields.fields[2].second)
         val verifier = Signature.getInstance("SHA256withECDSA")
-        verifier.initVerify(keys.publicKey())
+        verifier.initVerify(keys.publicKey(key))
         verifier.update(DeviceAttestor.message("7", "rt", 1_766_491_200))
         assertTrue(verifier.verify(signature))
     }
 
     @Test
     fun `without a key a refresh attests under observe only`() = runTest {
-        assertTrue(attestor().refreshFields(ORG, "7", "rt", observe).attested)
-        keys.delete(ORG)
+        assertNotNull(attestor().refreshFields(ORG, "7", "rt", observe).newKey)
         assertEquals(AttestationFields.NONE, attestor().refreshFields(ORG, "7", "rt", enforce))
     }
 
     @Test
-    fun `a refused attestation drops its key, an accepted one stays`() = runTest {
-        val attestor = attestor()
-        val fields = attestor.attestationFields(ORG, observe)
-        attestor.rejected(AttestationFields(fields.fields, attested = false), ORG)
-        assertTrue(keys.exists(ORG))
-        attestor.rejected(fields, ORG)
-        assertFalse(keys.exists(ORG))
+    fun `a key the keystore lost is forgotten`() = runTest {
+        val key = connect()
+        keys.delete(key)
+
+        assertEquals(AttestationFields.NONE, attestor().refreshFields(ORG, "7", "rt", enforce))
+        assertNull(known.deviceKey(ORG))
     }
 
     @Test
-    fun `the keystore alias names no site`() {
-        val alias = AndroidDeviceKeyProvider.alias("studip.example.org")
-        assertTrue(alias.startsWith("studapp_attest_"))
-        assertFalse(alias.contains("studip"))
-        assertEquals(alias, AndroidDeviceKeyProvider.alias("studip.example.org"))
+    fun `an attempt that fails leaves the key in use alone`() = runTest {
+        val key = connect()
+        val attestor = attestor()
+
+        val refused = attestor.attestationFields(ORG, enforce)
+        attestor.settle(refused, ORG)
+        attestor { throw IOException("offline") }.attestationFields(ORG, enforce)
+        keys.failCreate = true
+        attestor.attestationFields(ORG, enforce)
+
+        assertEquals(listOf(key), keys.aliases(ORG))
+        assertEquals(key, known.deviceKey(ORG))
     }
 
-    /** A key provider with a software EC key and a made-up chain. */
-    private class FakeDeviceKeyProvider : DeviceKeyProvider {
-        val chain = listOf(byteArrayOf(1, 2, 3), byteArrayOf(4, 5))
-        val challenges = mutableListOf<ByteArray>()
-        var failCreate = false
-        private val keys = mutableMapOf<String, java.security.KeyPair>()
+    @Test
+    fun `an older attempt that fails late leaves the key of the newer one alone`() = runTest {
+        val attestor = attestor()
+        val older = attestor.attestationFields(ORG, enforce)
+        val newer = attestor.attestationFields(ORG, enforce)
+        attestor.keep(ORG, newer.newKey)
+        attestor.settle(newer, ORG)
 
-        fun publicKey() = keys.getValue(ORG).public
+        attestor.settle(older, ORG)
 
-        override fun createAttested(orgId: String, challenge: ByteArray): List<ByteArray> {
-            check(!failCreate) { "keystore unavailable" }
-            challenges += challenge
-            keys[orgId] = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
-                .generateKeyPair()
-            return chain
-        }
+        assertEquals(listOf(newer.newKey), keys.aliases(ORG))
+        assertEquals(newer.newKey, known.deviceKey(ORG))
+    }
 
-        override fun sign(orgId: String, message: ByteArray): ByteArray? {
-            val key: PrivateKey = keys[orgId]?.private ?: return null
-            return Signature.getInstance("SHA256withECDSA").run {
-                initSign(key)
-                update(message)
-                sign()
-            }
-        }
+    @Test
+    fun `a stored sign-in replaces the key before, also when it came without one`() = runTest {
+        connect()
+        val next = connect()
+        assertEquals(listOf(next), keys.aliases(ORG))
 
-        override fun exists(orgId: String) = orgId in keys
+        attestor().keep(ORG, null)
 
-        override fun delete(orgId: String) {
-            keys.remove(orgId)
-        }
+        assertTrue(keys.aliases(ORG).isEmpty())
+        assertNull(known.deviceKey(ORG))
+    }
+
+    @Test
+    fun `a sign-out removes every key but that of a sign-in under way`() = runTest {
+        connect()
+        keys.createAttested(keys.newAlias(ORG), byteArrayOf(1)) // Left behind by an app that was quit.
+        val attestor = attestor()
+        val underWay = attestor.attestationFields(ORG, enforce)
+
+        attestor.forget(ORG)
+
+        assertEquals(listOf(underWay.newKey), keys.aliases(ORG))
+        assertNull(known.deviceKey(ORG))
+    }
+
+    @Test
+    fun `the keystore alias names no site and is never used twice`() {
+        val provider = AndroidDeviceKeyProvider()
+        val alias = provider.newAlias(ORG)
+        assertTrue(alias.startsWith(AndroidDeviceKeyProvider.aliasPrefix(ORG)))
+        assertTrue(alias.startsWith("studapp_attest_"))
+        assertFalse(alias.contains("studip"))
+        assertNotEquals(alias, provider.newAlias(ORG))
+    }
+
+    /** A finished sign-in; returns the name of its key. */
+    private suspend fun connect(): String {
+        val attestor = attestor()
+        val fields = attestor.attestationFields(ORG, enforce)
+        attestor.keep(ORG, fields.newKey)
+        attestor.settle(fields, ORG)
+        return checkNotNull(fields.newKey)
     }
 
     private companion object {

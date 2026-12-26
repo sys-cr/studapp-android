@@ -96,6 +96,7 @@ class AuthService internal constructor(
         refreshCall = RefreshTokenClient(TokenEndpoint(appVersion))::refresh,
         attestor = DeviceAttestor(
             AndroidDeviceKeyProvider(),
+            tokenStorage,
             AttestationChallengeClient(TokenEndpoint(appVersion))::fetch,
         ),
         organizationOf = organizationOf,
@@ -288,22 +289,26 @@ class AuthService internal constructor(
             listOf("device_id" to it.deviceId, "device_name" to it.name, "platform" to it.platform)
         }.orEmpty()
         return finishingSignIn(orgId, org) {
-            var exchanged = false
-            val tokens = try {
-                exchangeCode(authResponse.createTokenExchangeRequest(), extra).also { exchanged = true }
-            } finally {
-                // A refused or failed exchange keeps no attested key.
-                if (!exchanged) attestor?.rejected(proof, orgId)
-            }
-            Log.d(TAG, "authorize done: tokens received for org=$orgId")
+            settling(proof, orgId) {
+                val tokens = exchangeCode(authResponse.createTokenExchangeRequest(), extra)
+                Log.d(TAG, "authorize done: tokens received for org=$orgId")
 
-            keep(tokens.refreshToken) {
-                tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
-                // Persist OAuth config so background refreshes work without the directory.
-                tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId, org?.oauth2RevocationUrl)
+                keep(tokens.refreshToken) {
+                    tokenStorage.saveTokens(orgId, tokens.accessToken, tokens.refreshToken, tokens.expiresAtMs)
+                    // Persist OAuth config so background refreshes work without the directory.
+                    tokenStorage.saveOAuthConfig(orgId, tokenUrl, clientId, org?.oauth2RevocationUrl)
+                    attestor?.keep(orgId, proof.newKey)
+                }
+                tokens.accessToken
             }
-            tokens.accessToken
         }
+    }
+
+    /** Runs the request that carries [proof]; a key it attests goes unless the sign-in was stored with it. */
+    private suspend fun <T> settling(proof: AttestationFields, orgId: String, request: suspend () -> T): T = try {
+        request()
+    } finally {
+        attestor?.settle(proof, orgId)
     }
 
     /**
@@ -388,15 +393,16 @@ class AuthService internal constructor(
     private suspend fun SignIn.redeem(org: Organization, code: String): String? {
         val device = deviceIdentity(org)
         val proof = attestor?.attestationFields(org.id, org.attestation) ?: AttestationFields.NONE
-        var paired = false
-        val result = try {
-            pairingCall(org.oauth2TokenUrl, org.oauth2ClientId, code, device, proof.fields)
-                .also { paired = it is PairingResult.Success }
-        } finally {
-            // A refused or failed pairing keeps no attested key.
-            if (!paired) attestor?.rejected(proof, org.id)
-        }
-        return when (result) {
+        return settling(proof, org.id) { redeem(org, code, device, proof) }
+    }
+
+    private suspend fun SignIn.redeem(
+        org: Organization,
+        code: String,
+        device: DeviceIdentity,
+        proof: AttestationFields,
+    ): String? =
+        when (val result = pairingCall(org.oauth2TokenUrl, org.oauth2ClientId, code, device, proof.fields)) {
             is PairingResult.Success -> {
                 keep(result.refreshToken) {
                     tokenStorage.saveTokens(org.id, result.accessToken, result.refreshToken, result.expiresAtMs)
@@ -406,6 +412,7 @@ class AuthService internal constructor(
                         org.oauth2ClientId,
                         org.oauth2RevocationUrl,
                     )
+                    attestor?.keep(org.id, proof.newKey)
                 }
                 result.confirmedNotice
             }
@@ -419,7 +426,6 @@ class AuthService internal constructor(
                 throw AccessRefusedException(result.refusal)
             }
         }
-    }
 
     override suspend fun deviceIdentity(org: Organization): DeviceIdentity =
         DeviceIdentity(deviceId = tokenStorage.deviceId(org.id), name = deviceName())
@@ -688,31 +694,35 @@ class AuthService internal constructor(
         val org = storedOrganization(orgId)
         val revocationUrl = tokenStorage.getRevocationUrl(orgId) ?: org?.oauth2RevocationUrl
         val proof = attestor?.refreshFields(orgId, clientId, refreshToken, org?.attestation) ?: AttestationFields.NONE
-        val result = refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
-        if (result !is RefreshResult.Success) attestor?.rejected(proof, orgId)
-        // The generation check and the write share [storeMutex] with sign-out, so
-        // a result is either stored before the wipe or dropped after it.
-        var outdated = false
-        val accessToken = storeMutex.withLock {
-            if (generation != sessionGeneration) {
+        return settling(proof, orgId) {
+            val result = refreshCall(tokenUrl, clientId, refreshToken, proof.fields)
+            // The generation check and the write share [storeMutex] with sign-out, so
+            // a result is either stored before the wipe or dropped after it.
+            var outdated = false
+            val accessToken = storeMutex.withLock {
                 // Signed out or signed in anew meanwhile: the answer belongs to
                 // a session that no longer exists – neither store nor expire it.
-                outdated = true
-                return@withLock null
+                outdated = generation != sessionGeneration
+                if (outdated) null else applyRefresh(orgId, refreshToken, result, proof)
             }
-            applyRefresh(orgId, refreshToken, result)
+            // The sign-out only knew the token this answer replaced.
+            if (outdated && result is RefreshResult.Success) revoke(revocationUrl, clientId, result.refreshToken)
+            accessToken
         }
-        // The sign-out only knew the token this answer replaced.
-        if (outdated && result is RefreshResult.Success) revoke(revocationUrl, clientId, result.refreshToken)
-        return accessToken
     }
 
     /** Stores the answer to a refresh of the current session, or ends the session it refused. */
-    private suspend fun applyRefresh(orgId: String, refreshToken: String, result: RefreshResult): String? =
+    private suspend fun applyRefresh(
+        orgId: String,
+        refreshToken: String,
+        result: RefreshResult,
+        proof: AttestationFields,
+    ): String? =
         when (result) {
             is RefreshResult.Success -> {
                 val next = result.refreshToken ?: refreshToken
                 tokenStorage.saveTokens(orgId, result.accessToken, next, result.expiresAtMs)
+                proof.newKey?.let { attestor?.keep(orgId, it) }
                 result.accessToken
             }
             is RefreshResult.Dead -> {
