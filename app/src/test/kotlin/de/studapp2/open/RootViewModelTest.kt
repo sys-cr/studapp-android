@@ -18,6 +18,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -126,6 +127,38 @@ class RootViewModelTest {
         RootViewModel(repository, authMock(), teardown, mockk(relaxed = true), appPrefsMock())
         advanceUntilIdle()
         io.mockk.verify(exactly = 1) { teardown.start(null, TeardownReason.SignOut) }
+    }
+
+    @Test
+    fun `the connect screen waits until a lost session is wiped`() = runTest {
+        val repository = repoWith(null)
+        coEvery { repository.wasDamaged() } returns true
+        val wiped = CompletableDeferred<List<String>>()
+        val teardown = mockk<TeardownRunner>(relaxed = true) {
+            io.mockk.every { start(any(), any()) } returns wiped
+        }
+        val vm = RootViewModel(repository, authMock(), teardown, mockk(relaxed = true), appPrefsMock())
+        val job = launch { vm.route.collect {} }
+        advanceUntilIdle()
+        assertEquals(AppRoute.Loading, vm.route.value)
+
+        wiped.complete(emptyList())
+        advanceUntilIdle()
+
+        assertEquals(AppRoute.LoggedOut, vm.route.value)
+        job.cancel()
+    }
+
+    @Test
+    fun `the connect screen does not wait for the server to end an unfinished sign-in`() = runTest {
+        val auth = authMock()
+        coEvery { auth.discardUnfinishedSignIns() } coAnswers { awaitCancellation() }
+        val vm = RootViewModel(repoWith(null), auth, teardownMock(), mockk(relaxed = true), appPrefsMock())
+        val job = launch { vm.route.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(AppRoute.LoggedOut, vm.route.value)
+        job.cancel()
     }
 
     @Test

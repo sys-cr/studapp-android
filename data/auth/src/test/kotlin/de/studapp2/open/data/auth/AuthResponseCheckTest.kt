@@ -12,8 +12,17 @@ import de.studapp2.open.core.auth.IssuerMismatchException
 import de.studapp2.open.core.connect.AccessRefusal
 import de.studapp2.open.core.connect.AccessRefusedException
 import de.studapp2.open.core.domain.Organization
+import de.studapp2.open.core.domain.OrganizationAttestation
+import de.studapp2.open.data.auth.attestation.DeviceAttestor
+import de.studapp2.open.data.auth.attestation.FakeDeviceKeyProvider
+import de.studapp2.open.data.auth.attestation.InMemoryKnownDeviceKeys
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationRequest
@@ -35,6 +44,7 @@ import org.robolectric.annotation.Config
  * names a foreign issuer, carries no code or reports an error never reaches
  * the token endpoint and stores nothing.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class AuthResponseCheckTest {
@@ -146,8 +156,32 @@ class AuthResponseCheckTest {
         coVerify(exactly = 0) { storage.saveTokens(any(), any(), any(), any()) }
     }
 
+    @Test
+    fun `a sign-in given up on before the code is exchanged leaves no key behind`() = runTest {
+        val keys = FakeDeviceKeyProvider()
+        val deviceId = CompletableDeferred<String>()
+        coEvery { storage.deviceId(ORG) } coAnswers { deviceId.await() }
+        service = serviceAnswering(
+            CodeExchangeResult.Rejected("invalid_grant"),
+            attestor = DeviceAttestor(keys, InMemoryKnownDeviceKeys(), { "q2xsZW5nZQ" }),
+        )
+        val site = organization().copy(
+            oauth2TokenUrl = "https://studip.example.org/jsonapi.php/v1/app-connect/token",
+            attestation = OrganizationAttestation(OrganizationAttestation.ENFORCE, "https://studip.example.org/c"),
+        )
+
+        val signIn = launch { failureOf { service.completeAuthorization(site, answer("abc123", issuer = null)) } }
+        runCurrent()
+        signIn.cancel()
+        deviceId.complete("device")
+        signIn.join()
+
+        assertEquals(emptyList<String>(), keys.aliases(ORG))
+    }
+
     private fun serviceAnswering(
         result: CodeExchangeResult,
+        attestor: DeviceAttestor? = null,
         onCall: (String, Map<String, String>) -> Unit = { _, _ -> },
     ) = AuthService(
         context = RuntimeEnvironment.getApplication(),
@@ -157,6 +191,7 @@ class AuthResponseCheckTest {
             result
         },
         refreshCall = { _, _, _, _ -> RefreshResult.Transient },
+        attestor = attestor,
     )
 
     private fun answer(code: String?, issuer: String?): Intent {

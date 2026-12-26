@@ -281,14 +281,12 @@ class AuthService internal constructor(
         // AppAuth reports an answer without code (and without error) as a success.
         check(!authResponse.authorizationCode.isNullOrEmpty()) { "No authorization code in response" }
 
-        // Made now, after the browser returned: the challenge must not age
-        // while the person signs in.
-        val proof = org?.let { attestor?.attestationFields(it.id, it.attestation) } ?: AttestationFields.NONE
-        val device = org?.takeIf { it.oauth2TokenUrl.endsWith(APP_CONNECT_TOKEN_PATH) }?.let { deviceIdentity(it) }
-        val extra = proof.fields + device?.let {
-            listOf("device_id" to it.deviceId, "device_name" to it.name, "platform" to it.platform)
-        }.orEmpty()
         return finishingSignIn(orgId, org) {
+            val device = org?.let { deviceFields(it) }.orEmpty()
+            // Made now, after the browser returned: the challenge must not age
+            // while the person signs in.
+            val proof = org?.let { attestor?.attestationFields(it.id, it.attestation) } ?: AttestationFields.NONE
+            val extra = proof.fields + device
             settling(proof, orgId) {
                 val tokens = exchangeCode(authResponse.createTokenExchangeRequest(), extra)
                 Log.d(TAG, "authorize done: tokens received for org=$orgId")
@@ -302,6 +300,13 @@ class AuthService internal constructor(
                 tokens.accessToken
             }
         }
+    }
+
+    /** What names the device to the site; only app-connect's token endpoint takes it. */
+    private suspend fun deviceFields(org: Organization): List<Pair<String, String>> {
+        if (!org.oauth2TokenUrl.endsWith(APP_CONNECT_TOKEN_PATH)) return emptyList()
+        val device = deviceIdentity(org)
+        return listOf("device_id" to device.deviceId, "device_name" to device.name, "platform" to device.platform)
     }
 
     /** Runs the request that carries [proof]; a key it attests goes unless the sign-in was stored with it. */
