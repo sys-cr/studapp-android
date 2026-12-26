@@ -43,6 +43,9 @@ class AnnouncementRepositoryImpl(
         return rows.map { it.map(AnnouncementEntity::toDomain) }
     }
 
+    override suspend fun allStored(orgId: String): List<Announcement> =
+        dao.getAllStored(orgId).map(AnnouncementEntity::toDomain)
+
     override fun getAnnouncement(id: String, orgId: String): Flow<Announcement?> {
         val rows = dao.getById(id, orgId)
         return rows.map { it?.toDomain() }

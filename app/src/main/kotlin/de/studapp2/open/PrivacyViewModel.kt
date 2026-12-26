@@ -56,7 +56,7 @@ class PrivacyViewModel(
         val courses = suspendCatching { repositories.courseRepository.getAllCourses(orgId).first() }
             .getOrDefault(emptyList())
         val announcements = suspendCatching {
-            repositories.announcementRepository.getAnnouncements(orgId, ListWindow.ALL).first()
+            repositories.announcementRepository.allStored(orgId)
         }.getOrDefault(emptyList())
         val events = suspendCatching { repositories.eventRepository.getEventsInRange(0, Long.MAX_VALUE, orgId).first() }
             .getOrDefault(emptyList())
@@ -87,9 +87,12 @@ class PrivacyViewModel(
                 put(
                     "profile",
                     buildJsonObject {
+                        put("id", profile.id)
                         put("username", profile.username)
                         put("fullName", profile.fullName)
                         put("email", profile.email ?: "")
+                        profile.avatarUrl?.let { put("avatarUrl", it) }
+                        putJsonArray("roles") { profile.roles.forEach { add(it) } }
                     },
                 )
             }
@@ -104,7 +107,7 @@ class PrivacyViewModel(
             putStoredExtras(stored)
             put("chats", buildChats(channels))
             put("forum", buildForum(profile?.id))
-            put("settings", buildAppSettings())
+            put("settings", buildAppSettings(courses))
             putNotIncluded()
         }
         return prettyJson.encodeToString(JsonElement.serializer(), root)
@@ -200,7 +203,14 @@ class PrivacyViewModel(
         putJsonArray("announcements") {
             announcements.forEach {
                 add(
-                    strObj(it.id, it.title, formatStamp(it.mkdate), "content" to it.content, "courseId" to it.courseId),
+                    strObj(
+                        it.id,
+                        it.title,
+                        formatStamp(it.mkdate),
+                        "content" to it.content,
+                        "courseId" to it.courseId,
+                        "read" to it.isRead.toString(),
+                    ),
                 )
             }
         }
@@ -281,6 +291,15 @@ class PrivacyViewModel(
                 "Chat pictures shown in the app are kept in an image cache until sign-out; they are " +
                     "the pictures of the chats listed above and are not copied into this export.",
             )
+            add(
+                "Photographed pages and the PDF made from them, earlier exports and calendar files wait " +
+                    "in the app's cache until sign-out; they are your own copies and are not repeated here.",
+            )
+            add(
+                "Technical records without a content of their own: when which list was last refreshed, the " +
+                    "public details of your university, the version of its notice you confirmed, and the key " +
+                    "by which your university recognises the app on this device.",
+            )
         }
     }
 
@@ -347,14 +366,14 @@ class PrivacyViewModel(
     }
 
     /** The locally-held app settings (Art. 15: they are personal configuration data too). */
-    private suspend fun buildAppSettings() = buildJsonObject {
+    private suspend fun buildAppSettings(courses: List<Course>) = buildJsonObject {
         put("pinnedCourseIds", buildJsonArray { preferences.pinnedCourseIds.first().forEach { add(it) } })
         put(
             "homeWidgets",
-            buildJsonArray {
-                preferences.homeWidgets.first().forEach { add("${it.key}:${if (it.visible) "shown" else "hidden"}") }
-            },
+            buildJsonArray { preferences.homeWidgets.first().forEach { add(arranged(it.key, it.visible)) } },
         )
+        put("courseCards", buildCourseCards(courses))
+        put("lastNewsCheckAt", formatStamp(preferences.lastActivityPoll.first()))
         preferences.favoriteMensaId(orgId).first()?.let { put("favoriteCanteenId", it) }
         put("theme", preferences.theme.first().name)
         preferences.colorSchemeId.first()?.let { put("colorScheme", it) }
@@ -369,6 +388,16 @@ class PrivacyViewModel(
             preferences.accessibilityMode.first() == AccessibilityMode.LowBarrier,
         )
     }
+
+    /** The arrangement of the course pages: the default, then the courses that have their own. */
+    private suspend fun buildCourseCards(courses: List<Course>) = buildJsonArray {
+        val own = courses.map { it.id to preferences.courseCards(it.id).first() }
+        (listOf("default" to preferences.defaultCourseCards.first()) + own).forEach { (page, cards) ->
+            if (cards.isNotEmpty()) add("$page (${cards.joinToString(", ") { arranged(it.key, it.visible) }})")
+        }
+    }
+
+    private fun arranged(key: String, visible: Boolean) = "$key:${if (visible) "shown" else "hidden"}"
 
     /**
      * DSGVO Art. 17: erase everything held locally and return the app to login.

@@ -27,6 +27,10 @@ interface AnnouncementDao {
     )
     fun getAll(orgId: String, limit: Int, nowSeconds: Long): Flow<List<AnnouncementEntity>>
 
+    /** Every cached announcement, expired ones included (data export). */
+    @Query("SELECT * FROM announcements WHERE orgId = :orgId ORDER BY mkdate DESC")
+    suspend fun getAllStored(orgId: String): List<AnnouncementEntity>
+
     @Query("SELECT * FROM announcements WHERE id = :id AND orgId = :orgId LIMIT 1")
     fun getById(id: String, orgId: String): Flow<AnnouncementEntity?>
 

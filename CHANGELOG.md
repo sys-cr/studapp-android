@@ -258,6 +258,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   bestand. Die App meldet es dem Server beim nächsten Abgleich.
 - Benachrichtigungen über Neues verpassen nichts mehr, wenn die Uhr des Geräts
   falsch geht.
+- Der Datenexport nennt nun auch abgelaufene Ankündigungen, was du gelesen hast,
+  geöffnete Dateien, die es nicht mehr gibt, deine Rollen und die Anordnung der
+  Veranstaltungsseiten. Was er weglässt, steht mit Begründung dabei.
 
 ## [1.0.3] – 2026-11-08
 
@@ -709,6 +712,9 @@ project follows [Semantic Versioning](https://semver.org/).
   app tells the server with the next refresh.
 - Notifications about news miss nothing any more when the clock of the device is
   wrong.
+- The data export now also lists expired announcements, what you have read,
+  opened files that are gone, your roles and the arrangement of the course pages.
+  What it leaves out is named with the reason.
 
 ### [1.0.3] – 2026-11-08
 
