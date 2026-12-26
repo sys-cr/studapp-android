@@ -38,6 +38,13 @@ internal fun JsonApiResourceObject.relId(name: String): String? {
     return data["id"]?.jsonPrimitive?.contentOrNull
 }
 
+/** The linked resource ids of a to-many relationship; null when the server sent none. */
+internal fun JsonApiResourceObject.relIds(name: String): List<String>? {
+    val rel = (relationships?.get(name) as? JsonObject) ?: return null
+    val data = (rel["data"] as? JsonArray) ?: return null
+    return data.mapNotNull { (it as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull }
+}
+
 /**
  * For **any** `course-memberships` resource, returns the linked user id –
  * used to collect all recipients for a lecturer mass-mail (Rundmail).

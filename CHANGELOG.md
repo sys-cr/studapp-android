@@ -138,8 +138,9 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Lässt sich eine Seite nicht lesen, entsteht kein unvollständiges PDF, und
   die Fotos bleiben erhalten.
 - Ging nur die Antwort des Servers verloren, sendet die App eine
-  Blubber-Nachricht nicht noch einmal. Ein neuer Chat beginnt mit einem leeren
-  Formular.
+  Blubber-Nachricht nicht noch einmal. Das gilt auch für die erste Nachricht
+  eines neuen Chats, und ein zweiter Versuch legt keinen zweiten Chat an. Ein
+  neuer Chat beginnt mit einem leeren Formular.
 - Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
 - Eine abgebrochene, abgelehnte oder ersetzte Anmeldung endet auch beim Server,
   wo das Stud.IP das anbietet, auch wenn du die App mittendrin beendet hast.
@@ -504,7 +505,9 @@ project follows [Semantic Versioning](https://semver.org/).
   app and leads to the settings after a refusal. When a page cannot be read,
   no incomplete PDF is made and the photos are kept.
 - When only the server’s answer was lost, the app does not send a Blubber
-  message a second time. A new chat starts with an empty form.
+  message a second time. This includes the first message of a new chat, and a
+  second try does not create a second chat. A new chat starts with an empty
+  form.
 - An interrupted renewal of the sign-in no longer signs you out.
 - A cancelled, refused or replaced sign-in also ends at the server, where the
   Stud.IP offers that, even if you quit the app half-way.

@@ -43,6 +43,18 @@ fun JsonApiResourceObject.toBlubberThread(orgId: String): BlubberThread? {
 }
 
 /**
+ * True for a private channel that [userId] opened with [message] and that
+ * nobody else takes part in. False when the server leaves any of that open.
+ * Whether it holds messages has to be asked separately: Stud.IP reports the
+ * current time as the latest activity of a channel without any.
+ */
+fun JsonApiResourceObject.isOwnPrivateChat(userId: String, message: String): Boolean =
+    toBlubberThread(orgId = "")?.contextType == BlubberContextType.PRIVATE &&
+        relId("author") == userId &&
+        relIds("mentions") == listOf(userId) &&
+        jsonStr(attributes?.get("content"))?.trim() == message.trim()
+
+/**
  * Maps a `blubber-comments` resource to a message, or null when the type does
  * not match. [threadId] is the channel the request was made for; a resource
  * that names its own channel wins. Author name and avatar come from the

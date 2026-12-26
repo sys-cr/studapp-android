@@ -132,7 +132,8 @@ class BlubberFaultToleranceTest {
 
         val result = assertSurvives(fault) { service.startPrivateChat(draft, ORG) }
 
-        assertEquals(BlubberStartResult.Incomplete(draft, fault.status?.takeIf { it >= 400 }), result)
+        val kept = draft.copy(creation = BlubberChatCreation("Hallo", knownThreadIds = setOf(THREAD)))
+        assertEquals(BlubberStartResult.Incomplete(kept, fault.status?.takeIf { it >= 400 }), result)
         assertEquals(before, snapshot())
     }
 
