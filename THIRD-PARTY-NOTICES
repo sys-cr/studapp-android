@@ -52,11 +52,12 @@ Tesseract4Android (text recognition in the
   Tesseract, Leptonica, libpng and
   libjpeg as native libraries)              4.8.0            Apache-2.0
   Tesseract 5.5.0: Apache-2.0
-  Leptonica: BSD-2-Clause
+  Leptonica: BSD-2-Clause (legal/leptonica-BSD-2-Clause.txt)
   libpng 1.6.44: PNG Reference Library License version 2
     (legal/libpng-LICENSE.txt)
   libjpeg of the Independent JPEG Group: IJG License. This software is based
-    in part on the work of the Independent JPEG Group.
+    in part on the work of the Independent JPEG Group. The terms, from the
+    README of libjpeg 9f: legal/libjpeg-IJG.txt
 JLaTeXMath for Android (typesets the formulas
   of Courseware texts)                      0.2.0            GPL-2.0-or-later
   with linking exception; used here under
