@@ -77,14 +77,6 @@ data class CourseDetailData(
     val isLecturer: Boolean,
     /** Rooms of the next session from the site's places route; empty keeps the free-text room. */
     val nextSessionPlaces: List<EventPlace> = emptyList(),
-    /**
-     * Whether the site announced announcements and files. A card for
-     * something the site does not offer is not part of the arrangement, so it
-     * appears neither on the page nor in the sheet. Both default to `true`,
-     * which is what the page did before it asked.
-     */
-    val hasAnnouncements: Boolean = true,
-    val hasFiles: Boolean = true,
     /** Whether this course has a chat card to show. */
     val hasBlubber: Boolean = false,
 )
@@ -154,13 +146,12 @@ fun CourseDetailContent(
  */
 internal fun cardCatalogOf(
     course: Course?,
-    announcementCount: Int,
     isLecturer: Boolean,
     hasBlubber: Boolean,
 ): Set<String> = buildSet {
     if (course?.description?.isNotBlank() == true) add(CourseCards.DESCRIPTION)
     add(CourseCards.SCHEDULE_PLAN)
-    if (announcementCount >= 0) add(CourseCards.ANNOUNCEMENTS)
+    add(CourseCards.ANNOUNCEMENTS)
     add(CourseCards.LECTURERS)
     if (isLecturer) add(CourseCards.PARTICIPANTS)
     add(CourseCards.FILES)
@@ -169,16 +160,7 @@ internal fun cardCatalogOf(
 }
 
 /** The cards this course can fill. */
-internal fun CourseDetailData.cardCatalog(): Set<String> = buildSet {
-    if (course.description?.isNotBlank() == true) add(CourseCards.DESCRIPTION)
-    add(CourseCards.SCHEDULE_PLAN)
-    if (hasAnnouncements) add(CourseCards.ANNOUNCEMENTS)
-    add(CourseCards.LECTURERS)
-    if (isLecturer) add(CourseCards.PARTICIPANTS)
-    if (hasFiles) add(CourseCards.FILES)
-    if (hasBlubber) add(CourseCards.BLUBBER)
-    add(CourseCards.TOOLS)
-}
+internal fun CourseDetailData.cardCatalog(): Set<String> = cardCatalogOf(course, isLecturer, hasBlubber)
 
 @Composable
 private fun CourseCard(

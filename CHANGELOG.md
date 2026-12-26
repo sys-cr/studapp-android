@@ -311,6 +311,17 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Veranstaltungen vom Bildschirm und nennt Zeit und Raum. TalkBack liest bei
   jedem Block Wochentag, Zeit und Raum vor.
 - Ist der Speicher voll, beendet eine geänderte Einstellung die App nicht mehr.
+- Ankündigungen schreiben: Die App zeigt das Enddatum in jeder Zeitzone richtig
+  an und nennt auch bei neuen Ankündigungen die 30 Tage, die ohne Datum gelten.
+- Die Teilnehmerliste als CSV zeigt Umlaute in Tabellenprogrammen richtig und
+  nennt Spalten und Rollen in deiner Sprache. Eine früher geteilte Liste wird
+  dabei nicht mehr überschrieben.
+- Veranstaltungen und Termine sagen, wenn das Aktualisieren fehlschlägt. „Erneut
+  versuchen“ hilft auch, wenn der Speicher der App kurz nicht lesbar war.
+- Drehst du das Gerät, bleiben Suchtexte, ausgeklappte Listen und offene
+  Rückfragen erhalten.
+- Löschst du zwei Ankündigungen kurz nacheinander, geht die zweite nicht mehr
+  verloren.
 
 ## [1.0.3] – 2026-11-08
 
@@ -812,6 +823,17 @@ project follows [Semantic Versioning](https://semver.org/).
   screen and names time and room. TalkBack reads weekday, time and room of each
   block.
 - With full storage, changing a setting no longer ends the app.
+- Writing announcements: the app shows the end date correctly in every time zone
+  and names the 30 days that apply without a date for new announcements too.
+- The participant list as CSV shows umlauts correctly in spreadsheets and names
+  columns and roles in your language. A list shared earlier is no longer
+  overwritten.
+- Courses and dates say when refreshing failed. “Try again” also helps when the
+  app’s storage could not be read for a moment.
+- When you turn the device, search texts, expanded lists and open questions
+  stay.
+- When you delete two announcements shortly after each other, the second
+  deletion is no longer lost.
 
 ### [1.0.3] – 2026-11-08
 

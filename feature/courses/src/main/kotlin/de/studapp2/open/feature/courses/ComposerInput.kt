@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 /**
  * Mutable input the composer collects before sending. Started from [draft]
@@ -19,10 +22,15 @@ internal class ComposerInput(private val draft: AnnouncementEditDraft?) {
     var body by mutableStateOf(draft?.body.orEmpty())
     var hasExpiry by mutableStateOf(draft?.hasExpiry == true)
 
-    // Default expiry one week out (mirrors iOS), only used in announcement mode.
+    // The day as UTC midnight, like the date picker's value. One week out by
+    // default (mirrors iOS), only used in announcement mode.
     var expiresAtMillis by mutableStateOf(
-        draft?.expiresAtMillis ?: (System.currentTimeMillis() + 7L * 24 * 3_600 * 1_000),
+        draft?.expiresAtMillis
+            ?: LocalDate.now().plusDays(DEFAULT_EXPIRY_DAYS).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
     )
+
+    /** The last visible day, whatever the time zone of the device. */
+    val expiryDay: LocalDate get() = Instant.ofEpochMilli(expiresAtMillis).atOffset(ZoneOffset.UTC).toLocalDate()
 
     /**
      * Whether leaving would lose something: any text for a new message, any
@@ -36,6 +44,8 @@ internal class ComposerInput(private val draft: AnnouncementEditDraft?) {
     }
 
     companion object {
+        private const val DEFAULT_EXPIRY_DAYS = 7L
+
         /** Keeps what was entered across recreation, e.g. a rotation; [draft] stays the point of comparison. */
         fun saver(draft: AnnouncementEditDraft?): Saver<ComposerInput, Any> = listSaver(
             save = { listOf(it.title, it.body, it.hasExpiry, it.expiresAtMillis) },

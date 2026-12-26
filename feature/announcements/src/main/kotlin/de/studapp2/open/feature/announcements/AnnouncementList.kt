@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +51,7 @@ import de.studapp2.open.ui.components.StudAppSelectionToggle
 import de.studapp2.open.ui.components.WidgetCard
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.components.htmlToPlainText
+import de.studapp2.open.ui.components.rememberSelectedIds
 import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
@@ -77,7 +77,7 @@ internal fun AnnouncementClusterList(
     val globalTitle = stringResource(R.string.announcements_cluster_global)
     val unknownTitle = stringResource(R.string.announcements_cluster_unknown_course)
     val clusters = remember(shown, titles) { clusterAnnouncements(shown, titles, globalTitle, unknownTitle) }
-    val expanded = remember { mutableStateListOf<String>() }
+    val expanded = rememberSelectedIds()
     // In selection mode the edit bar sits above the tab bar and takes its inset.
     val bottom = if (selection.active) Spacing.l else Spacing.l + bottomBarInset()
     LazyColumn(

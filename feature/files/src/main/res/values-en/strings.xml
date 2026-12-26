@@ -6,7 +6,6 @@
     <string name="files_error_title">Couldn’t load files</string>
     <string name="files_error_message">Please check your internet connection.</string>
     <string name="files_error_retry">Try again</string>
-    <string name="files_refresh_failed">Could not refresh. You are seeing the last known state.</string>
     <string name="files_loading">Loading files …</string>
     <string name="files_loading_a11y">Loading files</string>
     <string name="files_folder_empty_title">This folder is empty</string>

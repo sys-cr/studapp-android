@@ -34,10 +34,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -380,6 +382,21 @@ class CoursesViewModelTest {
 
         assertTrue(vm.isTeaching("c-taught"))
         assertEquals(false, vm.isTeaching("c-other"))
+    }
+
+    @Test
+    fun `a failed refresh of the list is told`() = runTest {
+        coEvery { courses.syncCoursesForSemester(any(), any()) } throws java.io.IOException("offline")
+        val vm = viewModel()
+        var told = 0
+        backgroundScope.launch { vm.refreshFailed.collect { told++ } }
+
+        vm.refresh()
+        advanceUntilIdle()
+        runCurrent()
+
+        assertEquals(1, told)
+        assertFalse(vm.refreshing.value)
     }
 
     @Test

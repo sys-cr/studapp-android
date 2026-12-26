@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.studapp2.open.core.domain.Course
 import de.studapp2.open.core.domain.Semester
 import de.studapp2.open.core.domain.toCourseSections
+import de.studapp2.open.ui.components.RefreshFailedNotice
 import de.studapp2.open.ui.components.StudAppCourseAvatar
 import de.studapp2.open.ui.components.StudAppCourseColorSheet
 import de.studapp2.open.ui.components.StudAppEmptyState
@@ -86,6 +87,8 @@ fun MyCoursesContent(
     val semesters by viewModel.semesters.collectAsStateWithLifecycle()
     val selectedSemester by viewModel.selectedSemester.collectAsStateWithLifecycle()
     val lecturerNames by viewModel.lecturerNames.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    RefreshFailedNotice(viewModel.refreshFailed)
     var colorCourseId by rememberSaveable { mutableStateOf<String?>(null) }
     MyCoursesContent(
         state = state,
@@ -97,6 +100,7 @@ fun MyCoursesContent(
         onChangeColor = { colorCourseId = it.id },
         lecturerNames = lecturerNames,
         onSearch = viewModel::searchLecturers,
+        refreshing = refreshing,
         header = header,
         modifier = modifier,
     )
@@ -135,13 +139,15 @@ fun MyCoursesContent(
     lecturerNames: CourseLecturerNames = CourseLecturerNames(),
     /** Tells which text is searched in which courses. */
     onSearch: (String, List<Course>) -> Unit = { _, _ -> },
+    /** A refresh runs; the list stays up meanwhile. */
+    refreshing: Boolean = false,
     /** Stands above the courses and scrolls with them; gone while searching. */
     header: (@Composable () -> Unit)? = null,
 ) {
     // Local, always-visible search + a soft 5-row crop (matching iOS CoursesView):
     // searching disables the crop so every match is shown.
-    var query by remember { mutableStateOf(initialQuery) }
-    var expanded by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val semesterTitles = remember(semesters) { semesters.associate { it.id to it.title } }
     val courses = (state as? CoursesUiState.Loaded)?.courses.orEmpty()
     LaunchedEffect(query, courses) { onSearch(query, courses) }
@@ -172,7 +178,7 @@ fun MyCoursesContent(
         }
         HorizontalDivider(thickness = 0.5.dp, color = studAppColors().separator)
         PullToRefreshBox(
-            isRefreshing = state is CoursesUiState.Loading,
+            isRefreshing = refreshing || state is CoursesUiState.Loading,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
         ) {

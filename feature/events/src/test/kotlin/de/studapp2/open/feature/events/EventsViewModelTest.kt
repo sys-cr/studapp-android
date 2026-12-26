@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
@@ -260,6 +261,26 @@ class EventsViewModelTest {
         assertEquals(summerSlots, vm.slots.value)
         coVerify(exactly = 2) { scheduleRepository.syncSchedule("org", summer) }
         collector.cancel()
+    }
+
+    @Test
+    fun `a refresh reads the store again after it failed, and a failed sync is told`() = runTest {
+        every { eventRepository.getEventsInRange(any(), any(), "org") } returnsMany listOf(
+            flow { throw java.io.IOException("store") },
+            flowOf(emptyList()),
+        )
+        val vm = viewModel()
+        var told = 0
+        backgroundScope.launch { vm.uiState.collect {} }
+        backgroundScope.launch { vm.refreshFailed.collect { told++ } }
+        advanceUntilIdle()
+        assertEquals(EventsUiState.Error, vm.uiState.value)
+
+        vm.refresh()
+        advanceUntilIdle()
+        runCurrent()
+        assertEquals(EventsUiState.Loaded(emptyList()), vm.uiState.value)
+        assertEquals(0, told)
     }
 
     @Test

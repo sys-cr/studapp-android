@@ -27,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -42,6 +41,7 @@ import de.studapp2.open.core.domain.EventPlace
 import de.studapp2.open.core.domain.ScheduleSlot
 import de.studapp2.open.core.domain.Semester
 import de.studapp2.open.core.repository.AppPreferences
+import de.studapp2.open.ui.components.RefreshFailedNotice
 import de.studapp2.open.ui.components.StudAppCourseColorSheet
 import de.studapp2.open.ui.components.StudAppHeaderActionMenu
 import de.studapp2.open.ui.components.StudAppHelpSheet
@@ -98,6 +98,7 @@ fun EventsScreen(
     val selectedPlaces by produceState(emptyList<EventPlace>(), selectedEvent?.id) {
         value = selectedEvent?.let { viewModel.places(it) }.orEmpty()
     }
+    RefreshFailedNotice(viewModel.refreshFailed)
     // Keeps the tab and the scroll position while the detail covers the list.
     val listStates = rememberSaveableStateHolder()
     selectedEvent?.let { ev ->
@@ -141,7 +142,7 @@ fun EventsScreen(
     val jumpTrigger by viewModel.jumpToday.collectAsStateWithLifecycle()
     val scheduleStatus by viewModel.scheduleStatus.collectAsStateWithLifecycle()
     // The block whose course colour is being picked.
-    var colorSlot by remember { mutableStateOf<ScheduleSlot?>(null) }
+    var colorSlotId by rememberSaveable { mutableStateOf<String?>(null) }
 
     listStates.SaveableStateProvider(EVENTS_CONTENT_KEY) {
         EventsContent(
@@ -159,7 +160,7 @@ fun EventsScreen(
                 onRefresh = viewModel::refresh,
                 onEventClick = { selectedEventId = it.id },
                 onSlotTap = resolveSlotTap(events, onOpenCourse) { selectedEventId = it.id },
-                onSlotColor = { colorSlot = it },
+                onSlotColor = { colorSlotId = it.id },
                 onSemesterSelect = { viewModel.selectSemester(it.id) },
                 onJumpToday = viewModel::jumpToToday,
                 onJumpHandled = viewModel::jumpHandled,
@@ -175,10 +176,10 @@ fun EventsScreen(
         )
     }
     SlotColorSheet(
-        slot = colorSlot,
+        slot = slots.firstOrNull { it.id == colorSlotId },
         accents = courseAccents,
         onSelect = viewModel::setCourseColor,
-        onDismiss = { colorSlot = null },
+        onDismiss = { colorSlotId = null },
     )
 }
 

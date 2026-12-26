@@ -145,7 +145,7 @@ internal fun LecturerComposer(
                     ComposerFields(input = input, labels = labels)
                     if (!isMassMail) {
                         Spacer(Modifier.height(Spacing.s))
-                        ComposerExpirySection(input, explainDefault = editing != null)
+                        ComposerExpirySection(input)
                     }
                     Spacer(Modifier.height(Spacing.m))
                     Button(
@@ -322,9 +322,9 @@ private fun ComposerFields(input: ComposerInput, labels: ComposerLabels) {
 /** Announcement expiry: a visible-until toggle and (when on) a date picker. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ComposerExpirySection(input: ComposerInput, explainDefault: Boolean) {
+private fun ComposerExpirySection(input: ComposerInput) {
     val colors = studAppColors()
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.course_announcement_expiry_toggle),
@@ -343,7 +343,7 @@ private fun ComposerExpirySection(input: ComposerInput, explainDefault: Boolean)
             Text(
                 stringResource(
                     R.string.course_announcement_expiry_date,
-                    dateFmt.formatEpochMillis(input.expiresAtMillis),
+                    dateFmt.format(input.expiryDay),
                 ),
             )
         }
@@ -352,10 +352,9 @@ private fun ComposerExpirySection(input: ComposerInput, explainDefault: Boolean)
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
-    }
-    if (!input.hasExpiry && explainDefault) {
+    } else {
         Text(
-            text = stringResource(R.string.announcement_edit_expiry_default),
+            text = stringResource(R.string.course_announcement_expiry_default),
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
@@ -495,7 +494,7 @@ internal fun announcementEditErrorLabel(reason: AnnouncementEditError): Int = wh
  */
 @Composable
 private fun rememberLeaveConfirmingDiscard(input: ComposerInput, isSending: Boolean, onClose: () -> Unit): () -> Unit {
-    var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     if (confirmDiscard) {
         DiscardDraftDialog(
             onDiscard = {

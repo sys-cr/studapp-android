@@ -61,6 +61,10 @@
     <string name="course_detail_notfound_desc">Diese Veranstaltung ist auf dem Gerät nicht (mehr) gespeichert. Öffne die Veranstaltungsliste und ziehe nach unten, um neu zu laden.</string>
     <string name="course_participants">Teilnehmende</string>
     <string name="course_participants_export_csv">Als CSV teilen</string>
+    <string name="course_participants_export_failed">Die Liste ließ sich nicht teilen.</string>
+    <string name="course_participants_csv_name">Name</string>
+    <string name="course_participants_csv_role">Rolle</string>
+    <string name="course_participants_csv_email">E-Mail</string>
     <string name="course_participants_message">Nachricht schreiben</string>
     <string name="course_participants_message_all">Rundmail an alle</string>
     <string name="course_participants_empty">Für diese Veranstaltung sind keine Teilnehmenden eingetragen.</string>
@@ -90,7 +94,7 @@
     <string name="announcement_edit_saving">Änderungen werden gespeichert …</string>
     <string name="announcement_edit_saved">Änderungen gespeichert.</string>
     <string name="announcement_edit_formatting_hint">Diese Ankündigung wurde in der Stud.IP-Weboberfläche formatiert. Beim Speichern aus der App bleibt nur der Text erhalten, Formatierungen wie Fettdruck, Links oder Listen gehen verloren.</string>
-    <string name="announcement_edit_expiry_default">Ohne Datum bleibt die Ankündigung ab jetzt 30 Tage sichtbar.</string>
+    <string name="course_announcement_expiry_default">Ohne Datum bleibt die Ankündigung ab jetzt 30 Tage sichtbar.</string>
     <string name="announcement_action_edit">Bearbeiten</string>
     <string name="announcement_action_delete">Löschen</string>
     <string name="announcement_actions_menu">Aktionen für diese Ankündigung</string>

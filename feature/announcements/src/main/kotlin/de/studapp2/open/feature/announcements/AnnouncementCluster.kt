@@ -5,6 +5,8 @@
 package de.studapp2.open.feature.announcements
 
 import de.studapp2.open.core.domain.Announcement
+import de.studapp2.open.core.util.decodeHtmlEntities
+import de.studapp2.open.core.util.withoutInvisibleHtml
 
 // List logic of the announcements screen, kept out of the composables so it
 // can be tested without a UI.
@@ -96,39 +98,11 @@ internal fun clusterAnnouncements(
  */
 internal fun visibleText(html: String): String {
     if ('<' !in html && '&' !in html) return html
-    val withoutTags = HTML_TAG.replace(html, " ")
-    val decoded = HTML_ENTITY.replace(withoutTags) { match ->
-        val name = match.groupValues[1]
-        when {
-            name.startsWith("#x", ignoreCase = true) -> name.drop(2).toIntOrNull(HEX)?.let(::codePointText)
-            name.startsWith("#") -> name.drop(1).toIntOrNull()?.let(::codePointText)
-            else -> NAMED_ENTITIES[name]
-        } ?: match.value
-    }
+    val decoded = decodeHtmlEntities(HTML_TAG.replace(withoutInvisibleHtml(html), " "))
     return WHITESPACE.replace(decoded, " ").trim()
 }
 
-private fun codePointText(codePoint: Int): String? =
-    if (Character.isValidCodePoint(codePoint)) String(Character.toChars(codePoint)) else null
-
 // Linear: a tag also ends before the next `<`, so a never-closed `<<<<…` is not
-// rescanned to the end from every `<`; an entity is at most 10 characters.
+// rescanned to the end from every `<`.
 private val HTML_TAG = Regex("<[^<>]*>")
-private val HTML_ENTITY = Regex("&(#[xX]?[0-9a-fA-F]{1,6}|[a-zA-Z]{2,8});")
 private val WHITESPACE = Regex("\\s+")
-private const val HEX = 16
-private val NAMED_ENTITIES = mapOf(
-    "amp" to "&",
-    "lt" to "<",
-    "gt" to ">",
-    "quot" to "\"",
-    "apos" to "'",
-    "nbsp" to " ",
-    "auml" to "ä",
-    "ouml" to "ö",
-    "uuml" to "ü",
-    "Auml" to "Ä",
-    "Ouml" to "Ö",
-    "Uuml" to "Ü",
-    "szlig" to "ß",
-)

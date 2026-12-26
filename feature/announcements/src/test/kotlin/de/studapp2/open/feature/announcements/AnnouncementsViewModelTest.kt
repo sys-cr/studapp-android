@@ -51,6 +51,22 @@ class AnnouncementsViewModelTest {
     private fun viewModel() = AnnouncementsViewModel(repository, courses, ORG, hasSynced = { synced })
 
     @Test
+    fun `a refresh reads the store again after it failed`() = runTest {
+        every { repository.getAnnouncements(ORG, any()) } returnsMany listOf(
+            flow { throw java.io.IOException("store") },
+            flowOf(emptyList()),
+        )
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(AnnouncementsUiState.Error, vm.uiState.value)
+
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(AnnouncementsUiState.Loaded(emptyList()), vm.uiState.value)
+    }
+
+    @Test
     fun `an empty store is loading, then an error while the server was never reached`() = runTest {
         synced = false
         every { repository.getAnnouncements(ORG, any()) } returns flowOf(emptyList())

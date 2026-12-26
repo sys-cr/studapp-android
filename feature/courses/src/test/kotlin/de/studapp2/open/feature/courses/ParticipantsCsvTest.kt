@@ -17,20 +17,44 @@ class ParticipantsCsvTest {
         CourseMember(id = "u2", name = "Alan Turing", permission = "autor", email = "alan@uni.example"),
     )
 
+    private val labels = CsvLabels(listOf("Name", "Rolle"), "E-Mail") { permission ->
+        if (permission == "dozent") "Lehrende" else "Teilnehmende"
+    }
+
+    private fun nameCell(name: String): String {
+        val member = CourseMember(id = "u", name = name, permission = "autor", email = null)
+        return buildParticipantsCsv(listOf(member), includeEmails = false, labels)
+            .removePrefix("\uFEFFName,Rolle\r\n").removeSuffix(",Teilnehmende\r\n")
+    }
+
+    @Test
+    fun `separators and quotes in a name stay inside its cell`() {
+        assertEquals("\"Lovelace, Ada\"", nameCell("Lovelace, Ada"))
+        assertEquals("\"Ada \"\"Countess\"\" Lovelace\"", nameCell("Ada \"Countess\" Lovelace"))
+        assertEquals("\"Ada\nLovelace\"", nameCell("Ada\nLovelace"))
+    }
+
+    @Test
+    fun `a name never starts a formula`() {
+        for (start in listOf("=", "+", "-", "@", "\t")) assertEquals("'${start}1", nameCell("${start}1"))
+        assertEquals("\"'=1,2\"", nameCell("=1,2"))
+    }
+
     @Test
     fun `a student's export carries names and roles but no addresses`() {
-        val csv = buildParticipantsCsv(members, includeEmails = false)
+        val csv = buildParticipantsCsv(members, includeEmails = false, labels)
 
-        assertEquals("Name,Role\r\nAda Lovelace,dozent\r\nAlan Turing,autor\r\n", csv)
+        assertEquals("\uFEFFName,Rolle\r\nAda Lovelace,Lehrende\r\nAlan Turing,Teilnehmende\r\n", csv)
         assertFalse(csv.contains("@uni.example"))
     }
 
     @Test
     fun `teaching staff get the address column`() {
-        val csv = buildParticipantsCsv(members, includeEmails = true)
+        val csv = buildParticipantsCsv(members, includeEmails = true, labels)
 
         assertEquals(
-            "Name,Role,Email\r\nAda Lovelace,dozent,ada@uni.example\r\nAlan Turing,autor,alan@uni.example\r\n",
+            "\uFEFFName,Rolle,E-Mail\r\nAda Lovelace,Lehrende,ada@uni.example\r\n" +
+                "Alan Turing,Teilnehmende,alan@uni.example\r\n",
             csv,
         )
     }

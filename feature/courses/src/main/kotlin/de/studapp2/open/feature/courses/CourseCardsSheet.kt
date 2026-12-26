@@ -27,7 +27,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,8 +67,8 @@ internal fun CourseCardsSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = studAppColors()
-    var confirmApplyToAll by remember { mutableStateOf(false) }
-    var confirmResetAll by remember { mutableStateOf(false) }
+    var confirmApplyToAll by rememberSaveable { mutableStateOf(false) }
+    var confirmResetAll by rememberSaveable { mutableStateOf(false) }
 
     if (confirmApplyToAll) {
         CardsDialog(

@@ -105,7 +105,7 @@ fun AnnouncementsContent(
     initialQuery: String = "",
     initialSelection: List<String>? = null,
 ) {
-    var query by remember { mutableStateOf(initialQuery) }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     var selectionMode by rememberSaveable { mutableStateOf(initialSelection != null) }
     val selected = rememberSelectedIds()
     // Seeds the selection once; saved with it, so a recreation does not add it again.
@@ -184,7 +184,7 @@ private fun AnnouncementsHeader(
     hasUnread: Boolean,
     onMarkAllRead: () -> Unit,
 ) {
-    var showHelp by remember { mutableStateOf(false) }
+    var showHelp by rememberSaveable { mutableStateOf(false) }
     if (showHelp) {
         StudAppHelpSheet(
             title = stringResource(R.string.announcements_help_title),
