@@ -56,6 +56,32 @@ interface BlubberThreadDao {
     @Query("DELETE FROM blubber_threads WHERE orgId = :orgId")
     suspend fun deleteAllForOrg(orgId: String)
 
+    @Query(
+        "DELETE FROM blubber_comments WHERE orgId = :orgId " +
+            "AND threadId NOT IN (SELECT id FROM blubber_threads WHERE orgId = :orgId)",
+    )
+    suspend fun deleteOrphanedComments(orgId: String)
+
+    @Query(
+        "DELETE FROM blubber_outbox WHERE orgId = :orgId " +
+            "AND threadId NOT IN (SELECT id FROM blubber_threads WHERE orgId = :orgId)",
+    )
+    suspend fun deleteOrphanedOutbox(orgId: String)
+
+    /** Drops the messages, also the unsent ones, whose channel is no longer stored. */
+    @Transaction
+    suspend fun deleteOrphans(orgId: String) {
+        deleteOrphanedComments(orgId)
+        deleteOrphanedOutbox(orgId)
+    }
+
+    /** Drops a channel with its messages. */
+    @Transaction
+    suspend fun deleteWithMessages(id: String, orgId: String) {
+        delete(id, orgId)
+        deleteOrphans(orgId)
+    }
+
     /**
      * Writes channels from the server while keeping the read marker and the
      * sync state of rows that already exist – a refresh only carries server
@@ -73,15 +99,12 @@ interface BlubberThreadDao {
         )
     }
 
-    /** Applies a complete list fetch: upsert what came back, drop the rest. */
+    /** Applies a complete list fetch: upsert what came back, drop the rest with their messages. */
     @Transaction
     suspend fun reconcile(orgId: String, fresh: List<BlubberThreadEntity>) {
-        if (fresh.isEmpty()) {
-            deleteAllForOrg(orgId)
-            return
-        }
         upsertKeepingLocalState(fresh)
         deleteNotIn(orgId, fresh.map { it.id })
+        deleteOrphans(orgId)
     }
 }
 
