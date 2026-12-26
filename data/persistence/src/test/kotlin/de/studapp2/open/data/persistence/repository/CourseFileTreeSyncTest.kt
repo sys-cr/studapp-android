@@ -19,11 +19,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.Collections
 
@@ -62,7 +64,7 @@ class CourseFileTreeSyncTest {
         ],"links":{"next":null}}
     """.trimIndent()
 
-    private fun client(): JsonApiClient {
+    private fun client(status: HttpStatusCode = HttpStatusCode.OK): JsonApiClient {
         val engine = MockEngine { request ->
             requests += request
             val body = when {
@@ -70,7 +72,7 @@ class CourseFileTreeSyncTest {
                 request.url.encodedPath.endsWith("/file-refs") -> fileRefs
                 else -> """{"data":[],"links":{"next":null}}"""
             }
-            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, vndApi))
+            respond(body, status, headersOf(HttpHeaders.ContentType, vndApi))
         }
         return JsonApiClient(
             "https://hs.example/jsonapi.php/v1",
@@ -108,6 +110,30 @@ class CourseFileTreeSyncTest {
             fileSlot.captured.map { it.id to it.folderId },
             "a file nested two levels down is cached, one in an unreadable folder is not",
         )
+    }
+
+    @Test
+    fun `a course without a file area is empty, not failed`() = runTest {
+        for (status in listOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound)) {
+            val dao = mockk<FileDao>(relaxed = true)
+            val repository = FileRepositoryImpl(dao, client(status), FileTreeSyncSession())
+
+            repository.syncCourseFilesPreview("c1", "org", force = true)
+            repository.syncCourseRoot("c1", "org")
+
+            coVerify(exactly = 1) { dao.reconcileCourseTree("c1", "org", emptyList(), emptyList()) }
+            coVerify(exactly = 1) { dao.reconcileCourseFolders("c1", "org", emptyList()) }
+        }
+    }
+
+    @Test
+    fun `any other failure is reported and keeps the stored files`() = runTest {
+        val dao = mockk<FileDao>(relaxed = true)
+        val repository = FileRepositoryImpl(dao, client(HttpStatusCode.InternalServerError), FileTreeSyncSession())
+
+        assertTrue(runCatching { repository.syncCourseFilesPreview("c1", "org", force = true) }.isFailure)
+
+        coVerify(exactly = 0) { dao.reconcileCourseTree(any(), any(), any(), any()) }
     }
 
     @Test
