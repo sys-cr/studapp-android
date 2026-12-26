@@ -46,7 +46,7 @@ class MensaSnapshotTest {
         MensaTile(
             data = MensaTileData(
                 canteenIds = listOf(7, 8),
-                names = mapOf(7 to "Hauptmensa", 8 to "Contine"),
+                names = mapOf(7 to "Hauptmensa", 8 to "Nebenmensa"),
                 menus = mapOf(MensaDayKey(7, today) to MensaDayUi.Menu(meals)),
                 staleSince = mapOf(
                     MensaDayKey(7, today) to today.atTime(9, 30).toInstant(ZoneOffset.UTC).toEpochMilli(),
