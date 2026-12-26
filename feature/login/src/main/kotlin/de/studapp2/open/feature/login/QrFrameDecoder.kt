@@ -8,9 +8,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
-import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.ReaderException
 import com.google.zxing.common.HybridBinarizer
 
 /**
@@ -33,15 +31,9 @@ class QrFrameDecoder {
         val fits = width > 0 && height > 0 && rowStride >= width
         if (!fits || luminance.size < rowStride * (height - 1) + width) return null
         val source = PlanarYUVLuminanceSource(luminance, rowStride, height, 0, 0, width, height, false)
-        return try {
-            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
-        } catch (_: NotFoundException) {
-            null
-        } catch (_: ReaderException) {
-            // Checksum or format errors: a blurred or partial code, try the next frame.
-            null
-        } finally {
-            reader.reset()
-        }
+        // No code, a blurred or partial one, or one the reader stumbles over: try the next frame.
+        val text = runCatching { reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text }.getOrNull()
+        reader.reset()
+        return text
     }
 }

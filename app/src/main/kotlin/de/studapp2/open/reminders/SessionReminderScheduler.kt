@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit
  * Keeps the pending session reminders in step with a plan. Every reminder is
  * one delayed work item named after its session, so replacing is idempotent
  * and survives a restart of the device; other work of the app stays untouched.
+ * Android may run it late on a device lying idle: a punctual one would need the
+ * permission for exact alarms.
  */
 class SessionReminderScheduler(private val context: Context) {
 

@@ -24,12 +24,15 @@ import de.studapp2.open.data.persistence.sync.emptyIfAbsent
 import de.studapp2.open.data.persistence.toFileRefEntity
 import de.studapp2.open.data.persistence.toFolderEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.URL
 
@@ -234,9 +237,9 @@ class FileRepositoryImpl(
  * local test server on loopback where the platform policy permits it, i.e. in
  * debug builds ([openTransportConnection]). Returns true on a 2xx; false on any
  * failure, including a redirect (which would carry the bearer to whatever host
- * it names).
+ * it names). A cancelled caller ends it with the next piece that arrives.
  */
-private fun fetchContent(url: String, authHeader: String, openSink: () -> OutputStream): Boolean {
+private suspend fun fetchContent(url: String, authHeader: String, openSink: () -> OutputStream): Boolean {
     val conn = runCatching { openTransportConnection(URL(url)) }.getOrNull() ?: return false
     return try {
         conn.connectTimeout = CONNECT_TIMEOUT_MS
@@ -244,12 +247,23 @@ private fun fetchContent(url: String, authHeader: String, openSink: () -> Output
         conn.instanceFollowRedirects = false
         conn.setRequestProperty("Authorization", authHeader)
         if (conn.responseCode !in HTTP_SUCCESS) return false
-        conn.inputStream.use { input -> openSink().use { input.copyTo(it) } }
+        conn.inputStream.use { input -> openSink().use { input.copyWhileActive(it) } }
         true
     } catch (ignored: IOException) {
         false
     } finally {
         conn.disconnect()
+    }
+}
+
+/** Copies like [InputStream.copyTo], but stops when the coroutine is cancelled. */
+internal suspend fun InputStream.copyWhileActive(sink: OutputStream) {
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        val count = read(buffer)
+        if (count < 0) return
+        sink.write(buffer, 0, count)
     }
 }
 

@@ -103,7 +103,7 @@ class StudIpDocumentsProvider : DocumentsProvider() {
         val ctx = context ?: throw FileNotFoundException()
         val backend = backend() ?: throw FileNotFoundException()
         val node = DocId.parse(documentId) as? DocId.FileNode ?: throw FileNotFoundException()
-        val file = backend.download(node, ctx) ?: throw FileNotFoundException()
+        val file = runUntilCancelled(signal) { backend.download(node, ctx) } ?: throw FileNotFoundException()
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
@@ -220,15 +220,15 @@ private class Backend(
     }
 
     /** Resolves + downloads a file to the cache, returning the readable file or null. */
-    fun download(node: DocId.FileNode, ctx: Context): File? = runBlocking {
+    suspend fun download(node: DocId.FileNode, ctx: Context): File? {
         val courseId = node.courseId.ifBlank { null }
         val file = suspendCatching { fileRepo.getFileRef(node.fileId, org) }.getOrNull()
             ?: run {
                 withoutProblemNotices { suspendCatching { fileRepo.syncFolder(node.folderId, courseId, org) } }
                 suspendCatching { fileRepo.getFileRef(node.fileId, org) }.getOrNull()
             }
-            ?: return@runBlocking null
-        suspendCatching {
+            ?: return null
+        return suspendCatching {
             downloadAtomically(File(ctx.cacheDir, "files_provider"), safeId(node.fileId)) { sink ->
                 fileRepo.downloadContent(file) { sink }
             }
