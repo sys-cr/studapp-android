@@ -185,6 +185,29 @@ class CalendarSubscribeViewModelTest {
 
         coVerify { prefs.setIcalKey(ORG, "") }
         assertNull(vm.state.value.failure)
+        assertTrue(vm.state.value.resetDone)
+    }
+
+    @Test
+    fun `a key that makes no address says so and is not kept`() = runTest {
+        coEvery { keys.subscription() } returns keyAnswer("a-b", null)
+        val vm = viewModel()
+
+        assertNull(vm.subscriptionFromStudIp())
+
+        assertEquals(CalendarSubscribeViewModel.Failure.FETCH, vm.state.value.failure)
+        coVerify(exactly = 0) { prefs.setIcalKey(any(), any()) }
+    }
+
+    @Test
+    fun `a key that cannot be stored still subscribes`() = runTest {
+        coEvery { keys.subscription() } returns keyAnswer("XtlMLwYW", null)
+        coEvery { prefs.setIcalKey(any(), any()) } throws java.io.IOException("disk full")
+
+        assertEquals(
+            "webcal://studip.example.org/dispatch.php/ical/index/XtlMLwYW",
+            viewModel().subscriptionFromStudIp(),
+        )
     }
 
     @Test

@@ -30,6 +30,10 @@
     <string name="events_subscribe_reset">Schlüssel zurücksetzen</string>
     <string name="events_subscribe_reset_footer">Wer den Schlüssel kennt, kann den Kalender lesen. Nach dem Zurücksetzen hören alle bisherigen Abos auf; das nächste Abonnieren erzeugt einen neuen Schlüssel.</string>
     <string name="events_subscribe_reset_failed">Der Schlüssel ließ sich nicht zurücksetzen. Versuch es später noch einmal.</string>
+    <string name="events_subscribe_reset_done">Der Schlüssel ist zurückgesetzt. Bisherige Abos bekommen keine Termine mehr.</string>
+    <string name="events_subscribe_reset_confirm_title">Schlüssel zurücksetzen?</string>
+    <string name="events_subscribe_reset_confirm_body">Alle bisherigen Abos deines Kalenders hören auf, auch auf anderen Geräten.</string>
+    <string name="events_subscribe_reset_cancel">Abbrechen</string>
     <string name="events_subscribe_switched_off">Deine Hochschule gibt den Kalender-Schlüssel gerade nicht direkt an die App. Hol ihn dir in Stud.IP und füg ihn hier ein.</string>
     <string name="events_subscribe_choose_app">Kalender-App wählen</string>
     <string name="events_menu">Optionen</string>
@@ -60,6 +64,7 @@
     <string name="events_week_error_title">Stundenplan konnte nicht geladen werden</string>
     <string name="events_week_error_body">Bitte später erneut versuchen.</string>
     <string name="events_week_loading_a11y">Stundenplan wird geladen</string>
+    <string name="events_slot_a11y">%1$s, %2$s: %3$s</string>
     <string name="event_detail_title">Termin</string>
     <string name="event_detail_back_a11y">Zurück zu den Terminen</string>
     <string name="event_detail_time_range">%1$s bis %2$s</string>
@@ -86,5 +91,5 @@
     <string name="events_subscribe_action_footer">Das Abo enthält deinen iCal-Schlüssel und bleibt in deiner Kalender-App, auch wenn du dich in der App abmeldest. Entferne es bei Bedarf in der Kalender-App und erneuere den Schlüssel in Stud.IP.</string>
     <string name="events_subscribe_automatic_header">Kalender abonnieren</string>
     <string name="events_subscribe_failed_title">Abonnement konnte nicht eingerichtet werden</string>
-    <string name="events_subscribe_failed_body">Bitte prüfe den Schlüssel oder versuche es später erneut.</string>
+    <string name="events_subscribe_failed_body">Auf diesem Gerät nimmt keine App Kalender-Abos an. Installiere eine Kalender-App, die Kalender abonnieren kann, und versuche es noch einmal.</string>
 </resources>

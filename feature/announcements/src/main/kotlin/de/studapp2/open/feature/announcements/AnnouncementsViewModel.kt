@@ -10,6 +10,7 @@ import de.studapp2.open.core.domain.Announcement
 import de.studapp2.open.core.repository.AnnouncementRepository
 import de.studapp2.open.core.repository.CourseRepository
 import de.studapp2.open.core.repository.ListWindow
+import de.studapp2.open.core.util.launchWrite
 import de.studapp2.open.core.util.suspendCatching
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -99,13 +100,13 @@ class AnnouncementsViewModel(
     }
 
     fun markRead(id: String) {
-        viewModelScope.launch { repository.markRead(id) }
+        viewModelScope.launchWrite { repository.markRead(id) }
     }
 
     /** Marks the announcements [ids] read in one write (the selection's "Auswahl als gelesen markieren"). */
     fun markRead(ids: Collection<String>) {
         if (ids.isEmpty()) return
-        viewModelScope.launch { suspendCatching { repository.markRead(ids, orgId) } }
+        viewModelScope.launchWrite { repository.markRead(ids, orgId) }
     }
 
     /**
@@ -117,6 +118,6 @@ class AnnouncementsViewModel(
         val items = (uiState.value as? AnnouncementsUiState.Loaded)?.items ?: return
         val ids = unreadInFilter(items, query.trim(), courseTitles.value).map { it.id }
         if (ids.isEmpty()) return
-        viewModelScope.launch { suspendCatching { repository.markRead(ids, orgId) } }
+        viewModelScope.launchWrite { repository.markRead(ids, orgId) }
     }
 }

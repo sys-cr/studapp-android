@@ -8,9 +8,15 @@ plugins {
 
 android {
     namespace = "de.studapp2.open.feature.events"
+    testOptions.unitTests.isIncludeAndroidResources = true
+    // Robolectric reads FileDescriptor internals that newer JDKs lock down.
+    testOptions.unitTests.all { it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED") }
 }
 
 dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.compose)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testRuntimeOnly(libs.jupiter.vintage.engine)
 }

@@ -25,6 +25,7 @@ import java.util.TimeZone
 internal fun buildIcs(
     events: List<Event>,
     describeCourseNumber: (String) -> String,
+    untitled: String,
     nowMillis: Long = System.currentTimeMillis(),
 ): String {
     val stamp = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
@@ -48,7 +49,7 @@ internal fun buildIcs(
         line("DTEND:${stamp.format(Date(e.end * 1000))}")
         // SUMMARY carries the cleaned title; the internal course number goes into
         // its own DESCRIPTION field instead of being embedded in the title.
-        line("SUMMARY:${icsEscape(e.displayTitle ?: "")}")
+        line("SUMMARY:${icsEscape(e.displayTitle ?: untitled)}")
         e.title?.let { EventTitleCleaner.courseCode(it) }
             ?.let { line("DESCRIPTION:${icsEscape(describeCourseNumber(it))}") }
         e.location?.let { line("LOCATION:${icsEscape(it)}") }
@@ -108,7 +109,8 @@ internal fun exportEventsToCalendar(context: Context, events: List<Event>): Bool
     return runCatching {
         val dir = File(context.cacheDir, "calendar").apply { mkdirs() }
         val file = File(dir, "studapp-events.ics")
-        file.writeText(buildIcs(events, { context.getString(R.string.events_ics_course_number, it) }))
+        val untitled = context.getString(R.string.events_default_title)
+        file.writeText(buildIcs(events, { context.getString(R.string.events_ics_course_number, it) }, untitled))
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "text/calendar")
