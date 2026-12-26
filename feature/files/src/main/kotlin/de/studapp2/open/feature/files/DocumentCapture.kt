@@ -23,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -86,6 +87,7 @@ internal class DocumentCapture(
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     },
     private val writePdf: (List<File>, File) -> Boolean = ::writeScanPdf,
+    unfinished: CapturePhase? = null,
 ) {
     private val photos = photoPaths.map(::File).filter { it.exists() }.toMutableList()
     private var pending: File? = pendingPath?.let(::File)
@@ -100,7 +102,7 @@ internal class DocumentCapture(
     internal var onFile: (Uri) -> Unit = {}
 
     var phase: CapturePhase by mutableStateOf(
-        if (pending != null) CapturePhase.Capturing else reviewOrIdle(),
+        if (pending != null) CapturePhase.Capturing else unfinished ?: reviewOrIdle(),
     )
         private set
 
@@ -192,6 +194,11 @@ internal class DocumentCapture(
         }
     }
 
+    /** Reads the pages again when the screen was recreated while they were being read. */
+    fun resume() {
+        if (phase == CapturePhase.Recognising) recognise()
+    }
+
     /** Writes the recognised [text] as a text file and hands it over. */
     fun uploadText(text: String) {
         val pages = photos.toList()
@@ -232,15 +239,36 @@ internal class DocumentCapture(
 
     private fun scanDir(): File = File(context.cacheDir, SCAN_CACHE_DIR).apply { mkdirs() }
 
-    internal fun saveState(): List<String> = listOf(pending?.path.orEmpty()) + photos.map { it.path }
+    internal fun saveState(): List<String> {
+        val reading = phase == CapturePhase.Recognising
+        val text = (phase as? CapturePhase.Recognised)?.text.orEmpty()
+        return listOf(pending?.path.orEmpty(), if (reading) READING else "", text) + photos.map { it.path }
+    }
 
     companion object {
         fun saver(context: Context) = Saver<DocumentCapture, List<String>>(
             save = { it.saveState() },
-            restore = { saved ->
-                DocumentCapture(context, saved.drop(1), saved.firstOrNull()?.takeIf { it.isNotEmpty() })
-            },
+            restore = { saved -> restored(context, saved) },
         )
+
+        internal fun restored(context: Context, saved: List<String>): DocumentCapture {
+            val (pending, reading, text) = saved
+            return DocumentCapture(
+                context = context,
+                photoPaths = saved.drop(STATE_FIELDS),
+                pendingPath = pending.takeIf { it.isNotEmpty() },
+                unfinished = when {
+                    reading == READING -> CapturePhase.Recognising
+                    text.isNotEmpty() -> CapturePhase.Recognised(text)
+                    else -> null
+                },
+            )
+        }
+
+        private const val READING = "reading"
+
+        /** What [saveState] lists before the photos. */
+        private const val STATE_FIELDS = 3
     }
 }
 
@@ -265,6 +293,7 @@ internal fun rememberDocumentCapture(scope: CoroutineScope, onFile: (Uri) -> Uni
         capture.scope = scope
         capture.onFile = onFile
     }
+    LaunchedEffect(capture) { capture.resume() }
     return capture
 }
 

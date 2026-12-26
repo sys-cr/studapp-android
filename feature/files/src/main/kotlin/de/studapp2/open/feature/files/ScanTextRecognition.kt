@@ -7,6 +7,7 @@ package de.studapp2.open.feature.files
 import android.content.Context
 import com.googlecode.tesseract.android.TessBaseAPI
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -57,7 +58,12 @@ internal class ScanTextRecognizer(private val context: Context) {
             try {
                 if (!api.init(dataPath.path, RECOGNITION_LANGUAGES, TessBaseAPI.OEM_LSTM_ONLY)) return@runCatching null
                 api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
-                joinScanPages(photos.mapNotNull { readPage(api, it) })
+                joinScanPages(
+                    photos.mapNotNull {
+                        ensureActive()
+                        readPage(api, it)
+                    },
+                )
             } finally {
                 api.recycle()
             }

@@ -4,8 +4,8 @@
 
 package de.studapp2.open
 
-import de.studapp2.open.feature.files.FILES_OPEN_CACHE_DIR
 import de.studapp2.open.feature.files.SCAN_CACHE_DIR
+import de.studapp2.open.ui.files.FILES_OPEN_CACHE_DIR
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

@@ -2,10 +2,11 @@
 <resources>
     <string name="files_title">Dateien</string>
     <string name="files_root_empty_title">Noch keine Dateien</string>
-    <string name="files_root_empty_desc">Sobald du einen Kursordner geöffnet hast, erscheinen die Dateien hier, nach Veranstaltung gruppiert.</string>
+    <string name="files_root_empty_desc">Sobald es in deinen Veranstaltungen dieses Semesters Dateien gibt, erscheinen sie hier, nach Veranstaltung gruppiert.</string>
     <string name="files_error_title">Dateien konnten nicht geladen werden</string>
     <string name="files_error_message">Bitte prüfe deine Internetverbindung.</string>
     <string name="files_error_retry">Erneut versuchen</string>
+    <string name="files_refresh_failed">Aktualisieren fehlgeschlagen. Du siehst den letzten Stand.</string>
     <string name="files_loading">Lade Dateien …</string>
     <string name="files_loading_a11y">Dateien werden geladen</string>
     <string name="files_folder_empty_title">Dieser Ordner ist leer</string>
@@ -22,7 +23,7 @@
     <string name="files_share_chooser">Datei teilen</string>
     <string name="files_upload">Datei hochladen</string>
     <string name="files_upload_error_title">Upload fehlgeschlagen</string>
-    <string name="files_upload_error_desc">Netzwerkfehler. Versuche es gleich noch einmal.</string>
+    <string name="files_upload_error_desc">Die Datei ließ sich nicht hochladen. Prüfe deine Internetverbindung und ob die Datei für diesen Ordner zu groß oder ihr Typ dort nicht erlaubt ist.</string>
     <string name="files_upload_error_ok">OK</string>
     <string name="files_uploading">Datei wird hochgeladen …</string>
     <string name="files_scan">Dokument scannen …</string>
@@ -36,6 +37,8 @@
     <string name="files_open_file">Datei laden und öffnen</string>
     <string name="files_search_placeholder">Dateien durchsuchen</string>
     <string name="files_search_clear">Suche zurücksetzen</string>
+    <string name="files_search_empty_title">Keine Treffer</string>
+    <string name="files_search_empty_desc">Keine Veranstaltung und keine Datei passt zu deiner Suche.</string>
     <string name="files_expand_more">Mehr laden</string>
     <string name="files_save">In „Downloads“ sichern</string>
     <string name="files_save_done">In „Downloads“ gesichert</string>
@@ -43,7 +46,7 @@
     <string name="files_preview_loading">Datei wird geladen …</string>
     <string name="files_preview_loading_a11y">Datei wird geladen</string>
     <string name="files_preview_error_title">Vorschau fehlgeschlagen</string>
-    <string name="files_preview_error_message">Netzwerkfehler. Versuche es gleich noch einmal.</string>
+    <string name="files_preview_error_message">Die Datei ließ sich nicht laden. Prüfe deine Internetverbindung und den freien Speicherplatz.</string>
     <string name="files_preview_open">Öffnen</string>
     <string name="files_preview_share">Teilen</string>
     <string name="files_preview_close">Schließen</string>

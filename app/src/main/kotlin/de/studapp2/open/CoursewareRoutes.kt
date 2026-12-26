@@ -6,8 +6,12 @@ package de.studapp2.open
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import de.studapp2.open.core.domain.ExternalLinkSanitizer
@@ -22,8 +26,11 @@ import de.studapp2.open.data.jsonapi.WebLoginTicketClient
 import de.studapp2.open.feature.courseware.CoursewareActions
 import de.studapp2.open.feature.courseware.CoursewareCardViewModel
 import de.studapp2.open.feature.courseware.CoursewareCourseCard
+import de.studapp2.open.feature.courseware.CoursewareDestination
 import de.studapp2.open.feature.courseware.CoursewareRoot
+import de.studapp2.open.feature.courseware.CoursewareUnitsState
 import de.studapp2.open.feature.courseware.CoursewareViewModel
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -73,8 +80,17 @@ internal fun CoursewareRoute(
     val context = LocalContext.current
     val handover = rememberSingleTask()
     val tickets: WebLoginTicketClient = koinInject { parametersOf(session.jsonApiBaseUrl, session.orgId) }
+    // The open page as unit and page id, for the case that the system ends the app meanwhile.
+    var openPage by rememberSaveable(courseId) { mutableStateOf<List<String>?>(null) }
     val viewModel: CoursewareViewModel = koinViewModel(key = "courseware-$courseId-$startUnitId") {
-        parametersOf(session.orgId, session.jsonApiBaseUrl, courseId, startUnitId)
+        val lastPage = openPage?.let { (unitId, elementId) -> CoursewareDestination.Page(unitId, elementId) }
+        parametersOf(session.orgId, session.jsonApiBaseUrl, courseId, startUnitId, lastPage)
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.state.filter { it.units is CoursewareUnitsState.Loaded }.collect { state ->
+            val page = state.destination as? CoursewareDestination.Page
+            openPage = page?.let { listOf(it.unitId, it.elementId) }
+        }
     }
     CoursewareRoot(
         viewModel = viewModel,

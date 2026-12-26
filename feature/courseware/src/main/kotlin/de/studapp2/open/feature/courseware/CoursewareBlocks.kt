@@ -204,7 +204,7 @@ private fun FileBlock(block: CoursewareBlock.File, openFile: (String, Courseware
 @Composable
 private fun CodeBlock(block: CoursewareBlock.Code) {
     val colors = studAppColors()
-    val spoken = stringResource(R.string.courseware_code_a11y, block.language) + ": " + block.content
+    val spoken = stringResource(R.string.courseware_code_a11y, block.language).trim() + ": " + block.content
     Column(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),

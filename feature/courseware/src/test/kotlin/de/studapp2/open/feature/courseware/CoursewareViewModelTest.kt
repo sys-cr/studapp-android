@@ -45,6 +45,7 @@ class CoursewareViewModelTest {
     private class FixtureSource : CoursewareSource {
         var failure: CoursewareFailure? = null
         var pageFailure: CoursewareFailure? = null
+        var treeFailure: CoursewareFailure? = null
         var fileInfo = CoursewareFileInfo(PDF, "skript.pdf", "application/pdf", 632, 0, true)
         val requests = mutableListOf<String>()
 
@@ -61,6 +62,7 @@ class CoursewareViewModelTest {
         override suspend fun tree(unit: CoursewareUnit, etag: String?): CoursewareTreeAnswer {
             requests += "tree:${unit.id}"
             check()
+            treeFailure?.let { throw CoursewareException(it) }
             val root = CoursewareElement(
                 unit.rootId,
                 unit.title,
@@ -100,7 +102,7 @@ class CoursewareViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(start: String? = null) = CoursewareViewModel(
+    private fun viewModel(start: String? = null, lastPage: CoursewareDestination.Page? = null) = CoursewareViewModel(
         repository = repository,
         files = mockk<FileRepository>(relaxed = true),
         courseId = COURSE,
@@ -108,6 +110,7 @@ class CoursewareViewModelTest {
         images = mockk(relaxed = true),
         isMetered = { metered },
         startUnitId = start,
+        lastPage = lastPage,
     )
 
     @Test
@@ -202,6 +205,26 @@ class CoursewareViewModelTest {
         vm.retry()
         assertEquals(CoursewarePageState.Gone, vm.state.value.page)
         assertTrue(source.requests.count { it.startsWith("tree") } > trees + 1)
+    }
+
+    @Test
+    fun `a page that is gone stays told as gone when the tree fails too`() = runTest {
+        val vm = viewModel(start = "1")
+        source.pageFailure = CoursewareFailure.NotFound
+        source.treeFailure = CoursewareFailure.Unauthorized
+        vm.goTo("2")
+        assertEquals(CoursewarePageState.Gone, vm.state.value.page)
+        assertEquals(null, vm.state.value.tree)
+    }
+
+    @Test
+    fun `the page open when the system ended the app opens again`() = runTest {
+        val page = CoursewareDestination.Page("1", "2")
+
+        assertEquals(listOf(CoursewareDestination.Units, page), viewModel(lastPage = page).state.value.stack)
+        assertEquals(listOf(page), viewModel(start = "1", lastPage = page).state.value.stack)
+        val gone = CoursewareDestination.Page("no-longer-there", "2")
+        assertEquals(listOf(CoursewareDestination.Units), viewModel(lastPage = gone).state.value.stack)
     }
 
     @Test

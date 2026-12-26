@@ -20,7 +20,10 @@ import de.studapp2.open.core.repository.SemesterRepository
 import de.studapp2.open.core.repository.UserRepository
 import de.studapp2.open.core.util.RunningKeys
 import de.studapp2.open.core.util.suspendCatching
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,11 +34,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 
 /**
@@ -157,8 +163,12 @@ class FilesViewModel(
             syncCourses(semesterIdToSync())
             // Pull-to-refresh means "give me current data", so the per-session
             // skip is bypassed for the courses actually on screen.
-            courses.value.forEach { syncCoursePreview(it.id, force = true) }
+            val previews = courses.value.map { syncCoursePreview(it.id, force = true) }
             _refreshing.value = false
+            previews.joinAll()
+            val failed = coursesFailed.value || previewsFailed.value
+            // Without files the screen shows the failure itself.
+            if (failed && courseGroups.value.isNotEmpty()) refreshFailures.send(Unit)
         }
     }
 
@@ -205,9 +215,9 @@ class FilesViewModel(
     /** Lazily syncs a course's root folders + their files for the inline preview.
      *  Skipped when this session already crawled the course; [force] (pull-to-
      *  refresh) crawls again. */
-    fun syncCoursePreview(courseId: String, force: Boolean = false) {
+    fun syncCoursePreview(courseId: String, force: Boolean = false): Job {
         runningSyncs.update { it + 1 }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 // Bounded: a refresh over many courses must not fan out unbounded crawls.
                 val result = crawlGate.withPermit {
@@ -224,6 +234,11 @@ class FilesViewModel(
 
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    private val refreshFailures = Channel<Unit>(Channel.CONFLATED)
+
+    /** One signal per pull-to-refresh that failed while the screen shows what it had before. */
+    val refreshFailed: Flow<Unit> = refreshFailures.receiveAsFlow()
 
     /**
      * Fetches one folder level from the server: the course's (or the personal
@@ -243,8 +258,12 @@ class FilesViewModel(
     /** Streams [file] into the stream [sink] opens; false on any failure. */
     suspend fun download(file: FileRef, sink: (String) -> OutputStream) = fileRepository.downloadContent(file, sink)
 
-    private val _uploading = MutableStateFlow(false)
-    val uploading: StateFlow<Boolean> = _uploading.asStateFlow()
+    private val runningUploads = MutableStateFlow(0)
+
+    /** True while a file or a scan is on its way; a scan may join a running upload. */
+    val uploading: StateFlow<Boolean> = runningUploads
+        .map { it > 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Set when an upload fails – the UI shows an alert and then clears it. Mirrors
      *  the iOS upload error alert (mapped reason). */
@@ -266,11 +285,24 @@ class FilesViewModel(
         folderId: String,
         courseId: String?,
     ) {
+        viewModelScope.launch { upload(uri, contentResolver, folderId, courseId) }
+    }
+
+    /** Uploads the finished [scan] like [uploadFromUri]; the app's own copy goes afterwards. */
+    fun uploadScan(scan: Uri, contentResolver: ContentResolver, folderId: String, courseId: String?) {
         viewModelScope.launch {
-            _uploading.value = true
+            upload(scan, contentResolver, folderId, courseId)
+            suspendCatching { withContext(Dispatchers.IO) { contentResolver.delete(scan, null, null) } }
+        }
+    }
+
+    private suspend fun upload(uri: Uri, contentResolver: ContentResolver, folderId: String, courseId: String?) {
+        runningUploads.update { it + 1 }
+        try {
             val ok = fileRepository.uploadFile(folderId, courseId, ContentUriDocument(contentResolver, uri), orgId)
             if (!ok) _uploadError.value = true
-            _uploading.value = false
+        } finally {
+            runningUploads.update { it - 1 }
         }
     }
 
@@ -278,8 +310,9 @@ class FilesViewModel(
     fun refresh(courseId: String, folderId: String?) {
         viewModelScope.launch {
             _refreshing.value = true
-            syncLevel(courseId, folderId)
+            val ok = syncLevel(courseId, folderId)
             _refreshing.value = false
+            if (!ok) refreshFailures.send(Unit)
         }
     }
 

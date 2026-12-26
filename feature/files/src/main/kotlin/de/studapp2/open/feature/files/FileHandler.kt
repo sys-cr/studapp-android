@@ -14,7 +14,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarDuration
@@ -25,13 +24,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import de.studapp2.open.core.domain.FileRef
+import de.studapp2.open.ui.files.FileRefSaver
+import de.studapp2.open.ui.files.fetchForViewing
+import de.studapp2.open.ui.files.mimeTypeFor
+import de.studapp2.open.ui.files.sharedUriFor
+import de.studapp2.open.ui.files.viewFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
@@ -58,33 +62,22 @@ internal class FileHandler(
     /** Downloads [file] into app-private cache; null when that failed. */
     suspend fun fetch(file: FileRef): File? {
         viewModel.recordFileOpen(file.id)
-        var target: File? = null
-        val ok = viewModel.download(file) { name ->
-            val dir = File(context.cacheDir, "$FILES_OPEN_CACHE_DIR/${file.id.replace(UNSAFE_ID, "_")}")
-                .apply { mkdirs() }
-            File(dir, name).also { target = it }.outputStream()
-        }
-        return target.takeIf { ok }
+        return context.fetchForViewing(file.id) { sink -> viewModel.download(file, sink) }
     }
 
     /** Opens [local] in a viewer app; false when no app can show it. */
-    fun view(local: File): Boolean {
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uriFor(local), mimeTypeFor(local.name))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        return runCatching { context.startActivity(intent) }.isSuccess
-    }
+    fun view(local: File): Boolean = context.viewFile(local)
 
     /** Offers [local] in the system share sheet. */
     fun share(local: File) {
-        runCatching { context.startActivity(shareChooserIntent(uriFor(local), mimeTypeFor(local.name), shareTitle)) }
+        runCatching {
+            val chooser = shareChooserIntent(context.sharedUriFor(local), mimeTypeFor(local.name), shareTitle)
+            context.startActivity(chooser)
+        }
     }
 
     /** Saves [file] to Downloads; [onResult] learns whether that worked. */
     fun save(file: FileRef, onResult: (Boolean) -> Unit = {}) = requestSave(file, onResult)
-
-    private fun uriFor(local: File): Uri =
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", local)
 }
 
 /** The [FileHandler] of a Files screen; save outcomes show in [snackbar]. */
@@ -94,7 +87,9 @@ internal fun rememberFileHandler(viewModel: FilesViewModel, snackbar: SnackbarHo
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
     val notifier = remember(appContext) { DownloadNotifier(appContext) }
-    var pendingSave by remember { mutableStateOf<Pair<FileRef, (Boolean) -> Unit>?>(null) }
+    // The question for the permission may outlive this composition; the file to save does too.
+    var pendingSave by rememberSaveable(stateSaver = FileRefSaver) { mutableStateOf<FileRef?>(null) }
+    var pendingResult by remember { mutableStateOf<(Boolean) -> Unit>({}) }
     val saved = stringResource(R.string.files_download_saved)
     val failed = stringResource(R.string.files_download_failed)
     val retry = stringResource(R.string.files_download_retry)
@@ -121,7 +116,7 @@ internal fun rememberFileHandler(viewModel: FilesViewModel, snackbar: SnackbarHo
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Saved either way; without the permission the snackbar is the only feedback.
-        pendingSave?.let { (file, onResult) -> save(file, onResult) }
+        pendingSave?.let { file -> save(file, pendingResult) }
         pendingSave = null
     }
 
@@ -133,7 +128,8 @@ internal fun rememberFileHandler(viewModel: FilesViewModel, snackbar: SnackbarHo
                 if (hasNotificationPermission(context)) {
                     save(file, onResult)
                 } else {
-                    pendingSave = file to onResult
+                    pendingSave = file
+                    pendingResult = onResult
                     permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             },
@@ -202,7 +198,7 @@ private fun insertPendingDownload(resolver: ContentResolver, name: String, mimeT
 private suspend fun saveToDownloads(context: Context, viewModel: FilesViewModel, file: FileRef): SavedFile? {
     val resolver = context.contentResolver
     var item: Uri? = null
-    var mimeType = GENERIC_MIME
+    var mimeType = mimeTypeFor(file.name)
     val sink: (String) -> OutputStream = { name ->
         mimeType = mimeTypeFor(name)
         val uri = insertPendingDownload(resolver, name, mimeType)
@@ -225,20 +221,3 @@ private suspend fun saveToDownloads(context: Context, viewModel: FilesViewModel,
     }.isSuccess
     return if (ok && finished) SavedFile(uri, mimeType) else null
 }
-
-/** MIME type from the file extension; unknown extensions stay generic. */
-private fun mimeTypeFor(fileName: String): String {
-    val extension = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: GENERIC_MIME
-}
-
-/**
- * Cache directory holding files copied out for an external viewer.
- *
- * Public because it is personal content that has to go when the session does:
- * the teardown deletes it by name, and a rename here that the teardown does not
- * follow would silently leave a user's course files on the device.
- */
-const val FILES_OPEN_CACHE_DIR = "files_open"
-private const val GENERIC_MIME = "application/octet-stream"
-private val UNSAFE_ID = Regex("[^A-Za-z0-9._-]")

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Pending
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +74,7 @@ import de.studapp2.open.ui.components.StudAppSearchField
 import de.studapp2.open.ui.components.StudAppSemesterPicker
 import de.studapp2.open.ui.components.bottomBarInset
 import de.studapp2.open.ui.components.bottomBarPadding
+import de.studapp2.open.ui.files.FileRefSaver
 import de.studapp2.open.ui.theme.HitTarget
 import de.studapp2.open.ui.theme.Radius
 import de.studapp2.open.ui.theme.Spacing
@@ -99,7 +101,8 @@ fun FilesScreen(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val handler = rememberFileHandler(viewModel, snackbarHostState)
-    var preview by remember { mutableStateOf<FileRef?>(null) }
+    RefreshFailureNotice(viewModel, snackbarHostState)
+    var preview by rememberSaveable(stateSaver = FileRefSaver) { mutableStateOf<FileRef?>(null) }
 
     // The semester's files are fetched once per session, like the iOS semester sync.
     val courseIds = courses.map { it.id }
@@ -128,6 +131,13 @@ fun FilesScreen(
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
+}
+
+/** Says when a pull-to-refresh failed and the list still shows what it had. */
+@Composable
+internal fun RefreshFailureNotice(viewModel: FilesViewModel, snackbar: SnackbarHostState) {
+    val text = stringResource(R.string.files_refresh_failed)
+    LaunchedEffect(viewModel, text) { viewModel.refreshFailed.collect { snackbar.showSnackbar(text) } }
 }
 
 /** Snapshot of the Files root for [FilesContent]. */
@@ -220,7 +230,7 @@ private fun FilesSubBar(
     Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(studAppColors().separator))
 }
 
-/** Loading, error, or the scrolling list with the personal card and the course blocks. */
+/** Loading, or the scrolling list with the personal card and the course blocks. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FilesBody(state: FilesState, actions: FilesActions, query: String) {
@@ -229,24 +239,18 @@ private fun FilesBody(state: FilesState, actions: FilesActions, query: String) {
             title = stringResource(R.string.files_loading),
             contentDescription = stringResource(R.string.files_loading_a11y),
         )
-        state.groups.isEmpty() && state.loadError -> StudAppErrorState(
-            title = stringResource(R.string.files_error_title),
-            message = stringResource(R.string.files_error_message),
-            retryLabel = stringResource(R.string.files_error_retry),
-            onRetry = actions.onRetry,
-        )
         else -> PullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = actions.onRefresh,
             modifier = Modifier.fillMaxSize(),
         ) {
-            FilesList(groups = filterCourseFiles(state.groups, query), actions = actions)
+            FilesList(state = state, groups = filterCourseFiles(state.groups, query), actions = actions)
         }
     }
 }
 
 @Composable
-private fun FilesList(groups: List<CourseFileGroup>, actions: FilesActions) {
+private fun FilesList(state: FilesState, groups: List<CourseFileGroup>, actions: FilesActions) {
     // Blocks the person opened with "Load more"; they stay open while the tab lives.
     var expanded by rememberSaveable { mutableStateOf(emptySet<String>()) }
     LazyColumn(
@@ -264,14 +268,40 @@ private fun FilesList(groups: List<CourseFileGroup>, actions: FilesActions) {
         }
         if (groups.isEmpty()) {
             item(key = "empty") {
-                StudAppEmptyState(
-                    icon = Icons.Outlined.Inbox,
-                    title = stringResource(R.string.files_root_empty_title),
-                    description = stringResource(R.string.files_root_empty_desc),
+                NoFiles(
+                    hasFiles = state.groups.isNotEmpty(),
+                    loadError = state.loadError,
+                    onRetry = actions.onRetry,
                     modifier = Modifier.fillParentMaxHeight(EMPTY_STATE_HEIGHT),
                 )
             }
         }
+    }
+}
+
+/** Why no file is listed: the search found none, they could not be loaded, or there are none. */
+@Composable
+private fun NoFiles(hasFiles: Boolean, loadError: Boolean, onRetry: () -> Unit, modifier: Modifier) {
+    when {
+        hasFiles -> StudAppEmptyState(
+            icon = Icons.Outlined.SearchOff,
+            title = stringResource(R.string.files_search_empty_title),
+            description = stringResource(R.string.files_search_empty_desc),
+            modifier = modifier,
+        )
+        loadError -> StudAppErrorState(
+            title = stringResource(R.string.files_error_title),
+            message = stringResource(R.string.files_error_message),
+            retryLabel = stringResource(R.string.files_error_retry),
+            onRetry = onRetry,
+            modifier = modifier,
+        )
+        else -> StudAppEmptyState(
+            icon = Icons.Outlined.Inbox,
+            title = stringResource(R.string.files_root_empty_title),
+            description = stringResource(R.string.files_root_empty_desc),
+            modifier = modifier,
+        )
     }
 }
 

@@ -16,8 +16,8 @@ import de.studapp2.open.data.persistence.deleteCacheDirectories
 import de.studapp2.open.data.persistence.repository.EnrolledCourseIdsCache
 import de.studapp2.open.data.persistence.repository.MessageReadMarks
 import de.studapp2.open.data.sync.forum.OpenForumReplies
-import de.studapp2.open.feature.files.FILES_OPEN_CACHE_DIR
 import de.studapp2.open.feature.files.SCAN_CACHE_DIR
+import de.studapp2.open.ui.files.FILES_OPEN_CACHE_DIR
 import kotlinx.coroutines.CancellationException
 import java.io.File
 

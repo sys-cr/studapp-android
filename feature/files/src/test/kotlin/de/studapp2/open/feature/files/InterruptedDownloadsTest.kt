@@ -19,6 +19,8 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +28,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class InterruptedDownloadsTest {
@@ -63,6 +66,19 @@ class InterruptedDownloadsTest {
         clearInterruptedDownloads(app, startedAt = 0)
 
         assertEquals(1, shadowOf(manager).allNotifications.count { it.isOngoing() })
+    }
+
+    @Test
+    fun aCopyForAViewerGoesAfterADay() = runBlocking {
+        val folder = File(app.cacheDir, "files_open/f1").apply { mkdirs() }
+        val copy = File(folder, "Skript.pdf").apply { writeText("x") }
+
+        clearInterruptedDownloads(app, startedAt = System.currentTimeMillis())
+        assertTrue(copy.exists())
+
+        clearInterruptedDownloads(app, startedAt = System.currentTimeMillis() + 25 * HOUR)
+        assertFalse(copy.exists())
+        assertFalse(folder.exists())
     }
 
     private fun Notification.isOngoing() = flags and Notification.FLAG_ONGOING_EVENT != 0

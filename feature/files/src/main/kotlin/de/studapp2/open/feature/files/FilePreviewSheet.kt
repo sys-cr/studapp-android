@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,20 +92,22 @@ data class PreviewActions(
  */
 @Composable
 internal fun FilePreviewSheet(file: FileRef, handler: FileHandler, onDismiss: () -> Unit) {
-    var phase by remember(file.id) { mutableStateOf<PreviewPhase>(PreviewPhase.Loading) }
-    var local by remember(file.id) { mutableStateOf<File?>(null) }
-    var saved by remember(file.id) { mutableStateOf(false) }
+    // Kept when the screen is recreated, so the file is neither fetched nor handed to the viewer again.
+    var localPath by rememberSaveable(file.id) { mutableStateOf<String?>(null) }
+    var noViewer by rememberSaveable(file.id) { mutableStateOf(false) }
+    var saved by rememberSaveable(file.id) { mutableStateOf(false) }
+    var failed by remember(file.id) { mutableStateOf(false) }
     var attempt by remember(file.id) { mutableIntStateOf(0) }
+    val local = localPath?.let(::File)
 
     LaunchedEffect(file.id, attempt) {
-        phase = PreviewPhase.Loading
+        if (local?.exists() == true) return@LaunchedEffect
+        localPath = null
+        failed = false
         val fetched = handler.fetch(file)
-        local = fetched
-        phase = if (fetched == null) {
-            PreviewPhase.Failed
-        } else {
-            PreviewPhase.Ready(noViewer = !handler.view(fetched))
-        }
+        failed = fetched == null
+        noViewer = fetched != null && !handler.view(fetched)
+        localPath = fetched?.path
     }
 
     Dialog(
@@ -113,13 +116,17 @@ internal fun FilePreviewSheet(file: FileRef, handler: FileHandler, onDismiss: ()
     ) {
         FilePreviewContent(
             file = file,
-            phase = phase,
+            phase = when {
+                failed -> PreviewPhase.Failed
+                local == null -> PreviewPhase.Loading
+                else -> PreviewPhase.Ready(noViewer)
+            },
             saved = saved,
             actions = PreviewActions(
                 onClose = onDismiss,
                 onRetry = { attempt++ },
                 onOpen = {
-                    local?.let { phase = PreviewPhase.Ready(noViewer = !handler.view(it)) }
+                    local?.let { noViewer = !handler.view(it) }
                 },
                 onShare = { local?.let(handler::share) },
                 onSave = { handler.save(file) { ok -> if (ok) saved = true } },

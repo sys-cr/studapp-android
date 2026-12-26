@@ -37,9 +37,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -164,10 +165,16 @@ private fun Neighbours.actions(onGoTo: (String) -> Unit): List<CustomAccessibili
     next?.let { target -> CustomAccessibilityAction(nextLabel) { true.also { onGoTo(target.id) } } },
 )
 
+/** The accordion sections of a page that are open. */
+private val ExpandedSections = listSaver<SnapshotStateMap<String, Boolean>, String>(
+    save = { sections -> sections.filterValues { it }.keys.toList() },
+    restore = { open -> mutableStateMapOf<String, Boolean>().apply { open.forEach { put(it, true) } } },
+)
+
 @Composable
 private fun PageList(state: CoursewareUiState, tree: CoursewareTree?, elementId: String, handlers: PageHandlers) {
     val around = neighbours(tree, elementId)
-    val expanded = remember(elementId) { mutableStateMapOf<String, Boolean>() }
+    val expanded = rememberSaveable(elementId, saver = ExpandedSections) { mutableStateMapOf() }
     val blocks = handlers.blocks.copy(tree = tree, currentElementId = elementId)
     val pageState = state.page
     val loaded = pageState as? CoursewarePageState.Loaded
