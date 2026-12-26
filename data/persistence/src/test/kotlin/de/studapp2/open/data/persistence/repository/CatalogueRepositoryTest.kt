@@ -83,6 +83,23 @@ class CatalogueRepositoryTest {
         assertEquals(listOf("c1", "c2", "c3"), found.map { it.id })
     }
 
+    @Test
+    fun `the semesters of all pages are offered`() = runTest {
+        // Stud.IP lists the oldest first, 30 a page: the current one comes last.
+        val pages = listOf(
+            """{"data":[${semester("old")}],"links":{"next":"/semesters?page[offset]=30"}}""",
+            """{"data":[${semester("current")}],"links":{"next":null}}""",
+        )
+        var served = 0
+        val repo = CatalogueRepositoryImpl(client({ served++ }, bodies = { pages[served - 1] }))
+
+        assertEquals(listOf("old", "current"), repo.semesters("org").map { it.id })
+    }
+
+    private fun semester(id: String) =
+        """{"type":"semesters","id":"$id","attributes":{"title":"$id","start":"2026-10-01T00:00:00+02:00",
+            "end":"2027-03-31T23:59:59+02:00","visible":true}}"""
+
     private fun course(id: String) = """{"type":"courses","id":"$id","attributes":{"title":"Logik $id"}}"""
 
     @Test

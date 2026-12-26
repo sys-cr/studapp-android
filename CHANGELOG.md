@@ -193,6 +193,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   wenn die Hochschule die Echtheit der App prüft.
 - Scheitert nach einem Verbindungscode das Speichern auf dem Gerät, sagt die App
   das und lässt dich weitermachen, statt abzustürzen.
+- Das Vorlesungsverzeichnis bietet das aktuelle Semester auch an, wenn dein
+  Stud.IP mehr als 30 Semester führt.
 
 ## [1.0.3] – 2026-11-08
 
@@ -585,6 +587,8 @@ project follows [Semantic Versioning](https://semver.org/).
   checks that the app is genuine.
 - If saving on the device fails after a connection code, the app says so and
   lets you go on instead of crashing.
+- The course catalogue offers the current semester also where your Stud.IP has
+  more than 30 semesters.
 
 ### [1.0.3] – 2026-11-08
 
