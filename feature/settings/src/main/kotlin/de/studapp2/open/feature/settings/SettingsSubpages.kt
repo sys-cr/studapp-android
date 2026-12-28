@@ -181,6 +181,24 @@ fun PrivacySettingsScreen(
     }
 }
 
+/** Whether the system lets the app post notifications right now. */
+private fun notificationsAllowed(context: Context): Boolean =
+    NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
+/** [notificationsAllowed], read again on return from the system settings or a permission dialog. */
+@Composable
+internal fun rememberNotificationsAllowed(): Boolean {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
+    LifecycleResumeEffect(Unit) {
+        allowed = notificationsAllowed(context)
+        onPauseOrDispose { }
+    }
+    return allowed
+}
+
 /** Whether the notification and camera permissions are granted, with a way to the system settings. */
 @Composable
 private fun PermissionsGroup() {
@@ -189,9 +207,7 @@ private fun PermissionsGroup() {
     var camera by remember { mutableStateOf(false) }
     // Re-read on return from the system settings.
     LifecycleResumeEffect(Unit) {
-        notifications = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+        notifications = notificationsAllowed(context)
         camera = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
         onPauseOrDispose { }

@@ -32,6 +32,29 @@ class SettingsSummariesTest {
     }
 
     @Test
+    fun `a permission withdrawn in the system settings turns the switches off and says why`() {
+        val chosen = SettingsUiState(notificationsEnabled = true, sessionRemindersEnabled = true)
+        val shown = chosen.withSystemPermission(allowed = false)
+        assertEquals(false, shown.notificationsEnabled)
+        assertEquals(false, shown.sessionRemindersEnabled)
+        assertEquals(true, shown.notificationsRefused)
+        assertEquals(true, shown.sessionRemindersRefused)
+        assertEquals(chosen, chosen.withSystemPermission(allowed = true))
+    }
+
+    @Test
+    fun `switches that are off stay off without a note`() {
+        assertEquals(SettingsUiState(), SettingsUiState().withSystemPermission(allowed = false))
+    }
+
+    @Test
+    fun `the note of a refusal goes once the system allows notifications`() {
+        val refused = SettingsUiState(notificationsRefused = true, sessionRemindersRefused = true)
+        assertEquals(refused, refused.withSystemPermission(allowed = false))
+        assertEquals(SettingsUiState(), refused.withSystemPermission(allowed = true))
+    }
+
+    @Test
     fun `each appearance has its own label`() {
         val labels = ThemePreference.entries.map(::themeLabel)
         assertEquals(labels.size, labels.toSet().size)

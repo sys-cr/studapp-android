@@ -151,6 +151,7 @@ fun SettingsScreen(
     // from the privacy policy opened on the privacy page returns there.
     var parentScreen by rememberSaveable { mutableStateOf<SettingsSubScreen?>(null) }
     val state = (viewModel?.uiState?.collectAsStateWithLifecycle()?.value ?: SettingsUiState())
+        .withSystemPermission(rememberNotificationsAllowed())
         .copy(studIpLanguageAvailable = studIpLanguageAvailable)
     val preferences = rememberPreferenceActions(viewModel, onFollowLanguageChange)
     val back = {
