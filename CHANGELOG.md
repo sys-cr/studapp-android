@@ -125,6 +125,10 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 
 ### Behoben
 
+- Einstellungen: Nimmst du Stud.App die Erlaubnis für Mitteilungen in den
+  Android-Einstellungen, stehen die Schalter in der App auf „aus“ und sagen, warum.
+  Bisher zeigten sie weiter „an“, obwohl nichts mehr ankam. Erlaubst du
+  Mitteilungen wieder, gilt deine frühere Wahl.
 - Die Mensa-Karte auf dem Startbildschirm folgt einem Wechsel der
   App-Sprache sofort.
 - Entfernst du dein Gerät in Stud.IP unter „Stud.App Verbindung“, erkennt die
@@ -671,6 +675,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 #### Fixed
 
+- Settings: when you take the notification permission away in the Android
+  settings, the switches in the app read "off" and say why. They kept reading
+  "on" although nothing arrived any more. Once you allow notifications again,
+  your earlier choice counts.
 - The canteen card on the home screen follows a change of the app
   language right away.
 - When you remove your device in Stud.IP under "Stud.App connection", the app

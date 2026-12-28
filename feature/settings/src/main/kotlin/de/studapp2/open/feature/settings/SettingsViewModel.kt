@@ -35,7 +35,23 @@ data class SettingsUiState(
     val sessionRemindersRefused: Boolean = false,
     /** The site tells the app its profile language (discovery feature `userLanguage`). */
     val studIpLanguageAvailable: Boolean = false,
-)
+) {
+    /**
+     * The state as shown while the system allows or forbids notifications,
+     * which can change at any time in the Android settings: a forbidden switch
+     * reads off and says why. The stored choice counts again once allowed.
+     */
+    fun withSystemPermission(allowed: Boolean): SettingsUiState = if (allowed) {
+        copy(notificationsRefused = false, sessionRemindersRefused = false)
+    } else {
+        copy(
+            notificationsEnabled = false,
+            notificationsRefused = notificationsRefused || notificationsEnabled,
+            sessionRemindersEnabled = false,
+            sessionRemindersRefused = sessionRemindersRefused || sessionRemindersEnabled,
+        )
+    }
+}
 
 /** Drives the settings screen, persisting every toggle/picker to [AppPreferences]. */
 class SettingsViewModel(
