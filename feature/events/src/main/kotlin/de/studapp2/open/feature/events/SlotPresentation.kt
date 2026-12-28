@@ -22,7 +22,7 @@ internal fun StudAppColors.slotTone(slot: ScheduleSlot, accents: Map<String, Int
 
 /** "10:15–11:45" in the clock of the device; [format] shows a time. */
 internal fun ScheduleSlot.timeRange(format: LocalizedDateFormat): String {
-    val midnight = LocalDate.EPOCH.atStartOfDay()
+    val midnight = LocalDate.ofEpochDay(0).atStartOfDay()
     fun text(minutes: Int) = format.formatEpochSeconds(
         midnight.plusMinutes(minutes.toLong()).atZone(ZoneId.systemDefault()).toEpochSecond(),
     )

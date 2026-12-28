@@ -142,7 +142,7 @@ run_gradle() {
     # koverVerifyDebug: no module below its coverage ratchet
     # (config/quality/coverage-baseline.properties).
     if ./gradlew --continue testDebugUnitTest koverVerifyDebug :app:verifyRoborazziDebug detekt ktlintCheck \
-        :app:lintDebug; then
+        lintDebug; then
         ok "gradle: unit tests, coverage ratchet, snapshots, detekt, ktlint, lint"
     else
         fail "gradle: unit tests, coverage ratchet, snapshots, detekt, ktlint or lint (see output above)"
