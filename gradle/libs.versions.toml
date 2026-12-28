@@ -32,7 +32,7 @@ turbine = "1.2.0"
 roborazzi = "1.82.0"
 robolectric = "4.18.1"
 # Lint / Format
-ktlint = "14.2.0"
+ktlint = "15.0.1"
 detekt = "1.23.8"
 # Coverage (per-module report + ratchet gate)
 kover = "0.9.11"
