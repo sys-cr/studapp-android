@@ -6,11 +6,15 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), die Versionierung
 [Semantic Versioning](https://semver.org/).
 
+<a id="v1.1.0"></a>
+
 ## [1.1.0] – 2026-12-22
+
+Zum Ausprobieren: [Testfälle zu 1.1.0](TESTCASES.md#v1.1.0)
 
 ### Hinzugefügt
 
-- Courseware erscheint so, wie die Lehrenden sie gestaltet haben. Texte
+- <a id="zu-and-006-1"></a>Courseware erscheint so, wie die Lehrenden sie gestaltet haben. Texte
   behalten Tabellen, Abbildungen und Bildgrößen, und Bilder stehen an ihrer
   Stelle, auch neben Text. Im dunklen Modus passen sich die Farben an, damit
   alles lesbar bleibt. Blickfang, Merksatz, Zeitstrahl und Schreibmaschine
@@ -19,7 +23,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Halbbreite Abschnitte stehen auf Tablets und im Querformat nebeneinander. Formeln sind
   gesetzt, auch ohne Netz; LTI-Inhalte und Zeichnungen auf einer Zeichenfläche öffnen
   sich weiter im Browser.
-- Das Forum einer Veranstaltung öffnet sich in der App, ab Stud.IP 6.1 und
+  Test: [AND-006](TESTCASES.md#and-006).
+- <a id="zu-and-005-1"></a>Das Forum einer Veranstaltung öffnet sich in der App, ab Stud.IP 6.1 und
   soweit das Stud.IP es für die App freigibt: Diskussionen
   durchsuchen, lesen und beantworten, Beiträge zitieren, mit Emojis reagieren
   und melden. Personen, die du ausgeblendet hast, bleiben auch hier außen vor,
@@ -27,23 +32,28 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   stehen offline bereit und verschwinden beim Abmelden; die Datenauskunft führt
   sie auf. Gibt das Stud.IP das Forum nicht frei oder ist es älter, führt die
   App zum Forum im Browser.
-- Die Kachel „Forum“ über der Veranstaltungsliste zeigt die Diskussionen aller
+  Test: [AND-005](TESTCASES.md#and-005).
+- <a id="zu-and-005-2"></a>Die Kachel „Forum“ über der Veranstaltungsliste zeigt die Diskussionen aller
   aktuellen Veranstaltungen in einer Liste, die neuesten zuerst. Sie lässt sich
   auf Diskussionen eingrenzen, in denen du geschrieben oder die du in Stud.IP
   abonniert hast.
-- Forum, Forum-Kacheln und Forum-Widget erscheinen nur, wenn die Hochschule das Forum in
+  Test: [AND-005](TESTCASES.md#and-005).
+- <a id="zu-and-005-3"></a>Forum, Forum-Kacheln und Forum-Widget erscheinen nur, wenn die Hochschule das Forum in
   app-connect eingeschaltet hat (`APP_CONNECT_FEATURE_FORUM`, ab Werk aus).
-- Das Widget „Neues im Forum“ für „Aktuelles“ zeigt die drei Diskussionen mit
+  Tests: [AND-005](TESTCASES.md#and-005), [AND-023](TESTCASES.md#and-023).
+- <a id="zu-and-005-4"></a>Das Widget „Neues im Forum“ für „Aktuelles“ zeigt die drei Diskussionen mit
   den neuesten Beiträgen und markiert ungelesene. Es führt direkt in die
   Diskussion oder zu den Foren aller Veranstaltungen. Du schaltest es über
   „Widget hinzufügen“ ein.
-- Stud.IP-Instanzen unter einem Pfad, etwa `https://example.org/studip/`,
+  Test: [AND-005](TESTCASES.md#and-005).
+- <a id="zu-and-002-1"></a>Stud.IP-Instanzen unter einem Pfad, etwa `https://example.org/studip/`,
   lassen sich verbinden: über den QR-Code, den Connect-Link mit dem neuen
   Parameter `path` und die Adresseingabe (`example.org/studip`). Die App fragt
   die Discovery unterhalb dieses Basispfads ab und nimmt nur Endpunkte an, die
   darunter liegen. Ein Standort wird über Host, Port und Basispfad erkannt;
   bestehende Verbindungen zur Wurzel eines Hosts behalten ihre Kennung
   ([sys-cr/app-connect#6](https://github.com/sys-cr/app-connect/issues/6)).
+  Test: [AND-002](TESTCASES.md#and-002).
 - Ist dein Konto für die App gesperrt oder lässt die Hochschule Konten mit
   Admin- oder Root-Rolle nicht zu, sagt die App das: nach dem Abmelden und
   schon beim Verbinden, per Code wie im Browser. Sie nennt Stud.IP im Browser
@@ -55,7 +65,7 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   bestätigt, fragt die App nach dem Verbinden mit diesem Code nicht noch
   einmal. Er erscheint erst wieder, wenn die Hochschule den Text ändert oder
   du alle lokalen Daten löschst (sys-cr/app-connect#66).
-- Schlägt eine Anfrage wegen eines Fehlers im Stud.IP oder in der App
+- <a id="zu-and-020-1"></a>Schlägt eine Anfrage wegen eines Fehlers im Stud.IP oder in der App
   endgültig fehl, zeigt die App HTTP-Status, Fehlercode und Referenz. Du
   kannst die Angaben kopieren und, wenn deine Hochschule eine Support-Adresse
   nennt, gleich eine E-Mail vorbereiten. Derselbe Fehler meldet sich höchstens
@@ -64,18 +74,21 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   App beim Verbinden, beim Anmelden und beim Abruf von Daten ihre
   Versionsnummer an deine Hochschule, nicht beim Laden von Dateien und Bildern
   und keine Angaben zu dir oder deinem Gerät (sys-cr/app-connect#65).
+  Test: [AND-020](TESTCASES.md#and-020).
 - Die Veranstaltungsliste und das Widget „Aktuelle Veranstaltung“ auf der Startseite
   zeigen das Bild, das eine Veranstaltung in Stud.IP hat. Ohne eigenes Bild
   stehen dort wie bisher die Initialen auf der Kursfarbe.
-- Eine Datei öffnet zuerst eine Vorschau mit Name und Größe. Von dort öffnest
+- <a id="zu-and-011-1"></a>Eine Datei öffnet zuerst eine Vorschau mit Name und Größe. Von dort öffnest
   du sie in einer anderen App, teilst sie oder sicherst sie unter „Downloads“.
   Scheitert das Laden, kannst du es gleich noch einmal versuchen.
+  Test: [AND-011](TESTCASES.md#and-011).
 - Ein ganzer Blubber-Chat lässt sich melden, über das Menü im Chat. Neben den
   Beiträgen steht das Profilbild der Person, soweit sie eines hat.
-- „Widget hinzufügen“ auf der Startseite zeigt alle Widgets mit einem Schalter
+- <a id="zu-and-004-1"></a>„Widget hinzufügen“ auf der Startseite zeigt alle Widgets mit einem Schalter
   und setzt sie auf Wunsch auf den Standard zurück. Beim Anordnen ziehst du die
   Widgets an ihren Platz; mit TalkBack verschiebst du sie nach oben oder unten.
-- Echtheitsnachweis der App: Verlangt eine Hochschule den App-Nachweis von
+  Test: [AND-004](TESTCASES.md#and-004).
+- <a id="zu-and-021-1"></a>Echtheitsnachweis der App: Verlangt eine Hochschule den App-Nachweis von
   app-connect, weist die App beim Verbinden per QR-Code und im Browser mit Key
   Attestation nach, dass sie die Stud.App von Google Play ist, und unterschreibt
   jede Erneuerung ihres Zugangs mit diesem Schlüssel. Der Schlüssel liegt im
@@ -84,38 +97,45 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   merken davon nichts. Lehnt eine Hochschule die App ab, sagt die App, ob sie
   aktualisiert werden muss oder sich nicht ausweisen kann. Hinweis „Schutz vor
   nachgebauten Apps“ in der Anleitung und Absatz in der Datenschutzerklärung.
+  Test: [AND-021](TESTCASES.md#and-021).
 
 ### Geändert
 
-- Die Einstellungen beginnen mit den Seiten für Erscheinungsbild, Mitteilungen,
+- <a id="zu-and-012-1"></a>Die Einstellungen beginnen mit den Seiten für Erscheinungsbild, Mitteilungen,
   Privatsphäre und Sprache; der Schnellzugriff folgt darunter. Er zeigt zuerst
   die Kacheln deiner Hochschule, etwa Campus-Management, Bibliothek und Support,
   dann Hilfe, Support und die neue Kachel zur Website von Stud.App.
+  Test: [AND-012](TESTCASES.md#and-012).
 - Der Abgleich der Ankündigungen prüft mit einer einzigen Anfrage, ob das
   Stud.IP nur Änderungen liefern kann, statt mit einer je Veranstaltung. Das
   spart dem Server viele abgelehnte Anfragen.
-- Der Link zur Website unter „Über“ teilt der Seite mit, dass der Aufruf aus
+- <a id="zu-and-012-2"></a>Der Link zur Website unter „Über“ teilt der Seite mit, dass der Aufruf aus
   der App kommt, und bei englischer App-Sprache auch die Sprache. Die Website
   zeigt dann einen freiwilligen Spendenaufruf. Angaben zu dir oder deinem
   Gerät enthält der Link nicht.
+  Test: [AND-012](TESTCASES.md#and-012).
 - Die App ist neu gestaltet und folgt in Aufbau, Abständen und Texten der
   iOS-App: Startseite, Anmeldung, Veranstaltungen und Katalog, Dateien,
   Nachrichten, Ankündigungen, Blubber, Termine und Stundenplan, Courseware sowie
   die Einstellungen. Lade-, Leer- und Fehlerzustände sagen überall, was gerade
   geschieht und was du tun kannst.
-- Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
+- <a id="zu-and-001-2"></a>Beim Verbinden stehen Fehler direkt über dem Knopf statt in einem Dialog. Ist
   ein Code abgelaufen, führt der Knopf zur Anmeldung im Browser. Fehlt dem
   QR-Scanner die Kamera, sagt er das; hast du den Zugriff abgelehnt, führt ein
   Knopf zu den Einstellungen der App.
+  Test: [AND-001](TESTCASES.md#and-001).
 - Die Dateien sind nach Veranstaltung gruppiert, die Veranstaltung mit der
   neuesten Datei steht oben. Die Suche findet Dateien auch nach ihrem Namen.
-- Die Nachrichtensuche findet auch Text in den Nachrichten. Neue Nachrichten,
+- <a id="zu-and-007-2"></a>Die Nachrichtensuche findet auch Text in den Nachrichten. Neue Nachrichten,
   Antworten und Weiterleitungen schreibst du im selben Formular; zum Senden
   braucht es jetzt auch einen Betreff.
-- Die Suche in den Veranstaltungen findet neben Titel und Nummer auch das
+  Test: [AND-007](TESTCASES.md#and-007).
+- <a id="zu-and-007-1"></a>Die Suche in den Veranstaltungen findet neben Titel und Nummer auch das
   Semester und die Lehrenden. Deren Namen fragt die App erst beim Suchen ab und
   speichert sie nicht auf dem Gerät.
-- Die Terminliste zeigt alle kommenden Termine, den nächsten zuerst.
+  Test: [AND-007](TESTCASES.md#and-007).
+- <a id="zu-and-010-1"></a>Die Terminliste zeigt alle kommenden Termine, den nächsten zuerst.
+  Test: [AND-010](TESTCASES.md#and-010).
 - Ausgeblendete Personen haben in den Einstellungen eine eigene Seite.
 
 ### Entfernt
@@ -125,28 +145,32 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 
 ### Behoben
 
-- Einstellungen: Nimmst du Stud.App die Erlaubnis für Mitteilungen in den
+- <a id="zu-and-015-1"></a>Einstellungen: Nimmst du Stud.App die Erlaubnis für Mitteilungen in den
   Android-Einstellungen, stehen die Schalter in der App auf „aus“ und sagen, warum.
   Bisher zeigten sie weiter „an“, obwohl nichts mehr ankam. Erlaubst du
   Mitteilungen wieder, gilt deine frühere Wahl.
+  Test: [AND-015](TESTCASES.md#and-015).
 - Die Mensa-Karte auf dem Startbildschirm folgt einem Wechsel der
   App-Sprache sofort.
-- Entfernst du dein Gerät in Stud.IP unter „Stud.App Verbindung“, erkennt die
+- <a id="zu-and-019-1"></a>Entfernst du dein Gerät in Stud.IP unter „Stud.App Verbindung“, erkennt die
   App das bei der nächsten Verbindung zu deiner Hochschule, löscht deren Daten
   auf dem Telefon und sagt es dir. Bisher blieben die Daten auf dem Gerät und
   der Hinweis fehlte.
+  Test: [AND-019](TESTCASES.md#and-019).
 - Lässt sich ein Blubber-Beitrag nicht einreihen oder eine Änderung nicht
   speichern, bleibt dein Text im Eingabefeld stehen und die App sagt es dir.
 - Beim Verbinden verdeckt die Tastatur das Adressfeld nicht mehr, und während
   der Anmeldung im Browser lässt sich dahinter nichts mehr antippen.
-- Nach dem Anmelden füllt sich die Kachel „Neuste Dateien“ auf der Startseite
+- <a id="zu-and-001-1"></a>Nach dem Anmelden füllt sich die Kachel „Neuste Dateien“ auf der Startseite
   von selbst, nicht erst nach dem Öffnen des Dateibereichs. Bis dahin steht
   dort, dass die Dateien geladen werden.
-- Das Scannen eines Dokuments fragt nach der Kameraberechtigung, statt die App
+  Test: [AND-001](TESTCASES.md#and-001).
+- <a id="zu-and-011-2"></a>Das Scannen eines Dokuments fragt nach der Kameraberechtigung, statt die App
   abstürzen zu lassen, und führt nach einer Ablehnung zu den Einstellungen.
   Lässt sich eine Seite nicht lesen, entsteht kein unvollständiges PDF, und
   die Fotos bleiben erhalten.
-- Ging nur die Antwort des Servers verloren, sendet die App eine
+  Test: [AND-011](TESTCASES.md#and-011).
+- <a id="zu-and-008-1"></a>Ging nur die Antwort des Servers verloren, sendet die App eine
   Blubber-Nachricht nicht noch einmal. Das gilt auch für die erste Nachricht
   eines neuen Chats, und ein zweiter Versuch legt keinen zweiten Chat an, auch
   wenn du die App zwischendurch beendet hast: Ein angefangener Chat steht
@@ -154,32 +178,39 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   lässt sich nur noch ändern, solange sie den Server sicher nicht erreicht hat.
   Kann es den Chat in Stud.IP schon geben, sagt dir die App vor dem Verwerfen,
   dass er dort bleibt. Ist er fertig, beginnt der nächste mit einem leeren Formular.
+  Test: [AND-008](TESTCASES.md#and-008).
 - Eine unterbrochene Erneuerung der Anmeldung meldet dich nicht mehr ab.
 - Scheitert ein neuer Verbindungsversuch, bleibt der Echtheitsnachweis der
   bestehenden Verbindung erhalten, auch wenn zwei Versuche sich überschneiden.
 - Kann dein Gerät den Echtheitsnachweis gerade nicht erstellen, bleibst du
   angemeldet, und die App versucht es später noch einmal.
-- Eine abgebrochene, abgelehnte oder ersetzte Anmeldung endet auch beim Server,
+- <a id="zu-and-003-2"></a>Eine abgebrochene, abgelehnte oder ersetzte Anmeldung endet auch beim Server,
   wo das Stud.IP das anbietet, auch wenn du die App mittendrin beendet hast.
-- Das Abmelden gelingt auch, während die App gerade ihre Anmeldung erneuert, und
+  Tests: [AND-003](TESTCASES.md#and-003), [AND-022](TESTCASES.md#and-022).
+- <a id="zu-and-003-3"></a>Das Abmelden gelingt auch, während die App gerade ihre Anmeldung erneuert, und
   beendet dann die neue Anmeldung ebenfalls beim Server.
-- Nach dem Abmelden landen keine verspäteten Antworten mehr auf dem Gerät, etwa
+  Test: [AND-003](TESTCASES.md#and-003).
+- <a id="zu-and-003-1"></a>Nach dem Abmelden landen keine verspäteten Antworten mehr auf dem Gerät, etwa
   der Speiseplan oder die Angaben zu deiner Hochschule.
+  Test: [AND-003](TESTCASES.md#and-003).
 - Ist die gespeicherte Anmeldung beschädigt, startet die App abgemeldet und
   löscht die Daten auf dem Gerät, statt bei jedem Start abzustürzen.
 - Ist der Dateibereich einer Veranstaltung abgeschaltet, meldet die Dateiübersicht
   keinen Ladefehler mehr.
-- Bricht eine lange Liste vorzeitig ab, löscht die App die fehlenden Einträge
+- <a id="zu-and-009-2"></a>Bricht eine lange Liste vorzeitig ab, löscht die App die fehlenden Einträge
   nicht mehr vom Gerät.
-- Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
+  Test: [AND-009](TESTCASES.md#and-009).
+- <a id="zu-and-013-1"></a>Entwürfe von Nachrichten und Ankündigungen und die Stelle in Terminen und
   Courseware bleiben erhalten, wenn du das Gerät drehst.
+  Test: [AND-013](TESTCASES.md#and-013).
 - Drehst du das Gerät, während eine Rundmail oder Ankündigung gesendet wird,
   schließt sich das Formular danach mit einer Bestätigung. Bisher blieb es offen
   und lud dazu ein, noch einmal zu senden.
-- Konnten Termine, Nachrichten, Dateien, Ankündigungen oder Chats nicht
+- <a id="zu-and-009-1"></a>Konnten Termine, Nachrichten, Dateien, Ankündigungen oder Chats nicht
   geladen werden, sagt die App das und bietet einen neuen Versuch an, statt
   eine leere Liste zu zeigen. Nach einem Start ohne Netz lädt sie Fehlendes
   nach.
+  Test: [AND-009](TESTCASES.md#and-009).
 - Weiterleiten lässt sich eine Nachricht erst, wenn ihr Text geladen ist.
 - Ein Verbindungscode wird nur an das Stud.IP gesendet, für das er ausgestellt
   wurde.
@@ -187,19 +218,22 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   deiner Hochschule, wenn sie wirklich zu ihr gehören.
 - Blubber fragt nur nach Neuem, solange der Chat sichtbar ist, und springt
   beim Öffnen zur richtigen Nachricht.
-- Verschobene Widgets auf der Startseite behalten ihren Platz. Verschwindet
+- <a id="zu-and-004-2"></a>Verschobene Widgets auf der Startseite behalten ihren Platz. Verschwindet
   beim Zurücksetzen die Chat-Kachel, fragt die App vorher nach, weil sie die
   gespeicherten Chats löscht.
+  Test: [AND-004](TESTCASES.md#and-004).
 - Die Mensa-Kachel öffnet sich mit deiner bevorzugten Mensa und wechselt um
   Mitternacht zum neuen Tag.
 - Das Widget mit dem nächsten Termin übernimmt neue Daten sofort. Die
   Dateiauswahl von Android erfährt vom An- und Abmelden.
-- TalkBack kann den Zurück-Knopf und die Farbkarten auslösen.
+- <a id="zu-and-014-1"></a>TalkBack kann den Zurück-Knopf und die Farbkarten auslösen.
+  Test: [AND-014](TESTCASES.md#and-014).
 - Antwortet der Schlüsselspeicher des Geräts gerade nicht, bleibst du
   angemeldet, und deine Daten bleiben auf dem Gerät. Bisher galt die Anmeldung
   dann als verloren.
-- Geht die Uhr deines Geräts falsch, beendet das deine Anmeldung nicht mehr,
+- <a id="zu-and-021-2"></a>Geht die Uhr deines Geräts falsch, beendet das deine Anmeldung nicht mehr,
   wenn die Hochschule die Echtheit der App prüft.
+  Test: [AND-021](TESTCASES.md#and-021).
 - Scheitert nach einem Verbindungscode das Speichern auf dem Gerät, sagt die App
   das und lässt dich weitermachen, statt abzustürzen.
 - Das Vorlesungsverzeichnis bietet das aktuelle Semester auch an, wenn dein
@@ -208,38 +242,43 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Veranstaltungslisten der einzelnen Semester erhalten.
 - Deine persönlichen Dateien zeigen Unterordner nur noch in ihrem Ordner, nicht
   zusätzlich auf der obersten Ebene.
-- Wartet eine Blubber-Nachricht auf einen neuen Versuch, warten auch die
+- <a id="zu-and-008-2"></a>Wartet eine Blubber-Nachricht auf einen neuen Versuch, warten auch die
   späteren desselben Chats. Sie kommen in der Reihenfolge an, in der du sie
   geschrieben hast.
+  Test: [AND-008](TESTCASES.md#and-008).
 - Ein Chat, zu dem du in Stud.IP nicht mehr gehörst, verschwindet mitsamt seinen
   Nachrichten vom Gerät.
 - Blubber erkennt dich auch ohne Netz: Eigene Nachrichten stehen auf der
   richtigen Seite, und du kannst dich nicht mehr selbst ausblenden. „Chat
   verlassen“ und Einladen wirken bei doppeltem Tippen nur einmal.
-- Wartende Blubber-Nachrichten gehen auch dann hinaus, wenn kein Chat offen ist:
+- <a id="zu-and-008-3"></a>Wartende Blubber-Nachrichten gehen auch dann hinaus, wenn kein Chat offen ist:
   nach dem Start, nach dem Zurückkehren in die App und solange sie offen ist.
   Eine Nachricht verlässt das Gerät nur unter dem Namen der Person, die sie
   geschrieben hat.
+  Test: [AND-008](TESTCASES.md#and-008).
 - Tippen auf ein Bild in einer Blubber-Nachricht öffnet nur noch Webadressen.
   Eine Nachricht kann darüber keine andere App mehr starten.
 - Unter „Ausgeblendete Personen“ steht das richtige Datum statt eines Tages im
   Januar 1970.
-- Sehr große oder sehr hohe Bilder in Courseware bringen die App nicht mehr zum
+- <a id="zu-and-006-2"></a>Sehr große oder sehr hohe Bilder in Courseware bringen die App nicht mehr zum
   Absturz. Eine Galerie als Raster zeigt höchstens 60 Bilder und führt für die
   übrigen in den Browser.
-- Courseware zeigt nach dem erneuten Öffnen den aktuellen Stand und gibt beim
+  Test: [AND-006](TESTCASES.md#and-006).
+- <a id="zu-and-006-3"></a>Courseware zeigt nach dem erneuten Öffnen den aktuellen Stand und gibt beim
   Schließen den Speicher der Bilder frei. Die Liste der Lerneinheiten lässt
   sich durch Herunterziehen neu laden.
+  Test: [AND-006](TESTCASES.md#and-006).
 - Wer eine eigene Blubber-Nachricht löscht, während sie im Eingabefeld geändert
   wird, beendet damit auch das Ändern.
 - Beendet das System die App während eines Downloads, sagt die Mitteilung nach
   dem nächsten Start, dass die Datei nicht geladen werden konnte, statt für
   immer zu laden. Die unfertige Datei wird gelöscht.
-- Bleibt beim Senden einer Nachricht, einer Rundmail oder einer Ankündigung die
+- <a id="zu-and-016-1"></a>Bleibt beim Senden einer Nachricht, einer Rundmail oder einer Ankündigung die
   Antwort von Stud.IP aus, sagt die App, dass der Text vielleicht trotzdem
   angekommen ist. Beim nächsten Versuch sieht sie zuerst in deinen gesendeten
   Nachrichten oder in den Ankündigungen nach und sendet ihn nicht doppelt, wenn
   er dort steht.
+  Test: [AND-016](TESTCASES.md#and-016).
 - Bricht die Verbindung nach dem Hochladen einer Datei ab, erscheint die Datei
   trotzdem in ihrem Ordner, wenn sie angekommen ist.
 - Solange du eine Nachricht, eine Rundmail oder eine Ankündigung schreibst, ist
@@ -278,10 +317,11 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   verwendeten Komponenten, und die Liste der Komponenten ist vollständig.
 - Uhrzeiten folgen der Einstellung deines Geräts für die 12- oder
   24-Stunden-Anzeige, unabhängig von der Sprache.
-- TalkBack nennt Suchfelder und das Eingabefeld im Chat auch dann beim Namen,
+- <a id="zu-and-014-2"></a>TalkBack nennt Suchfelder und das Eingabefeld im Chat auch dann beim Namen,
   wenn schon Text darin steht, sagt bei der Auswahl von Personen, wer gewählt
   ist, und liest den Fortschritt beim Markieren vieler Nachrichten vor. Eine
   Haken-Markierung zeigt die Auswahl nun auch sichtbar.
+  Test: [AND-014](TESTCASES.md#and-014).
 - Schaltest du Animationen ab oder kontrastreichen Text ein, folgt die App
   sofort. Kürzel auf den Kursfarben bleiben bei großer Schrift in ihrem Feld,
   und lange Titel von Ankündigungen stehen ganz da.
@@ -303,22 +343,26 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Dateien“. „Meine Dateien“ bleibt erreichbar, wenn die Dateien deiner
   Veranstaltungen nicht laden, und ein fehlgeschlagenes Aktualisieren sagt die
   App.
-- Dateien: Scheitert ein Hochladen oder eine Vorschau, nennt die App die
+- <a id="zu-and-011-3"></a>Dateien: Scheitert ein Hochladen oder eine Vorschau, nennt die App die
   möglichen Gründe statt immer einen Netzwerkfehler. Die Fortschrittsanzeige
   bleibt, bis die letzte von zwei Dateien hochgeladen ist.
-- Drehst du das Gerät, bleiben die Dateivorschau, der erkannte Text eines Scans
+  Test: [AND-011](TESTCASES.md#and-011).
+- <a id="zu-and-013-2"></a>Drehst du das Gerät, bleiben die Dateivorschau, der erkannte Text eines Scans
   und ausgeklappte Abschnitte in Courseware offen. Courseware öffnet die zuletzt
   gelesene Seite wieder, wenn Android die App zwischendurch beendet hat.
+  Test: [AND-013](TESTCASES.md#and-013).
 - Kopien, die zum Ansehen einer Datei oder beim Scannen entstehen, löscht die
   App nach spätestens einem Tag beim nächsten Start.
 - Den Vorher-nachher-Vergleich in Courseware kannst du nun auch mit TalkBack
   verschieben.
-- Kalender-Abo: Nimmt keine App auf dem Gerät Abos an, sagt die App das, statt
+- <a id="zu-and-018-1"></a>Kalender-Abo: Nimmt keine App auf dem Gerät Abos an, sagt die App das, statt
   eine leere Auswahl zu öffnen. Vor dem Zurücksetzen des Schlüssels fragt sie
   nach und bestätigt es danach.
-- Der gedruckte und als PDF gesicherte Stundenplan hat die Farben deiner
+  Test: [AND-018](TESTCASES.md#and-018).
+- <a id="zu-and-010-2"></a>Der gedruckte und als PDF gesicherte Stundenplan hat die Farben deiner
   Veranstaltungen vom Bildschirm und nennt Zeit und Raum. TalkBack liest bei
   jedem Block Wochentag, Zeit und Raum vor.
+  Test: [AND-010](TESTCASES.md#and-010).
 - Ist der Speicher voll, beendet eine geänderte Einstellung die App nicht mehr.
 - Ankündigungen schreiben: Die App zeigt das Enddatum in jeder Zeitzone richtig
   an und nennt auch bei neuen Ankündigungen die 30 Tage, die ohne Datum gelten.
@@ -327,16 +371,18 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   dabei nicht mehr überschrieben.
 - Veranstaltungen und Termine sagen, wenn das Aktualisieren fehlschlägt. „Erneut
   versuchen“ hilft auch, wenn der Speicher der App kurz nicht lesbar war.
-- Drehst du das Gerät, bleiben Suchtexte, ausgeklappte Listen und offene
+- <a id="zu-and-013-3"></a>Drehst du das Gerät, bleiben Suchtexte, ausgeklappte Listen und offene
   Rückfragen erhalten.
+  Test: [AND-013](TESTCASES.md#and-013).
 - Löschst du zwei Ankündigungen kurz nacheinander, geht die zweite nicht mehr
   verloren.
 - Meldungen: Gibt es keine Mail-App, nennt Stud.App die Adresse und kopiert sie
   auf Wunsch. Geht eine Meldung an den Support von Stud.App, steht deine
   Hochschule in der E-Mail.
-- Chat: Ein angefangener Text bleibt erhalten, wenn du dazwischen eine Nachricht
+- <a id="zu-and-017-1"></a>Chat: Ein angefangener Text bleibt erhalten, wenn du dazwischen eine Nachricht
   bearbeitest oder Android die App im Hintergrund beendet. Ausgeblendete
   Personen erscheinen nicht mehr in der Suche im Kanal.
+  Test: [AND-017](TESTCASES.md#and-017).
 - Chat: Ein Kanal, den du über einen Link öffnest, zeigt Namen und Eingabefeld
   auch beim ersten Mal. Ein wieder freigegebener Kanal öffnet sich ohne
   Neustart. Lassen sich die Teilnehmenden nicht laden, sagt die App das.
@@ -347,6 +393,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Kreuze an den Namen sind leichter zu treffen.
 - Einstellungen › Privatsphäre nennt beide Zwecke der Kamera, und die Hilfe zur
   Kursseite verwendet die Namen, die im Menü stehen.
+
+<a id="v1.0.3"></a>
 
 ## [1.0.3] – 2026-11-08
 
@@ -393,6 +441,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   im Courseware-Tutorial), stehen Bild und Text jetzt untereinander in voller
   Breite, das Bild an seiner Stelle statt am Ende des Blocks.
 
+<a id="v1.0.2"></a>
+
 ## [1.0.2] – 2026-11-07
 
 ### Hinzugefügt
@@ -421,6 +471,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
   Fenster-Aufrufe aus. Die Symbole der System-Leisten folgen dem in der App
   gewählten hellen oder dunklen Modus.
 
+<a id="v1.0.1"></a>
+
 ## [1.0.1] – 2026-11-05
 
 ### Hinzugefügt
@@ -431,6 +483,8 @@ Alle nennenswerten Änderungen stehen in dieser Datei. Das Format folgt
 
 - Bei den nächsten Terminen auf „Aktuelles“, im Ablaufplan und im Terminplan
   einer Veranstaltung steht der Farbbalken in jeder Zeile an derselben Stelle.
+
+<a id="v1.0.0"></a>
 
 ## [1.0.0] – 2026-11-02
 
@@ -562,11 +616,15 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
+<a id="v1.1.0-en"></a>
+
 ### [1.1.0] – 2026-12-22
+
+To try it out: [test cases for 1.1.0](TESTCASES.md#v1.1.0-en)
 
 #### Added
 
-- Courseware appears as its authors designed it. Texts keep their tables,
+- <a id="zu-and-006-1-en"></a>Courseware appears as its authors designed it. Texts keep their tables,
   figures and picture sizes, and pictures stay in place, also next to text.
   In dark mode the colours adapt so that everything stays readable. Eye
   catchers, key points, timelines and typewriter blocks show their colours,
@@ -574,28 +632,34 @@ project follows [Semantic Versioning](https://semver.org/).
   and image maps open right in the app. Half-width sections sit side by side
   on tablets and in landscape. Formulas are typeset, also
   offline; LTI content and drawings on a canvas still open in the browser.
-- A course's forum opens in the app, from Stud.IP 6.1 on and as far as the
+  Test: [AND-006](TESTCASES.md#and-006-en).
+- <a id="zu-and-005-1-en"></a>A course's forum opens in the app, from Stud.IP 6.1 on and as far as the
   Stud.IP offers it to the app: search, read and answer discussions, quote
   posts, react with emojis and report posts. People you have hidden stay out
   here as well, and whoever posted anonymously stays anonymous in quotes too.
   Discussions you have read are available offline and are removed when you sign
   out; the data export lists them. Where the Stud.IP does not offer the forum or
   is older, the app leads to it in the browser.
-- The "Forum" tile above the course list shows the discussions of all current
+  Test: [AND-005](TESTCASES.md#and-005-en).
+- <a id="zu-and-005-2-en"></a>The "Forum" tile above the course list shows the discussions of all current
   courses in one list, newest first. It can be narrowed down to discussions you
   have posted in or subscribed to in Stud.IP.
-- The forum, its tiles and its widget appear only if the institution has switched the forum on in
+  Test: [AND-005](TESTCASES.md#and-005-en).
+- <a id="zu-and-005-3-en"></a>The forum, its tiles and its widget appear only if the institution has switched the forum on in
   app-connect (`APP_CONNECT_FEATURE_FORUM`, off by default).
-- The "New in the forums" widget for the Latest tab shows the three discussions
+  Tests: [AND-005](TESTCASES.md#and-005-en), [AND-023](TESTCASES.md#and-023-en).
+- <a id="zu-and-005-4-en"></a>The "New in the forums" widget for the Latest tab shows the three discussions
   with the newest posts and marks unread ones. It leads straight into the
   discussion or to the forums of all courses. Switch it on with "Add widget".
-- Stud.IP instances below a path, such as `https://example.org/studip/`, can
+  Test: [AND-005](TESTCASES.md#and-005-en).
+- <a id="zu-and-002-1-en"></a>Stud.IP instances below a path, such as `https://example.org/studip/`, can
   be connected: by QR code, by the connect link with the new `path` parameter
   and by typing the address (`example.org/studip`). The app asks for the
   discovery below that base path and accepts only endpoints below it. A site
   is identified by host, port and base path; existing connections to the root
   of a host keep their id
   ([sys-cr/app-connect#6](https://github.com/sys-cr/app-connect/issues/6)).
+  Test: [AND-002](TESTCASES.md#and-002-en).
 - If your account is blocked for the app, or the institution keeps admin and
   root accounts out, the app says so: after signing you out, and already while
   connecting, by code as well as in the browser. It names Stud.IP in the
@@ -607,7 +671,7 @@ project follows [Semantic Versioning](https://semver.org/).
   code, the app does not ask again after connecting with that code. It returns
   only when the institution changes the text or you delete all local data
   (sys-cr/app-connect#66).
-- When a request finally fails because of an error in Stud.IP or in the app,
+- <a id="zu-and-020-1-en"></a>When a request finally fails because of an error in Stud.IP or in the app,
   the app shows the HTTP status, the error code and a reference. You can copy
   the details and, if your institution names a support address, prepare an
   e-mail right away. The same error comes up at most every 15 minutes;
@@ -616,18 +680,21 @@ project follows [Semantic Versioning](https://semver.org/).
   institution when connecting, signing in and fetching data, not when loading
   files and pictures, and nothing about you or your device
   (sys-cr/app-connect#65).
+  Test: [AND-020](TESTCASES.md#and-020-en).
 - The course list and the "Current course" widget on the home screen show the
   picture a course has in Stud.IP. Without one, its initials stand on the
   course colour as before.
-- A file first opens a preview with its name and size. From there you open it
+- <a id="zu-and-011-1-en"></a>A file first opens a preview with its name and size. From there you open it
   in another app, share it or save it to Downloads. If loading fails, you can
   try again right away.
+  Test: [AND-011](TESTCASES.md#and-011-en).
 - A whole Blubber chat can be reported from the menu in the chat. Posts show
   the person's profile picture where there is one.
-- Adding widgets on the home screen lists every widget with a switch and can
+- <a id="zu-and-004-1-en"></a>Adding widgets on the home screen lists every widget with a switch and can
   return to the defaults. To arrange them, drag the widgets into place; with
   TalkBack you move them up or down.
-- App authenticity check: when a university requires the app check of
+  Test: [AND-004](TESTCASES.md#and-004-en).
+- <a id="zu-and-021-1-en"></a>App authenticity check: when a university requires the app check of
   app-connect, the app proves with Key Attestation, when connecting by QR code
   and in the browser, that it is Stud.App from Google Play, and signs every
   renewal of its access with that key. The key lives in the Android Keystore
@@ -636,36 +703,43 @@ project follows [Semantic Versioning](https://semver.org/).
   When a university refuses the app, the app says whether it needs an update or
   cannot prove itself. Notice "Protection against copied apps" in the guide and
   a paragraph in the privacy policy.
+  Test: [AND-021](TESTCASES.md#and-021-en).
 
 #### Changed
 
-- The settings start with the pages for appearance, notifications, privacy and
+- <a id="zu-and-012-1-en"></a>The settings start with the pages for appearance, notifications, privacy and
   language; the quick access follows below. It shows the tiles of your university
   first, such as campus management, library and support, then help, support and
   the new tile for the website of Stud.App.
+  Test: [AND-012](TESTCASES.md#and-012-en).
 - The announcement sync checks with a single request whether the Stud.IP can
   deliver changes only, instead of one per course. This saves the server many
   refused requests.
-- The link to the website under About tells the site that the visit comes from
+- <a id="zu-and-012-2-en"></a>The link to the website under About tells the site that the visit comes from
   the app and, when the app runs in English, the language. The site then shows
   a voluntary donation prompt. The link carries nothing about you or your
   device.
+  Test: [AND-012](TESTCASES.md#and-012-en).
 - The app has a new design that follows the iOS app in layout, spacing and
   wording: home, signing in, courses and catalogue, files, messages,
   announcements, Blubber, events and timetable, Courseware, and the settings.
   Loading, empty and error states say what is happening and what you can do.
-- While connecting, errors appear right above the button instead of in a
+- <a id="zu-and-001-2-en"></a>While connecting, errors appear right above the button instead of in a
   dialog. Once a code has expired, the button leads to signing in with the
   browser. The QR scanner says when there is no camera; if you refused access,
   a button leads to the app's system settings.
+  Test: [AND-001](TESTCASES.md#and-001-en).
 - Files are grouped by course, the course with the newest file first. The
   search finds files by name as well.
-- The message search also finds text inside messages. New messages, replies
+- <a id="zu-and-007-2-en"></a>The message search also finds text inside messages. New messages, replies
   and forwards share one form; sending now needs a subject too.
-- The course search finds the semester and the lecturers as well as the title
+  Test: [AND-007](TESTCASES.md#and-007-en).
+- <a id="zu-and-007-1-en"></a>The course search finds the semester and the lecturers as well as the title
   and the number. The app asks for the lecturers' names only when you search
   and does not store them on the device.
-- The event list shows all upcoming events, the next one first.
+  Test: [AND-007](TESTCASES.md#and-007-en).
+- <a id="zu-and-010-1-en"></a>The event list shows all upcoming events, the next one first.
+  Test: [AND-010](TESTCASES.md#and-010-en).
 - Hidden people have a page of their own in the settings.
 
 #### Removed
@@ -675,27 +749,31 @@ project follows [Semantic Versioning](https://semver.org/).
 
 #### Fixed
 
-- Settings: when you take the notification permission away in the Android
+- <a id="zu-and-015-1-en"></a>Settings: when you take the notification permission away in the Android
   settings, the switches in the app read "off" and say why. They kept reading
   "on" although nothing arrived any more. Once you allow notifications again,
   your earlier choice counts.
+  Test: [AND-015](TESTCASES.md#and-015-en).
 - The canteen card on the home screen follows a change of the app
   language right away.
-- When you remove your device in Stud.IP under "Stud.App connection", the app
+- <a id="zu-and-019-1-en"></a>When you remove your device in Stud.IP under "Stud.App connection", the app
   notices it the next time it contacts your institution, deletes the
   institution's data on the phone and tells you. Until now the data stayed on
   the device and the notice was missing.
+  Test: [AND-019](TESTCASES.md#and-019-en).
 - If a Blubber post cannot be queued or an edit cannot be saved, your text
   stays in the input field and the app tells you.
 - While connecting, the keyboard no longer covers the address field, and
   nothing behind the browser sign-in can be tapped any more.
-- After signing in, the "Recent files" tile on the home screen fills on its
+- <a id="zu-and-001-1-en"></a>After signing in, the "Recent files" tile on the home screen fills on its
   own, not only after the files section is opened. Until then it says that the
   files are being loaded.
-- Scanning a document asks for the camera permission instead of crashing the
+  Test: [AND-001](TESTCASES.md#and-001-en).
+- <a id="zu-and-011-2-en"></a>Scanning a document asks for the camera permission instead of crashing the
   app and leads to the settings after a refusal. When a page cannot be read,
   no incomplete PDF is made and the photos are kept.
-- When only the server’s answer was lost, the app does not send a Blubber
+  Test: [AND-011](TESTCASES.md#and-011-en).
+- <a id="zu-and-008-1-en"></a>When only the server’s answer was lost, the app does not send a Blubber
   message a second time. This includes the first message of a new chat, and a
   second try does not create a second chat, not even when you closed the app in
   between: an unfinished chat is back in the form, where you can continue or
@@ -703,49 +781,59 @@ project follows [Semantic Versioning](https://semver.org/).
   the server. When the chat may already exist in Stud.IP, the app tells you
   before discarding that it stays there. Once it is finished, the next one starts with
   an empty form.
+  Test: [AND-008](TESTCASES.md#and-008-en).
 - An interrupted renewal of the sign-in no longer signs you out.
 - When a new attempt to connect fails, the authenticity check of the existing
   connection stays intact, even when two attempts overlap.
 - When your device cannot produce the authenticity check right now, you stay
   signed in and the app tries again later.
-- A cancelled, refused or replaced sign-in also ends at the server, where the
+- <a id="zu-and-003-2-en"></a>A cancelled, refused or replaced sign-in also ends at the server, where the
   Stud.IP offers that, even if you quit the app half-way.
-- Signing out also works while the app is renewing its sign-in, and then ends
+  Tests: [AND-003](TESTCASES.md#and-003-en), [AND-022](TESTCASES.md#and-022-en).
+- <a id="zu-and-003-3-en"></a>Signing out also works while the app is renewing its sign-in, and then ends
   the new sign-in at the server as well.
-- After signing out, late answers such as the menu or the details of your
+  Test: [AND-003](TESTCASES.md#and-003-en).
+- <a id="zu-and-003-1-en"></a>After signing out, late answers such as the menu or the details of your
   institution are no longer stored on the device.
+  Test: [AND-003](TESTCASES.md#and-003-en).
 - When the stored sign-in is damaged, the app starts signed out and deletes the
   data on the device instead of crashing at every start.
 - When the file area of a course is switched off, the files overview no longer
   reports a loading error.
-- When a long list breaks off early, the app no longer deletes the missing
+- <a id="zu-and-009-2-en"></a>When a long list breaks off early, the app no longer deletes the missing
   entries from the device.
-- Drafts of messages and announcements and the place in events and Courseware
+  Test: [AND-009](TESTCASES.md#and-009-en).
+- <a id="zu-and-013-1-en"></a>Drafts of messages and announcements and the place in events and Courseware
   are kept when you rotate the device.
+  Test: [AND-013](TESTCASES.md#and-013-en).
 - When you rotate the device while a mass mail or announcement is being sent, the
   form closes with a confirmation afterwards. Until now it stayed open and
   invited you to send again.
-- When events, messages, files, announcements or chats could not be loaded,
+- <a id="zu-and-009-1-en"></a>When events, messages, files, announcements or chats could not be loaded,
   the app says so and offers another try instead of showing an empty list.
   After a start without a network it loads what is missing.
+  Test: [AND-009](TESTCASES.md#and-009-en).
 - A message can be forwarded only once its text is loaded.
 - A pairing code is sent only to the Stud.IP it was issued for.
 - With endings such as `ac.at`, too, external links count as your university’s
   only when they really belong to it.
 - Blubber asks for news only while the chat is visible and jumps to the right
   message when it opens.
-- Widgets you moved on the home screen keep their place. When resetting
+- <a id="zu-and-004-2-en"></a>Widgets you moved on the home screen keep their place. When resetting
   removes the chat tile, the app asks first, because this deletes the stored
   chats.
+  Test: [AND-004](TESTCASES.md#and-004-en).
 - The canteen tile opens on your favourite canteen and moves to the new day at
   midnight.
 - The widget with the next event takes over new data at once. Android’s file
   picker learns about signing in and out.
-- TalkBack can trigger the back button and the colour cards.
+- <a id="zu-and-014-1-en"></a>TalkBack can trigger the back button and the colour cards.
+  Test: [AND-014](TESTCASES.md#and-014-en).
 - If the device’s key store does not answer for the moment, you stay signed in
   and your data stays on the device. Until now the sign-in counted as lost.
-- A wrong clock on your device no longer ends your sign-in where the institution
+- <a id="zu-and-021-2-en"></a>A wrong clock on your device no longer ends your sign-in where the institution
   checks that the app is genuine.
+  Test: [AND-021](TESTCASES.md#and-021-en).
 - If saving on the device fails after a connection code, the app says so and
   lets you go on instead of crashing.
 - The course catalogue offers the current semester also where your Stud.IP has
@@ -754,34 +842,39 @@ project follows [Semantic Versioning](https://semver.org/).
   individual semesters stay.
 - Your personal files show subfolders only inside their folder, no longer on the
   top level as well.
-- While a Blubber message waits for another try, the later ones of the same chat
+- <a id="zu-and-008-2-en"></a>While a Blubber message waits for another try, the later ones of the same chat
   wait too. They arrive in the order you wrote them.
+  Test: [AND-008](TESTCASES.md#and-008-en).
 - A chat you no longer belong to in Stud.IP disappears from the device with its
   messages.
 - Blubber recognises you without a network too: your own messages stand on the
   right side, and you can no longer hide yourself. "Leave chat" and inviting
   take effect only once on a double tap.
-- Waiting Blubber messages go out even when no chat is open: after the start,
+- <a id="zu-and-008-3-en"></a>Waiting Blubber messages go out even when no chat is open: after the start,
   after returning to the app and while it is open. A message leaves the device
   only under the name of the person who wrote it.
+  Test: [AND-008](TESTCASES.md#and-008-en).
 - Tapping a picture in a Blubber message opens web addresses only. A message can
   no longer start another app that way.
 - The list of hidden people shows the correct date instead of a day in January
   1970.
-- Very large or very tall pictures in Courseware no longer crash the app. A
+- <a id="zu-and-006-2-en"></a>Very large or very tall pictures in Courseware no longer crash the app. A
   gallery shown as a grid has at most 60 pictures and leads to the browser for
   the rest.
-- Courseware shows the current state when opened again and frees the memory of
+  Test: [AND-006](TESTCASES.md#and-006-en).
+- <a id="zu-and-006-3-en"></a>Courseware shows the current state when opened again and frees the memory of
   its pictures when closed. The list of learning units reloads by pulling down.
+  Test: [AND-006](TESTCASES.md#and-006-en).
 - Deleting one of your own Blubber messages while it is being edited ends the
   edit too.
 - When the system ends the app during a download, its notification says after
   the next start that the file could not be downloaded, instead of loading
   forever. The unfinished file is deleted.
-- When Stud.IP does not answer while a message, a mass mail or an announcement
+- <a id="zu-and-016-1-en"></a>When Stud.IP does not answer while a message, a mass mail or an announcement
   is being sent, the app says that the text may have arrived all the same. On
   the next try it first looks in your sent messages or in the announcements and
   does not send the text twice when it is there.
+  Test: [AND-016](TESTCASES.md#and-016-en).
 - When the connection breaks after a file was uploaded, the file still shows up
   in its folder if it arrived.
 - While you write a message, a mass mail or an announcement, the tab bar is
@@ -817,10 +910,11 @@ project follows [Semantic Versioning](https://semver.org/).
   use, and the list of the components is complete.
 - Times follow your device's setting for the 12-hour or 24-hour clock, whatever
   the language.
-- TalkBack names search fields and the chat input even when they already hold
+- <a id="zu-and-014-2-en"></a>TalkBack names search fields and the chat input even when they already hold
   text, says who is chosen when you pick people, and reads out the progress
   while many messages are being marked. A check mark now shows the choice as
   well.
+  Test: [AND-014](TESTCASES.md#and-014-en).
 - The app follows at once when you turn animations off or high-contrast text on.
   Course initials stay inside their square with large fonts, and long
   announcement titles show in full.
@@ -840,22 +934,26 @@ project follows [Semantic Versioning](https://semver.org/).
 - Files: a search without a match says “No results” instead of “No files yet”.
   “My files” stays within reach when the files of your courses do not load, and
   the app says when a refresh failed.
-- Files: when an upload or a preview fails, the app names the possible reasons
+- <a id="zu-and-011-3-en"></a>Files: when an upload or a preview fails, the app names the possible reasons
   instead of always a network error. The progress bar stays until the last of
   two files is uploaded.
-- When you turn the device, the file preview, the recognised text of a scan and
+  Test: [AND-011](TESTCASES.md#and-011-en).
+- <a id="zu-and-013-2-en"></a>When you turn the device, the file preview, the recognised text of a scan and
   expanded sections in Courseware stay open. Courseware reopens the page you
   were reading if Android ended the app meanwhile.
+  Test: [AND-013](TESTCASES.md#and-013-en).
 - Copies made for viewing a file or while scanning are deleted at the next start
   once they are a day old.
 - The before and after comparison in Courseware can now be moved with TalkBack
   as well.
-- Calendar subscription: when no app on the device accepts subscriptions, the
+- <a id="zu-and-018-1-en"></a>Calendar subscription: when no app on the device accepts subscriptions, the
   app says so instead of opening an empty chooser. It asks before resetting the
   key and confirms it afterwards.
-- The timetable you print or save as a PDF has the course colours from the
+  Test: [AND-018](TESTCASES.md#and-018-en).
+- <a id="zu-and-010-2-en"></a>The timetable you print or save as a PDF has the course colours from the
   screen and names time and room. TalkBack reads weekday, time and room of each
   block.
+  Test: [AND-010](TESTCASES.md#and-010-en).
 - With full storage, changing a setting no longer ends the app.
 - Writing announcements: the app shows the end date correctly in every time zone
   and names the 30 days that apply without a date for new announcements too.
@@ -864,16 +962,18 @@ project follows [Semantic Versioning](https://semver.org/).
   overwritten.
 - Courses and dates say when refreshing failed. “Try again” also helps when the
   app’s storage could not be read for a moment.
-- When you turn the device, search texts, expanded lists and open questions
+- <a id="zu-and-013-3-en"></a>When you turn the device, search texts, expanded lists and open questions
   stay.
+  Test: [AND-013](TESTCASES.md#and-013-en).
 - When you delete two announcements shortly after each other, the second
   deletion is no longer lost.
 - Reports: without a mail app, Stud.App names the address and copies it if you
   like. When a report goes to the Stud.App support, the e-mail names your
   university.
-- Chat: a message you started stays when you edit another one in between or
+- <a id="zu-and-017-1-en"></a>Chat: a message you started stays when you edit another one in between or
   Android ends the app in the background. People you hid no longer appear in the
   search inside a channel.
+  Test: [AND-017](TESTCASES.md#and-017-en).
 - Chat: a channel opened from a link shows its name and input the first time
   too. A channel you may read again opens without a restart. When the
   participants cannot be loaded, the app says so.
@@ -884,6 +984,8 @@ project follows [Semantic Versioning](https://semver.org/).
   easier to hit.
 - Settings › Privacy names both uses of the camera, and the help for the course
   page uses the names shown in the menu.
+
+<a id="v1.0.3-en"></a>
 
 ### [1.0.3] – 2026-11-08
 
@@ -925,6 +1027,8 @@ project follows [Semantic Versioning](https://semver.org/).
   in the courseware tutorial), picture and text now stand one below the other
   at full width, the picture in its place instead of at the end of the block.
 
+<a id="v1.0.2-en"></a>
+
 ### [1.0.2] – 2026-11-07
 
 #### Added
@@ -952,6 +1056,8 @@ project follows [Semantic Versioning](https://semver.org/).
   deprecates. The system bar icons follow the light or dark mode chosen in
   the app.
 
+<a id="v1.0.1-en"></a>
+
 ### [1.0.1] – 2026-11-05
 
 #### Added
@@ -962,6 +1068,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 - In the upcoming events on Latest and in a course's schedule plan and full
   schedule, the colour bar sits at the same place in every row.
+
+<a id="v1.0.0-en"></a>
 
 ### [1.0.0] – 2026-11-02
 

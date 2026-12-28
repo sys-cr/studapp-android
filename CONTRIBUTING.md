@@ -24,7 +24,9 @@ Commit-Nachrichten folgen den
 [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`,
 `docs`, `refactor`, `test`, `chore`, `perf`). Was Anwenderinnen und Anwender
 sehen, kommt oben in [`CHANGELOG.md`](CHANGELOG.md) unter die nächste Version; fehlt der
-Abschnitt, lege ihn als „Unveröffentlicht“ an.
+Abschnitt, lege ihn als „Unveröffentlicht“ an. Was sich in der App ausprobieren lässt,
+bekommt einen Fall in [`TESTCASES.md`](TESTCASES.md#pflege), und beide Einträge
+verweisen aufeinander.
 
 ## Pflichtprüfungen
 
@@ -125,7 +127,9 @@ for the architecture and module rules. Signing in needs a Stud.IP instance
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
 (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`). User-visible
 changes are added at the top of [`CHANGELOG.md`](CHANGELOG.md) under the next
-version; if the section is missing, add it as "Unreleased".
+version; if the section is missing, add it as "Unreleased". What people can try in the
+app gets a case in [`TESTCASES.md`](TESTCASES.md#maintaining), and both entries point
+to each other.
 
 ### Required checks
 
